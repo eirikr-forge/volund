@@ -1,4 +1,5 @@
-# Builds and checks Völund on a cloud Mac: rules, screens, accessibility, pictures of every screen, and the app file.
+# Runs app.yml on a cloud Mac. GitHub gives up when no free Mac comes within 15 minutes, so it is asked up to three times.
+# A build that did get a Mac is never repeated, whether it passed or failed.
 name: Build
 
 on:
@@ -14,86 +15,17 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-  XCODEGEN_VERSION: 2.49.1
-  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
-
-# One job on purpose: free Macs are scarce, and a second one can be waited for in vain.
 jobs:
-  app:
-    name: App
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Make the Xcode project
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
-            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
-          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
-
-      - name: Build the app file
-        run: |
-          set -o pipefail
-          xcodebuild build -project Volund.xcodeproj -scheme Volund -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/release" 2>&1 | tee "$RUNNER_TEMP/build.log" | xcbeautify --quiet \
-            || { grep -E "error:|warning:" "$RUNNER_TEMP/build.log" | sort -u; exit 1; }
-          mkdir -p "$RUNNER_TEMP/ipa/Payload"
-          cp -R "$RUNNER_TEMP/release/Build/Products/Release-iphoneos/Volund.app" "$RUNNER_TEMP/ipa/Payload/"
-          cd "$RUNNER_TEMP/ipa" && zip -qry Volund.ipa Payload && ls -la Volund.ipa
-
-      - name: Keep the app file
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Volund-ipa
-          path: ${{ runner.temp }}/ipa/Volund.ipa
-          if-no-files-found: error
-
-      - name: Make an iPhone 12 in the Simulator
-        run: |
-          runtime=$(xcrun simctl list runtimes available -j | python3 .github/pick_runtime.py)
-          id=$(xcrun simctl create "Test iPhone 12" com.apple.CoreSimulator.SimDeviceType.iPhone-12 "$runtime")
-          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
-          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
-
-      - name: Test every screen
-        run: |
-          set -o pipefail
-          run() {
-            log=$1; shift
-            xcodebuild "$@" -project Volund.xcodeproj -scheme Volund -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/debug" 2>&1 \
-              | tee "$RUNNER_TEMP/$log.log" | xcbeautify --quiet || { grep -E "error:|warning:.*App/" "$RUNNER_TEMP/$log.log" | sort -u; return 1; }
-          }
-          run build build-for-testing
-          # The Simulator itself changes to dark and light. The setup is the same in both, so it runs once.
-          result=0
-          xcrun simctl ui "$SIMULATOR" appearance dark
-          TEST_RUNNER_LOOK=dark run dark test-without-building -skip-testing:VolundUITests/SetupTests -resultBundlePath "$RUNNER_TEMP/dark.xcresult" || result=1
-          xcrun simctl ui "$SIMULATOR" appearance light
-          TEST_RUNNER_LOOK=light run light test-without-building -resultBundlePath "$RUNNER_TEMP/light.xcresult" || result=1
-          exit $result
-
-      - name: Collect the pictures
-        if: ${{ !cancelled() }}
-        run: |
-          for look in dark light; do
-            [ -d "$RUNNER_TEMP/$look.xcresult" ] || continue
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$look.xcresult" --output-path "$RUNNER_TEMP/raw-$look"
-            python3 .github/collect_pictures.py "$RUNNER_TEMP/raw-$look" "$RUNNER_TEMP/pictures"
-          done
-
-      - name: Keep the pictures
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: screens
-          path: ${{ runner.temp }}/pictures
-          if-no-files-found: warn
-
-      - name: Test Core and AppLogic
-        # Last, and only when all else passed: a failed build should show its log at once.
-        run: swift test -c release -Xswiftc -enable-testing --package-path Core
+  first:
+    name: Try 1
+    uses: ./.github/workflows/app.yml
+  second:
+    name: Try 2
+    needs: first
+    if: ${{ always() && needs.first.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+  third:
+    name: Try 3
+    needs: [first, second]
+    if: ${{ always() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
