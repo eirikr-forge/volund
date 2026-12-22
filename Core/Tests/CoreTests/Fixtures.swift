@@ -1,0 +1,142 @@
+import ContentPolicy
+import Foundation
+import Testing
+
+@testable import Core
+
+/// Shared by every suite. Rules under test are written out again here on purpose, so a mistake in `Core` cannot
+/// also hide in its test.
+enum Fixture {
+    static let engine = try! Engine.bundled(bannedTerms: ContentPolicy.bannedTerms())
+    static let library = engine.library
+    static let tables = engine.tables
+    static let config = engine.config
+    static let utc = TimeZone(identifier: "UTC")!
+    /// Monday 4 January 2027, 08:00 UTC.
+    static let start = Date(timeIntervalSince1970: 1_799_049_600)
+
+    static func date(_ days: Double) -> Date { start.addingTimeInterval(days * 86_400) }
+
+    /// The ankle caps, typed in by hand: impact, plantarflexed load, inversion, cutting, dorsiflexion.
+    static let ankleTable: [Phase: [LoadKind: Int]] = [
+        .protect: [.impact: 0, .anklePlantarflexedLoad: 1, .ankleInversionRisk: 0, .lateralCutting: 0, .ankleDorsiflexionDepth: 2],
+        .rebuild: [.impact: 1, .anklePlantarflexedLoad: 2, .ankleInversionRisk: 1, .lateralCutting: 0, .ankleDorsiflexionDepth: 3],
+        .reload: [.impact: 2, .anklePlantarflexedLoad: 3, .ankleInversionRisk: 2, .lateralCutting: 1, .ankleDorsiflexionDepth: 3],
+        .returnToSport: [.impact: 3, .anklePlantarflexedLoad: 3, .ankleInversionRisk: 3, .lateralCutting: 3, .ankleDorsiflexionDepth: 3],
+    ]
+
+    static func region(_ joint: Joint, _ phase: Phase, since: Date = date(-100), cleared: Bool = false) -> InjuryRegion {
+        let type = tables.tables.first { $0.group == joint.group }!.injuryType
+        return InjuryRegion(joint: joint, injuryType: type, phase: phase, phaseStarted: since, clearedForImpactByClinician: cleared)
+    }
+
+    static func record(
+        _ regions: [InjuryRegion] = [], equipment: Set<Equipment> = Set(Equipment.allCases), level: Int = 2,
+        goals: Set<Track> = [.bounce, .knees], ready: Bool = false
+    ) -> TrainingRecord {
+        TrainingRecord(
+            profile: UserProfile(
+                goals: goals, equipment: equipment, startingLevel: level, injuries: InjuryProfile(regions: regions),
+                schedule: TrainingSchedule(from: LocalDay(date(-365), in: utc), days: Set(Weekday.allCases))),
+            tests: ready ? readinessPasses(on: date(-1)) : [])
+    }
+
+    static func readinessPasses(on date: Date) -> [TestResult] {
+        Side.allCases.flatMap { side in
+            [
+                TestResult(kind: .singleLegCalfRaises, side: side, value: 25, pain: 0, date: date),
+                TestResult(kind: .singleLegBalanceEyesClosed, side: side, value: 30, pain: 0, date: date),
+            ]
+        }
+    }
+
+    static func checkIn(_ regions: [InjuryRegion], _ pain: Int) -> CheckIn {
+        CheckIn(painByRegion: Dictionary(regions.map { ($0.joint, pain) }) { first, _ in first })
+    }
+
+    static func request(
+        _ length: SessionLength, day: Double = 0, checkIn: CheckIn, seed: UInt64 = 1, style: SessionStyle = .full
+    ) -> SessionRequest {
+        SessionRequest(length: length, style: style, date: date(day), timeZone: utc, preCheckIn: checkIn, seed: seed, id: UUID())
+    }
+
+    /// The session done exactly as asked, with the same pain at every check-in.
+    static func done(_ session: Session, pain: Int = 0) -> Session {
+        var session = session
+        for block in session.blocks.indices {
+            for item in session.blocks[block].items.indices {
+                let dose = session.blocks[block].items[item].dose
+                session.blocks[block].items[item].performed = Array(
+                    repeating: SetResult(amount: dose.amount, atTempo: true), count: dose.sets)
+            }
+        }
+        let checkIn = CheckIn(painByRegion: session.preCheckIn.painByRegion.mapValues { _ in pain })
+        session.preCheckIn = checkIn
+        session.postCheckIn = checkIn
+        session.nextMorningCheckIn = checkIn
+        session.completedFully = true
+        return session
+    }
+
+    /// A session with only check-ins, for the pain rules. Nil means the check-in was not done.
+    static func painSession(
+        day: Double, joint: Joint = .leftAnkle, pre: Int, post: Int?, morning: Int?
+    ) -> Session {
+        Session(
+            id: UUID(), date: date(day), day: LocalDay(date(day), in: utc), length: .standard, blocks: [],
+            preCheckIn: CheckIn(painByRegion: [joint: pre]), postCheckIn: post.map { CheckIn(painByRegion: [joint: $0]) },
+            nextMorningCheckIn: morning.map { CheckIn(painByRegion: [joint: $0]) }, completedFully: true)
+    }
+
+    /// Every combination of the equipment that some exercise needs.
+    static let equipmentSets: [Set<Equipment>] = {
+        let used = Set(library.exercises.flatMap(\.equipment)).subtracting(Equipment.alwaysAvailable)
+            .sorted { $0.rawValue < $1.rawValue }
+        return (0..<(1 << used.count)).map { mask in Set(used.indices.filter { mask >> $0 & 1 == 1 }.map { used[$0] }) }
+    }()
+
+    /// No injury, every joint in every phase, every pair of joints in protect, and everything injured at once.
+    static let injuryMixes: [[InjuryRegion]] = {
+        var mixes: [[InjuryRegion]] = [[]]
+        for joint in Joint.allCases { for phase in Phase.allCases { mixes.append([region(joint, phase)]) } }
+        for (index, a) in Joint.allCases.enumerated() {
+            for b in Joint.allCases[(index + 1)...] { mixes.append([region(a, .protect), region(b, .rebuild)]) }
+        }
+        for phase in Phase.allCases { mixes.append(Joint.allCases.map { region($0, phase) }) }
+        return mixes
+    }()
+
+    /// The safety rule, written independently of `Limits`: every load within every region's phase cap, and no
+    /// impact 3 without the readiness tests.
+    static func isSafe(_ exercise: Exercise, _ regions: [InjuryRegion], ready: Bool) -> Bool {
+        for region in regions {
+            let caps = region.joint.group == .ankle
+                ? ankleTable[region.phase]!
+                : tables.table(for: region.injuryType)!.caps[region.phase]!
+            for (load, cap) in caps where exercise.loads[load] > cap { return false }
+        }
+        return ready || exercise.loads[.impact] < 3
+    }
+
+    /// The length of a session, worked out from the wording of the rules instead of `SessionClock`.
+    static func seconds(_ session: Session) -> Double {
+        var total = 0.0
+        for item in session.items {
+            let unit = item.dose.unit == .seconds
+                ? 1 : item.tempo.eccentric + item.tempo.pauseBottom + item.tempo.concentric + item.tempo.pauseTop
+            let oneSet = Double(item.dose.amount) * unit * Double(item.sides) + (item.sides == 2 ? 5 : 0)
+            total += oneSet * Double(item.dose.sets) + item.restSeconds * Double(item.dose.sets - 1)
+        }
+        return total + 12 * Double(max(0, session.items.count - 1))
+    }
+}
+
+extension InjuryRegion {
+    var testName: String { "\(joint.rawValue) \(phase.rawValue)" }
+}
+
+/// The same as `#expect` for checks inside very large loops. A passing check costs nothing extra, and the label is
+/// only written when one fails.
+func must(_ condition: Bool, _ label: @autoclosure () -> String = "", at location: SourceLocation = #_sourceLocation) {
+    if !condition { Issue.record(Comment(rawValue: "Failed: \(label())"), sourceLocation: location) }
+}

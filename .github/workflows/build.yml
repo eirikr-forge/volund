@@ -1,0 +1,89 @@
+# Builds and checks Völund on a cloud Mac: rules, screens, accessibility, pictures of every screen, and the app file.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "Brand/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  XCODEGEN_VERSION: 2.49.1
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+
+jobs:
+  rules:
+    name: Rules
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test Core and AppLogic
+        run: swift test -c release -Xswiftc -enable-testing --package-path Core
+
+  app:
+    name: App
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Make the Xcode project
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+
+      - name: Build the app file
+        run: |
+          set -o pipefail
+          xcodebuild build -project Volund.xcodeproj -scheme Volund -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/release" | xcbeautify
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/release/Build/Products/Release-iphoneos/Volund.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry Volund.ipa Payload && ls -la Volund.ipa
+
+      - name: Keep the app file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Volund-ipa
+          path: ${{ runner.temp }}/ipa/Volund.ipa
+          if-no-files-found: error
+
+      - name: Make an iPhone 12 in the Simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform'] == 'iOS'][-1])")
+          id=$(xcrun simctl create "Test iPhone 12" com.apple.CoreSimulator.SimDeviceType.iPhone-12 "$runtime")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+
+      - name: Test every screen
+        run: |
+          set -o pipefail
+          xcodebuild test -project Volund.xcodeproj -scheme Volund -destination "id=$SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/debug" -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | xcbeautify
+
+      - name: Collect the pictures
+        if: ${{ !cancelled() }}
+        run: |
+          [ -d "$RUNNER_TEMP/screens.xcresult" ] || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/screens.xcresult" --output-path "$RUNNER_TEMP/raw"
+          python3 .github/collect_pictures.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/pictures"
+
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: warn

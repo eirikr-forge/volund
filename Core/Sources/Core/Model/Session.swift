@@ -1,0 +1,204 @@
+import Foundation
+
+public struct CheckIn: Codable, Hashable, Sendable {
+    /// 0...10 for each joint asked about. An injured joint that is missing here is missing data, not zero pain.
+    public private(set) var painByRegion: [Joint: Int]
+    /// 1...5.
+    public private(set) var energy: Int
+
+    public init(painByRegion: [Joint: Int], energy: Int = 3) {
+        self.painByRegion = painByRegion.mapValues { min(max($0, 0), 10) }
+        self.energy = min(max(energy, 1), 5)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            painByRegion: try container.decode([Joint: Int].self, forKey: .painByRegion),
+            energy: try container.decode(Int.self, forKey: .energy))
+    }
+
+    public var highestPain: Int { painByRegion.values.max() ?? 0 }
+}
+
+public enum SessionLength: Int, CaseIterable, Codable, Sendable {
+    case minimum = 7
+    case short = 15
+    case standard = 25
+    case long = 40
+
+    public var minutes: Int { rawValue }
+    public var seconds: Double { Double(rawValue * 60) }
+}
+
+public enum SessionStyle: String, Codable, Sendable {
+    case full, mobilityOnly
+}
+
+/// What was actually done in one set.
+public struct SetResult: Codable, Hashable, Sendable {
+    /// In the unit of the dose. For one-sided exercises, the weaker side.
+    public var amount: Int
+    public var atTempo: Bool
+
+    public init(amount: Int, atTempo: Bool) {
+        self.amount = amount
+        self.atTempo = atTempo
+    }
+}
+
+public struct Swap: Codable, Hashable, Sendable {
+    public var from: String
+    public var to: String
+    public var reason: Reason
+
+    public init(from: String, to: String, reason: Reason) {
+        self.from = from
+        self.to = to
+        self.reason = reason
+    }
+}
+
+/// The places in a 4-week block's fixed core.
+public enum CoreSlot: String, CaseIterable, Codable, Sendable {
+    case squat, push, hinge, pull, kneeLunge, shin
+}
+
+public struct WorkItem: Codable, Hashable, Sendable {
+    public var exerciseID: String
+    public var track: Track
+    public var dose: Dose
+    public var tempo: Tempo
+    public var sides: Int
+    /// Between sets of this exercise.
+    public var restSeconds: Double
+    /// Set for core exercises.
+    public var slot: CoreSlot?
+    /// True when this is at least the full dose the core plan asks for. Trimmed sets never count toward progress.
+    public var isFullDose: Bool
+    public var swap: Swap?
+    public var reasons: [Reason]
+    public var performed: [SetResult]
+    /// Landings in one planned set, both sides together. Set for every exercise that lands, whatever its dose is in.
+    public var contactsPerSet: Int? = nil
+    /// Landings counted by the phone or corrected by the user. It replaces the estimate.
+    public var countedContacts: Int? = nil
+    /// For a rope test or a race.
+    public var ropeRun: RopeRun? = nil
+
+    public var completedAsPrescribed: Bool {
+        performed.count >= dose.sets && performed.allSatisfy { $0.amount >= dose.amount && $0.atTempo }
+    }
+}
+
+public struct Block: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        /// `spring` holds jumps and rope, done while fresh. `filler` tops the session up to its full time.
+        case warmUp, spring, core, accessory, filler, balance, mobility
+        /// `intervals` is one round. `program` holds the main work of a program, repeated so it can be measured.
+        /// `own` holds the exercises of the user's own workout, in their order. `ropeTest` is a test or a race.
+        case intervals, program, own, ropeTest
+    }
+
+    public var kind: Kind
+    public var items: [WorkItem]
+    /// Set for a round of intervals. Each item is then one station, done once.
+    public var interval: IntervalTiming?
+
+    public init(kind: Kind, items: [WorkItem], interval: IntervalTiming? = nil) {
+        self.kind = kind
+        self.items = items
+        self.interval = interval
+    }
+}
+
+/// How a session was asked for. Every door leads to the same checks.
+public enum Door: Codable, Hashable, Sendable {
+    case today
+    case chosen(choices: WorkoutChoices)
+    case own(id: UUID, name: String)
+    case ropeTest(kind: RopeRun.Kind)
+
+    public var choices: WorkoutChoices? {
+        if case .chosen(let choices) = self { choices } else { nil }
+    }
+}
+
+/// The program a session belongs to.
+public struct ProgramTag: Codable, Hashable, Sendable {
+    public var runID: UUID
+    /// True while a closed gate keeps the program on the steps that lead to it.
+    public var isLeadIn: Bool
+}
+
+public struct Session: Codable, Hashable, Identifiable, Sendable {
+    public var id: UUID
+    public var date: Date
+    /// The user's own calendar day when the session started. It stays the same if they travel later.
+    public var day: LocalDay
+    public var length: SessionLength
+    public var style: SessionStyle
+    public var blocks: [Block]
+    public var preCheckIn: CheckIn
+    public var postCheckIn: CheckIn?
+    public var nextMorningCheckIn: CheckIn?
+    public var completedFully: Bool
+    /// Time spent in the session, set by the player.
+    public var elapsedSeconds: Double
+    public var door: Door
+    /// The time it was planned to take. The user's own workouts are as long as they are; `length` is then the longest
+    /// option that fits inside.
+    public var plannedSeconds: Double
+    /// What was allowed when the session was made. Records count only against this.
+    public var limits: Limits?
+    public var program: ProgramTag?
+
+    public init(
+        id: UUID, date: Date, day: LocalDay, length: SessionLength, style: SessionStyle = .full, blocks: [Block],
+        preCheckIn: CheckIn, postCheckIn: CheckIn? = nil, nextMorningCheckIn: CheckIn? = nil,
+        completedFully: Bool = false, elapsedSeconds: Double = 0, door: Door = .today, plannedSeconds: Double? = nil,
+        limits: Limits? = nil, program: ProgramTag? = nil
+    ) {
+        self.door = door
+        self.plannedSeconds = plannedSeconds ?? length.seconds
+        self.limits = limits
+        self.program = program
+        self.id = id
+        self.date = date
+        self.day = day
+        self.length = length
+        self.style = style
+        self.blocks = blocks
+        self.preCheckIn = preCheckIn
+        self.postCheckIn = postCheckIn
+        self.nextMorningCheckIn = nextMorningCheckIn
+        self.completedFully = completedFully
+        self.elapsedSeconds = elapsedSeconds
+    }
+
+    public var minimumVersion: Bool { length == .minimum }
+    public var items: [WorkItem] { blocks.flatMap(\.items) }
+
+    /// Number of exercises from each track.
+    public var trackMix: [Track: Int] {
+        items.reduce(into: [:]) { $0[$1.track, default: 0] += 1 }
+    }
+
+    /// Exercises in the rotating part of the session.
+    public var accessoryIDs: Set<String> {
+        let own = blocks.filter { $0.kind == .own }.flatMap(\.items).filter { $0.slot == nil }
+        return Set((blocks.filter { $0.kind == .accessory || $0.kind == .spring }.flatMap(\.items) + own).map(\.exerciseID))
+    }
+
+    /// The kind of intervals in it, if any.
+    public var intervalFormat: IntervalFormat? { blocks.lazy.compactMap(\.interval?.format).first }
+
+    /// The highest pain in any region at any check-in. Nil when a check-in, or one of `joints` within
+    /// a check-in, is missing: without the data, no "pain at most" threshold is met.
+    public func peakPain(requiring joints: Set<Joint>) -> Int? {
+        guard let postCheckIn, let nextMorningCheckIn else { return nil }
+        let all = [preCheckIn, postCheckIn, nextMorningCheckIn]
+        guard all.allSatisfy({ checkIn in joints.allSatisfy { checkIn.painByRegion[$0] != nil } }) else { return nil }
+        return all.map(\.highestPain).max()
+    }
+}

@@ -1,0 +1,83 @@
+{
+  "readiness": [
+    { "test": "singleLegCalfRaises", "minimum": 25, "maximumPain": 2 },
+    { "test": "singleLegBalanceEyesClosed", "minimum": 30, "maximumPain": 2 }
+  ],
+  "testsValidForDays": 60,
+  "pain": {
+    "riseThatLowersImpact": 2,
+    "morningThatLowersImpact": 4,
+    "morningThatSuggestsMobility": 6,
+    "calmLevel": 1,
+    "calmSessionsToProgress": 3
+  },
+  "overload": {
+    "maximumPain": 2,
+    "sessionsBeforeIncrease": 2,
+    "repStep": 2,
+    "secondStep": 5,
+    "amountCeiling": 1.5,
+    "setsBeforeAdvancing": 3,
+    "maximumSets": 4
+  },
+  "rope": {
+    "firstWeekContacts": 300,
+    "weeklyGrowthPercent": 10,
+    "largestSharePerSessionPercent": 50,
+    "smallestSet": 20,
+    "contactsPerMinute": 120,
+    "highestStart": 3000,
+    "testContacts": 100
+  },
+  "rotation": {
+    "blockDays": 28,
+    "accessoryGapSessions": 3,
+    "impactEntryLevel": 2,
+    "timesBeforeHarderExercise": 2,
+    "goalWeight": 3,
+    "warmUpMaximumLevel": 2
+  },
+  "clock": {
+    "transitionSeconds": 12,
+    "sideSwitchSeconds": 5,
+    "coreRest": 45,
+    "accessoryRest": 30,
+    "springRest": 45,
+    "lightRest": 10,
+    "smallestFiller": 40,
+    "maximumExtraCoreSets": 2
+  },
+  "shapes": {
+    "minimum":  { "warmUp": { "low": 110, "aim": 120, "high": 135 }, "balance": { "low": 80, "aim": 90, "high": 100 }, "accessories": 0, "maximumAccessories": 0 },
+    "short":    { "warmUp": { "low": 187, "aim": 190, "high": 240 }, "balance": { "low": 126, "aim": 130, "high": 160 }, "accessories": 1, "maximumAccessories": 2 },
+    "standard": { "warmUp": { "low": 187, "aim": 240, "high": 295 }, "balance": { "low": 126, "aim": 150, "high": 175 }, "accessories": 2, "maximumAccessories": 3 },
+    "long":     { "warmUp": { "low": 187, "aim": 250, "high": 295 }, "balance": { "low": 126, "aim": 165, "high": 175 }, "accessories": 4, "maximumAccessories": 5 }
+  },
+  "streak": { "graceDays": 2, "windowDays": 14, "minimumSessionSeconds": 420 },
+  "trends": {
+    "testEveryDays": 30,
+    "meaningfulChange": {
+      "kneeToWall": 1,
+      "singleLegBalanceEyesClosed": 3,
+      "verticalJump": 2,
+      "splitSquatDepth": 1,
+      "singleLegCalfRaises": 2
+    }
+  },
+  "intervals": {
+    "steady": { "work": 40, "rest": 20 },
+    "even": { "work": 30, "rest": 30 },
+    "sprints": { "work": 20, "rest": 10, "bouts": 8, "restAfter": 60 },
+    "ropeRounds": { "work": 30, "rest": 30 },
+    "longRopeRounds": { "work": 60, "rest": 30 },
+    "sessionsBeforeSprints": 4,
+    "painForSprints": 2,
+    "cleanSessionsBeforeLongRounds": 2,
+    "painThatKeepsImpactLow": 4,
+    "lowImpact": 1,
+    "calmSessionsToRelease": 3,
+    "mostPerWeek": 2,
+    "mostSecondsPerSession": 1200
+  },
+  "lighterWeek": { "firstDay": 21, "share": 0.6667 }
+}

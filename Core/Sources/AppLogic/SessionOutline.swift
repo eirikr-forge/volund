@@ -1,0 +1,120 @@
+import Core
+import Foundation
+
+/// A session in words, ready for a screen.
+public struct SessionOutline: Hashable, Sendable {
+    public struct Row: Hashable, Identifiable, Sendable {
+        public var id: Int
+        public var name: String
+        /// "3 × 10 each side"
+        public var dose: String
+        /// The same for VoiceOver: "3 sets of 10 reps on each side"
+        public var spokenDose: String
+        /// "3 s down, 1 s hold, 1 s up"
+        public var tempo: String
+        /// What it replaces and why. Nil when nothing was swapped.
+        public var swap: String?
+        public var reasons: [String]
+        /// Every joint load above 0, for the debug screen.
+        public var loads: [String]
+    }
+
+    public struct Part: Hashable, Identifiable, Sendable {
+        public var id: Int
+        public var title: String
+        public var minutes: String
+        public var rows: [Row]
+    }
+
+    public var minutes: String
+    public var parts: [Part]
+    public var notes: [String]
+    /// What the user's injuries limit today: "landing load at most 1 for your left ankle".
+    public var limits: [String]
+
+    public init(_ made: GeneratedSession, engine: Engine) {
+        let session = made.session
+        minutes = SessionOutline.clock(engine.clock.seconds(session.blocks))
+        notes = [made.advice?.text].compactMap { $0 } + made.notes.map(\.text)
+        limits = (session.limits?.caps ?? []).map { "\($0.load.phrase) at most \($0.value) for your \($0.joint.phrase)" }
+        var number = 0
+        parts = session.blocks.enumerated().map { index, block in
+            Part(
+                id: index, title: SessionOutline.title(of: block), minutes: SessionOutline.clock(engine.clock.seconds(block)),
+                rows: block.items.map { item in
+                    number += 1
+                    return SessionOutline.row(number, item, engine: engine)
+                })
+        }
+    }
+
+    private static func row(_ number: Int, _ item: WorkItem, engine: Engine) -> Row {
+        let exercise = engine.library[item.exerciseID]
+        let (sets, amount) = (item.dose.sets, item.dose.amount)
+        let bothSides = item.sides == 2
+        let (unit, spokenUnit) = switch item.dose.unit {
+        case .reps: ("", amount == 1 ? " rep" : " reps")
+        case .seconds: (" s", amount == 1 ? " second" : " seconds")
+        case .footContacts: (" contacts", " foot contacts")
+        }
+        return Row(
+            id: number, name: exercise?.name ?? item.exerciseID,
+            dose: (sets == 1 ? "" : "\(sets) × ") + "\(amount)\(unit)" + (bothSides ? " each side" : ""),
+            spokenDose: (sets == 1 ? "" : "\(sets) sets of ") + "\(amount)\(spokenUnit)" + (bothSides ? " on each side" : ""),
+            tempo: item.dose.unit == .reps ? tempo(item.tempo) : "",
+            swap: item.swap.map { "Instead of \(engine.library[$0.from]?.name ?? $0.from). \($0.reason.text)" },
+            reasons: item.reasons.filter { $0 != item.swap?.reason }.map(\.text),
+            loads: LoadKind.allCases.compactMap { kind in
+                guard let load = exercise?.loads[kind], load > 0 else { return nil }
+                return "\(kind.phrase) \(load)"
+            })
+    }
+
+    static func title(of block: Block) -> String {
+        if let round = block.interval { return "\(round.format.title), round \(round.round) of \(round.rounds)" }
+        return switch block.kind {
+        case .warmUp: "Warm-up"
+        case .spring: "Spring"
+        case .core: "Main work"
+        case .accessory: "Extra work"
+        case .filler: "To fill the time"
+        case .balance: "Balance"
+        case .mobility: "Mobility"
+        case .intervals: "Intervals"
+        case .program: "Your program"
+        case .own: "Your workout"
+        case .ropeTest: "Rope test"
+        }
+    }
+
+    static func tempo(_ tempo: Tempo) -> String {
+        func seconds(_ value: Double) -> String {
+            value == value.rounded() ? "\(Int(value)) s" : "\((value * 10).rounded() / 10) s"
+        }
+        return [(tempo.eccentric, "down"), (tempo.pauseBottom, "hold"), (tempo.concentric, "up"), (tempo.pauseTop, "hold")]
+            .filter { $0.0 > 0 }.map { "\(seconds($0.0)) \($0.1)" }.joined(separator: ", ")
+    }
+
+    /// "24:30"
+    static func clock(_ seconds: Double) -> String {
+        let whole = Int(max(0, seconds).rounded())
+        return "\(whole / 60):\(whole % 60 < 10 ? "0" : "")\(whole % 60)"
+    }
+}
+
+/// The session the debug screen shows: 25 minutes, left ankle in rebuild, with a small home set.
+public enum DebugSession {
+    public static func make(engine: Engine, now: Date, timeZone: TimeZone, seed: UInt64 = 1) -> GeneratedSession {
+        let day = LocalDay(now, in: timeZone)
+        var injuries = InjuryProfile()
+        let type = engine.tables.tables.first { $0.group == .ankle }?.injuryType ?? ""
+        injuries.add(InjuryRegion(joint: .leftAnkle, injuryType: type, label: "Example", startingPhase: .rebuild, on: now))
+        let record = TrainingRecord(
+            profile: UserProfile(
+                goals: [.strength, .bounce], equipment: [.dumbbell, .band, .rope], injuries: injuries,
+                schedule: TrainingSchedule(from: day, days: Set(Weekday.allCases))))
+        let request = SessionRequest(
+            length: .standard, date: now, timeZone: timeZone, preCheckIn: CheckIn(painByRegion: [.leftAnkle: 0]), seed: seed)
+        return engine.makeSession(for: record, request: request)
+    }
+}

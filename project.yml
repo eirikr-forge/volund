@@ -1,0 +1,85 @@
+# The Xcode project, made in the cloud build by XcodeGen. The project file itself is never committed.
+name: Volund
+options:
+  bundleIdPrefix: dev.eirikr
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+packages:
+  Core:
+    path: Core
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.2"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # The app is signed when it is installed, not here.
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+
+targets:
+  Volund:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Assets.xcassets
+      - path: App/Fonts
+        buildPhase: resources
+    dependencies:
+      - package: Core
+        product: Core
+      - package: Core
+        product: AppLogic
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.eirikr.volund
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Völund
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        # 120 frames a second where the screen allows it.
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen:
+          UIColorName: LaunchGround
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIAppFonts:
+          - Poppins-Regular.ttf
+          - Poppins-Medium.ttf
+          - Poppins-SemiBold.ttf
+
+  VolundUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - App/UITests
+    dependencies:
+      - target: Volund
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.eirikr.volund.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Volund:
+    build:
+      targets:
+        Volund: all
+        VolundUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VolundUITests

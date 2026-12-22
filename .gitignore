@@ -1,0 +1,35 @@
+# Swift / SwiftPM
+.build/
+.swiftpm/
+Package.resolved.bak
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# Build products
+*.ipa
+*.dSYM.zip
+build/
+
+# Python (pipeline)
+__pycache__/
+*.pyc
+.venv/
+
+# Raw motion sources never enter the repository (licences forbid redistributing them)
+pipeline/sources/
+
+# Personal data never enters the repository
+*.backup.json
+exports/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Made by the cloud build from project.yml
+*.xcodeproj/
+App/Info.plist

@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "tables": [
+    {
+      "injuryType": "ankle-lateral-ligament",
+      "title": "Outer ankle ligament sprain (such as the ATFL)",
+      "group": "ankle",
+      "basis": "specified",
+      "caps": {
+        "protect":       { "impact": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "ankleDorsiflexionDepth": 2 },
+        "rebuild":       { "impact": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "ankleDorsiflexionDepth": 3 },
+        "reload":        { "impact": 2, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 2, "lateralCutting": 1, "ankleDorsiflexionDepth": 3 },
+        "returnToSport": { "impact": 3, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 3, "lateralCutting": 3, "ankleDorsiflexionDepth": 3 }
+      },
+      "gates": {
+        "rebuild": [
+          { "kind": "test", "test": "painFreeWalk", "minimum": 1, "maximumPain": 0 },
+          { "kind": "calmSessions", "count": 3, "maximumPain": 2 }
+        ],
+        "reload": [
+          { "kind": "test", "test": "singleLegCalfRaises", "minimum": 20, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegBalanceEyesOpen", "minimum": 30, "maximumPain": 2 }
+        ],
+        "returnToSport": [
+          { "kind": "test", "test": "singleLegCalfRaises", "minimum": 25, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegBalanceEyesClosed", "minimum": 30, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegHops", "minimum": 20, "maximumPain": 0 },
+          { "kind": "clinicianClearance" }
+        ]
+      }
+    },
+    {
+      "injuryType": "knee-general",
+      "title": "Knee pain or injury",
+      "group": "knee",
+      "basis": "trainingDefault",
+      "caps": {
+        "protect":       { "impact": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1 },
+        "rebuild":       { "impact": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1 },
+        "reload":        { "impact": 2, "lateralCutting": 1, "kneeFlexionDepth": 3, "kneeShearLoad": 2 },
+        "returnToSport": { "impact": 3, "lateralCutting": 3, "kneeFlexionDepth": 3, "kneeShearLoad": 3 }
+      },
+      "gates": {
+        "rebuild": [
+          { "kind": "test", "test": "painFreeWalk", "minimum": 1, "maximumPain": 0 },
+          { "kind": "calmSessions", "count": 3, "maximumPain": 2 }
+        ],
+        "reload": [
+          { "kind": "test", "test": "splitSquatDepth", "minimum": 4, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegBalanceEyesOpen", "minimum": 30, "maximumPain": 2 }
+        ],
+        "returnToSport": [
+          { "kind": "test", "test": "splitSquatDepth", "minimum": 5, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegCalfRaises", "minimum": 25, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegHops", "minimum": 20, "maximumPain": 0 },
+          { "kind": "clinicianClearance" }
+        ]
+      }
+    },
+    {
+      "injuryType": "hip-general",
+      "title": "Hip pain or injury",
+      "group": "hip",
+      "basis": "trainingDefault",
+      "caps": {
+        "protect":       { "impact": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1 },
+        "rebuild":       { "impact": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 2 },
+        "reload":        { "impact": 2, "lateralCutting": 1, "kneeFlexionDepth": 3, "kneeShearLoad": 2 },
+        "returnToSport": { "impact": 3, "lateralCutting": 3, "kneeFlexionDepth": 3, "kneeShearLoad": 3 }
+      },
+      "gates": {
+        "rebuild": [
+          { "kind": "test", "test": "painFreeWalk", "minimum": 1, "maximumPain": 0 },
+          { "kind": "calmSessions", "count": 3, "maximumPain": 2 }
+        ],
+        "reload": [
+          { "kind": "test", "test": "splitSquatDepth", "minimum": 4, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegBalanceEyesOpen", "minimum": 30, "maximumPain": 2 }
+        ],
+        "returnToSport": [
+          { "kind": "test", "test": "splitSquatDepth", "minimum": 5, "maximumPain": 2 },
+          { "kind": "test", "test": "singleLegHops", "minimum": 20, "maximumPain": 0 },
+          { "kind": "clinicianClearance" }
+        ]
+      }
+    },
+    {
+      "injuryType": "lower-back-general",
+      "title": "Lower back pain or injury",
+      "group": "lowerBack",
+      "basis": "trainingDefault",
+      "caps": {
+        "protect":       { "impact": 0, "lateralCutting": 0, "spinalFlexionLoad": 0 },
+        "rebuild":       { "impact": 1, "lateralCutting": 0, "spinalFlexionLoad": 1 },
+        "reload":        { "impact": 2, "lateralCutting": 1, "spinalFlexionLoad": 2 },
+        "returnToSport": { "impact": 3, "lateralCutting": 3, "spinalFlexionLoad": 3 }
+      },
+      "gates": {
+        "rebuild": [
+          { "kind": "test", "test": "painFreeWalk", "minimum": 1, "maximumPain": 0 },
+          { "kind": "calmSessions", "count": 3, "maximumPain": 2 }
+        ],
+        "reload": [
+          { "kind": "calmSessions", "count": 6, "maximumPain": 2 }
+        ],
+        "returnToSport": [
+          { "kind": "calmSessions", "count": 6, "maximumPain": 1 },
+          { "kind": "clinicianClearance" }
+        ]
+      }
+    },
+    {
+      "injuryType": "shoulder-general",
+      "title": "Shoulder pain or injury",
+      "group": "shoulder",
+      "basis": "trainingDefault",
+      "caps": {
+        "protect":       { "impact": 1, "shoulderLoad": 1 },
+        "rebuild":       { "impact": 1, "shoulderLoad": 1 },
+        "reload":        { "impact": 2, "shoulderLoad": 2 },
+        "returnToSport": { "impact": 3, "shoulderLoad": 3 }
+      },
+      "gates": {
+        "rebuild": [
+          { "kind": "calmSessions", "count": 3, "maximumPain": 2 }
+        ],
+        "reload": [
+          { "kind": "calmSessions", "count": 6, "maximumPain": 2 }
+        ],
+        "returnToSport": [
+          { "kind": "calmSessions", "count": 6, "maximumPain": 1 },
+          { "kind": "clinicianClearance" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "programs": [
+    {
+      "kind": "jumpHigher",
+      "title": "Jump higher",
+      "promise": "A higher vertical jump, measured in centimetres at the start and at the end.",
+      "measures": ["verticalJump"],
+      "measuredBy": ["vertical-jump"],
+      "equipment": [],
+      "weeks": 8,
+      "tracks": ["bounce", "strength"],
+      "focus": ["squat", "hinge"],
+      "main": ["squat", "goblet-squat", "slant-board-squat"],
+      "featured": ["snap-down", "pogo-hops", "box-jump-step-down", "vertical-jump", "broad-jump", "depth-drop", "jump-prep-squat", "single-leg-calf-raise", "single-leg-calf-raise-slow"]
+    },
+    {
+      "kind": "firstPullUp",
+      "title": "First pull-up",
+      "promise": "One strict pull-up, from a dead hang to chin over the bar.",
+      "measures": ["strictPullUps"],
+      "measuredBy": ["pull-up"],
+      "equipment": ["pullUpBar"],
+      "weeks": 12,
+      "tracks": ["strength", "coreBalance"],
+      "focus": ["pull"],
+      "main": ["band-row", "inverted-row", "pull-up-lowering", "pull-up"],
+      "featured": ["prone-w-raise", "band-pull-apart", "hollow-hold", "dead-bug", "suitcase-hold"]
+    },
+    {
+      "kind": "strongKnees",
+      "title": "Strong knees",
+      "promise": "A deeper pain-free split squat and more single-leg calf raises on each side.",
+      "measures": ["splitSquatDepth", "singleLegCalfRaises"],
+      "measuredBy": ["split-squat-full", "single-leg-calf-raise"],
+      "equipment": [],
+      "weeks": 8,
+      "tracks": ["knees"],
+      "focus": ["kneeLunge", "shin"],
+      "main": ["step-up-low", "split-squat-wall", "reverse-lunge", "split-squat-heel-elevated", "split-squat-full", "tibialis-raise-wall"],
+      "featured": ["single-leg-calf-raise", "single-leg-calf-raise-slow", "double-leg-calf-raise", "wall-sit", "reverse-nordic-partial", "backward-walking", "lateral-band-walk", "heel-walk"]
+    },
+    {
+      "kind": "ropeEndurance",
+      "title": "Rope endurance",
+      "promise": "More minutes of skipping in one session, rests allowed.",
+      "measures": ["ropeMinutes"],
+      "measuredBy": ["rope-alternate-step"],
+      "equipment": ["rope"],
+      "weeks": 12,
+      "tracks": ["rope", "coreBalance"],
+      "focus": [],
+      "main": ["rope-alternate-step"],
+      "featured": []
+    }
+  ],
+  "stepsToTests": {
+    "singleLegCalfRaises": ["single-leg-calf-raise", "double-leg-calf-raise", "single-leg-calf-raise-slow"],
+    "splitSquatDepth": ["split-squat-wall", "step-up-low", "wall-sit", "reverse-lunge", "split-squat-heel-elevated"],
+    "singleLegHops": ["snap-down", "pogo-hops", "pogo-hops-single-leg"],
+    "painFreeWalk": ["heel-walk", "backward-walking", "tibialis-raise-wall"],
+    "singleLegBalanceEyesOpen": ["tandem-stance", "single-leg-balance-eyes-open"],
+    "singleLegBalanceEyesClosed": ["single-leg-balance-eyes-open", "single-leg-balance-eyes-closed"]
+  }
+}

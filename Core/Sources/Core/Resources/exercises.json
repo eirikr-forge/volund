@@ -1,0 +1,2662 @@
+{
+  "version": 1,
+  "exercises": [
+    {
+      "id": "tibialis-raise-wall",
+      "name": "Tibialis Raise (Wall)",
+      "track": "knees",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 15, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["shins"], "secondary": []},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "heel-walk",
+      "cues": [
+        "Hips and back on the wall, feet a step away.",
+        "Pull your toes up toward your shins.",
+        "Lower your toes slowly, no slapping."
+      ],
+      "faults": [
+        "Hips drift off the wall",
+        "Knees bend to help",
+        "Toes drop fast"
+      ],
+      "media": {}
+    },
+    {
+      "id": "backward-walking",
+      "name": "Backward Walking",
+      "track": "knees",
+      "pattern": "carry",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 45, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "calves"], "secondary": ["glutes", "shins"]},
+      "intervalUse": false,
+      "progressionOf": "tibialis-raise-wall",
+      "regressionOf": null,
+      "cues": [
+        "Reach back, land on your toes.",
+        "Roll down through the whole foot.",
+        "Stay tall and take even steps."
+      ],
+      "faults": [
+        "Leaning forward",
+        "Rushing and stumbling",
+        "Locking the knee hard behind you"
+      ],
+      "media": {}
+    },
+    {
+      "id": "wall-sit",
+      "name": "Wall Sit",
+      "track": "knees",
+      "pattern": "squat",
+      "equipment": ["wall"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": "box-squat-high",
+      "regressionOf": "reverse-nordic-partial",
+      "cues": [
+        "Back flat on the wall.",
+        "Press through your whole foot.",
+        "Keep your knees in line with your toes.",
+        "Breathe slowly."
+      ],
+      "faults": [
+        "Hands pushing on the thighs",
+        "Knees falling inward",
+        "Weight rolling to the toes"
+      ],
+      "media": {}
+    },
+    {
+      "id": "step-up-low",
+      "name": "Step-Up (Low Box)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["step"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "calves"]},
+      "intervalUse": false,
+      "progressionOf": "box-squat-high",
+      "regressionOf": "heel-elevated-step-up",
+      "cues": [
+        "Whole foot on the step.",
+        "Drive up with the top leg only.",
+        "Lower slowly, touch down softly."
+      ],
+      "faults": [
+        "Pushing off the back foot",
+        "Knee falling inward",
+        "Dropping down fast"
+      ],
+      "media": {}
+    },
+    {
+      "id": "heel-elevated-step-up",
+      "name": "Heel-Elevated Step-Up (Knee Forward)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["step", "slantBoard"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads"], "secondary": ["glutes", "calves"]},
+      "intervalUse": false,
+      "progressionOf": "step-up-low",
+      "regressionOf": "split-squat-heel-elevated",
+      "cues": [
+        "Heel raised, chest tall.",
+        "Let the knee travel forward.",
+        "Lower for three, tap the heel lightly."
+      ],
+      "faults": [
+        "Knee falling inward",
+        "Hips hiking up on one side",
+        "Pushing off the lower foot"
+      ],
+      "media": {}
+    },
+    {
+      "id": "split-squat-heel-elevated",
+      "name": "Split Squat (Front Heel Elevated)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["slantBoard"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["adductors", "hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": "heel-elevated-step-up",
+      "regressionOf": "split-squat-full",
+      "cues": [
+        "Long stance, chest tall.",
+        "Knee glides over your second toe.",
+        "Go only as deep as stays pain-free.",
+        "Push up through the front foot."
+      ],
+      "faults": [
+        "Front knee falling inward",
+        "Leaning far forward",
+        "Bouncing out of the bottom"
+      ],
+      "media": {}
+    },
+    {
+      "id": "split-squat-full",
+      "name": "Split Squat (Full Depth)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["none"],
+      "level": 4,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 3, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 3, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hipFlexors", "adductors", "hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": "split-squat-heel-elevated",
+      "regressionOf": null,
+      "cues": [
+        "Front heel stays down.",
+        "Hamstring meets calf at the bottom.",
+        "Back leg long and strong.",
+        "Rise without rocking."
+      ],
+      "faults": [
+        "Front heel lifting",
+        "Front knee falling inward",
+        "Hips twisting to one side"
+      ],
+      "media": {}
+    },
+    {
+      "id": "reverse-nordic-partial",
+      "name": "Reverse Nordic (Partial)",
+      "track": "knees",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 2, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 3, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads"], "secondary": ["hipFlexors", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "wall-sit",
+      "regressionOf": null,
+      "cues": [
+        "Kneel tall and squeeze your glutes.",
+        "Lean back in one straight line.",
+        "Stop well before you lose control."
+      ],
+      "faults": [
+        "Hips bending backward",
+        "Lower back arching",
+        "Going too deep too soon"
+      ],
+      "media": {}
+    },
+    {
+      "id": "nordic-band-assisted",
+      "name": "Nordic Curl (Band-Assisted)",
+      "track": "knees",
+      "pattern": "hinge",
+      "equipment": ["band"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 4, "pauseBottom": 0, "concentric": 2, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 5, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 3, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings"], "secondary": ["glutes", "calves"]},
+      "intervalUse": false,
+      "progressionOf": "single-leg-glute-bridge",
+      "regressionOf": null,
+      "cues": [
+        "Ankles held firmly, band taking some weight.",
+        "Straight line from knees to head.",
+        "Lower as slowly as you can.",
+        "Catch with your hands, then pull back."
+      ],
+      "faults": [
+        "Hips bending",
+        "Falling through the last part",
+        "Lower back arching"
+      ],
+      "media": {}
+    },
+    {
+      "id": "tandem-stance",
+      "name": "Heel-to-Toe Stance",
+      "track": "coreBalance",
+      "pattern": "balance",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves", "shins"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "single-leg-balance-eyes-open",
+      "cues": [
+        "One foot right in front of the other.",
+        "Fingertips stay on the wall.",
+        "Look at one spot ahead."
+      ],
+      "faults": [
+        "Gripping the wall",
+        "Feet drifting apart",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-balance-eyes-open",
+      "name": "Single-Leg Balance (Eyes Open)",
+      "track": "coreBalance",
+      "pattern": "balance",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves", "shins"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": "tandem-stance",
+      "regressionOf": "single-leg-balance-eyes-closed",
+      "cues": [
+        "Stand tall on one leg.",
+        "Press big toe, little toe and heel down.",
+        "Keep a soft knee."
+      ],
+      "faults": [
+        "Hip dropping on the free side",
+        "Toes gripping the floor",
+        "Free leg resting on the standing leg"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-balance-eyes-closed",
+      "name": "Single-Leg Balance (Eyes Closed)",
+      "track": "coreBalance",
+      "pattern": "balance",
+      "equipment": ["wall"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves", "shins"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": "single-leg-balance-eyes-open",
+      "regressionOf": "single-leg-balance-cushion",
+      "cues": [
+        "Stand near a wall, find your balance.",
+        "Close your eyes.",
+        "Feel the pressure under your foot.",
+        "Touch the wall if you need it."
+      ],
+      "faults": [
+        "Starting far from support",
+        "Knee locked straight",
+        "Hip dropping on the free side"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-balance-cushion",
+      "name": "Single-Leg Balance (On a Cushion)",
+      "track": "coreBalance",
+      "pattern": "balance",
+      "equipment": ["wall"],
+      "level": 4,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves", "shins"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": "single-leg-balance-eyes-closed",
+      "regressionOf": null,
+      "cues": [
+        "Firm cushion, wall within reach.",
+        "Press the whole foot down.",
+        "Make small, quick corrections."
+      ],
+      "faults": [
+        "Cushion sliding on the floor",
+        "Knee locked straight",
+        "Large arm swings"
+      ],
+      "media": {}
+    },
+    {
+      "id": "isometric-eversion-wall",
+      "name": "Ankle Press-Out (Against Wall)",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "banded-eversion",
+      "cues": [
+        "Sit with the outside of your foot on the wall.",
+        "Press out gently, foot stays still.",
+        "Build up the pressure, keep breathing."
+      ],
+      "faults": [
+        "Knee pushing instead of the foot",
+        "Pressing in sudden bursts",
+        "Foot rolling inward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "banded-eversion",
+      "name": "Banded Eversion",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["band"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": "isometric-eversion-wall",
+      "regressionOf": null,
+      "cues": [
+        "Band around the outside of your foot.",
+        "Turn the sole outward, knee still.",
+        "Return slowly, do not let it snap."
+      ],
+      "faults": [
+        "Whole leg rotating",
+        "Band pulling the foot back fast",
+        "Toes curling"
+      ],
+      "media": {}
+    },
+    {
+      "id": "banded-inversion",
+      "name": "Banded Inversion",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["band"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["shins"], "secondary": ["calves"]},
+      "intervalUse": false,
+      "progressionOf": "isometric-eversion-wall",
+      "regressionOf": null,
+      "cues": [
+        "Band around the inside of your foot.",
+        "Turn the sole inward, knee still.",
+        "Stop at a comfortable range.",
+        "Return slowly."
+      ],
+      "faults": [
+        "Whole leg rotating",
+        "Pushing to the end of the range",
+        "Band pulling the foot back fast"
+      ],
+      "media": {}
+    },
+    {
+      "id": "double-leg-calf-raise",
+      "name": "Double-Leg Calf Raise",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 15, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": []},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "single-leg-calf-raise",
+      "cues": [
+        "Fingertips on the wall.",
+        "Rise over your big toes.",
+        "Pause at the top, then lower slowly."
+      ],
+      "faults": [
+        "Rolling to the outside of the feet",
+        "Bouncing at the bottom",
+        "Knees bending"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-calf-raise",
+      "name": "Single-Leg Calf Raise",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": "double-leg-calf-raise",
+      "regressionOf": "single-leg-calf-raise-slow",
+      "cues": [
+        "Stand tall, one hand on the wall.",
+        "Rise straight up over your big toe.",
+        "Same height on every rep."
+      ],
+      "faults": [
+        "Rolling to the outside of the foot",
+        "Half-height reps",
+        "Leaning into the wall"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-calf-raise-slow",
+      "name": "Single-Leg Calf Raise (Slow Lowering)",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 4, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": "single-leg-calf-raise",
+      "regressionOf": null,
+      "cues": [
+        "Rise strongly over your big toe.",
+        "Lower for a full four seconds.",
+        "Heel kisses the floor, then go again."
+      ],
+      "faults": [
+        "Dropping the last few centimetres",
+        "Rolling to the outside of the foot",
+        "Knee bending"
+      ],
+      "media": {}
+    },
+    {
+      "id": "heel-walk",
+      "name": "Heel Walk",
+      "track": "coreBalance",
+      "pattern": "carry",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["shins"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": "tibialis-raise-wall",
+      "regressionOf": null,
+      "cues": [
+        "Toes high, weight on your heels.",
+        "Small, quiet steps.",
+        "Stand tall."
+      ],
+      "faults": [
+        "Toes dropping",
+        "Hips pushed back",
+        "Heavy, fast steps"
+      ],
+      "media": {}
+    },
+    {
+      "id": "toe-walk",
+      "name": "Toe Walk",
+      "track": "coreBalance",
+      "pattern": "carry",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": "double-leg-calf-raise",
+      "regressionOf": null,
+      "cues": [
+        "High on your big toes.",
+        "Small, slow steps.",
+        "Heels never touch down."
+      ],
+      "faults": [
+        "Rolling to the outside of the feet",
+        "Heels sinking",
+        "Rushing"
+      ],
+      "media": {}
+    },
+    {
+      "id": "jump-prep-squat",
+      "name": "Quick Quarter Squat with Arm Swing",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 1, "pauseBottom": 0, "concentric": 0.5, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["calves"]},
+      "intervalUse": true,
+      "progressionOf": null,
+      "regressionOf": "snap-down",
+      "cues": [
+        "Heels stay on the floor.",
+        "Swing your arms and stand up fast.",
+        "Finish tall with tight glutes."
+      ],
+      "faults": [
+        "Heels lifting",
+        "Knees falling inward",
+        "Slow arms"
+      ],
+      "media": {}
+    },
+    {
+      "id": "snap-down",
+      "name": "Snap-Down to Stick",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.5, "pauseBottom": 2, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 6, "unit": "reps"},
+      "loads": {"impact": 1, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "calves"]},
+      "intervalUse": false,
+      "progressionOf": "jump-prep-squat",
+      "regressionOf": "pogo-hops",
+      "cues": [
+        "Reach tall, then drop fast.",
+        "Land softly on your whole foot.",
+        "Freeze for two seconds."
+      ],
+      "faults": [
+        "Feet leaving the floor high",
+        "Knees falling inward",
+        "Wobbling on landing"
+      ],
+      "media": {}
+    },
+    {
+      "id": "pogo-hops",
+      "name": "Pogo Hops (Double Leg)",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.2, "pauseBottom": 0, "concentric": 0.3, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "footContacts"},
+      "loads": {"impact": 2, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["quads", "shins"]},
+      "intervalUse": false,
+      "progressionOf": "snap-down",
+      "regressionOf": "box-jump-step-down",
+      "cues": [
+        "Stiff ankles, soft knees.",
+        "Quick off the floor.",
+        "Land under your hips."
+      ],
+      "faults": [
+        "Heels crashing down",
+        "Deep knee bend",
+        "Drifting forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "box-jump-step-down",
+      "name": "Box Jump (Step Down)",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["step"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 1, "pauseBottom": 0, "concentric": 0.5, "pauseTop": 4},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 2, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes", "calves"], "secondary": ["hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": "pogo-hops",
+      "regressionOf": "vertical-jump",
+      "cues": [
+        "Swing, jump, land quietly on the step.",
+        "Stand up fully.",
+        "Step down one foot at a time."
+      ],
+      "faults": [
+        "Jumping back down",
+        "Landing with the knees by the ears",
+        "Knees falling inward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "vertical-jump",
+      "name": "Vertical Jump",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 1, "pauseBottom": 0, "concentric": 0.5, "pauseTop": 5},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 3, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes", "calves"], "secondary": ["hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": "box-jump-step-down",
+      "regressionOf": "broad-jump",
+      "cues": [
+        "Dip fast and swing your arms.",
+        "Jump as high as you can.",
+        "Land softly and hold.",
+        "Reset before the next one."
+      ],
+      "faults": [
+        "Stiff-legged landing",
+        "Knees falling inward",
+        "Rushing between jumps"
+      ],
+      "media": {}
+    },
+    {
+      "id": "broad-jump",
+      "name": "Broad Jump",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 1, "pauseBottom": 2, "concentric": 0.5, "pauseTop": 5},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 3, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes", "quads", "hamstrings"], "secondary": ["calves"]},
+      "intervalUse": false,
+      "progressionOf": "vertical-jump",
+      "regressionOf": "depth-drop",
+      "cues": [
+        "Load your hips and throw your arms.",
+        "Jump forward, land on both feet.",
+        "Stick it for two seconds."
+      ],
+      "faults": [
+        "Falling forward on landing",
+        "Knees falling inward",
+        "One foot landing first"
+      ],
+      "media": {}
+    },
+    {
+      "id": "depth-drop",
+      "name": "Depth Drop to Stick",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["step"],
+      "level": 5,
+      "unilateral": false,
+      "tempo": {"eccentric": 1, "pauseBottom": 2, "concentric": 1, "pauseTop": 5},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 3, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 3, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["calves", "hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": "broad-jump",
+      "regressionOf": null,
+      "cues": [
+        "Step off, do not jump off.",
+        "Land on both feet, quiet and strong.",
+        "Freeze for two seconds."
+      ],
+      "faults": [
+        "Jumping up off the box",
+        "Loud, stiff landing",
+        "Knees falling inward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "pogo-hops-single-leg",
+      "name": "Pogo Hops (Single Leg)",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 4,
+      "unilateral": true,
+      "tempo": {"eccentric": 0.2, "pauseBottom": 0, "concentric": 0.3, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "footContacts"},
+      "loads": {"impact": 2, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins", "glutes"]},
+      "intervalUse": false,
+      "progressionOf": "pogo-hops",
+      "regressionOf": null,
+      "cues": [
+        "Small, quick hops in place.",
+        "Stiff ankle, soft knee.",
+        "Stop if the landings get sloppy."
+      ],
+      "faults": [
+        "Travelling around",
+        "Heel crashing down",
+        "Hip dropping on the free side"
+      ],
+      "media": {}
+    },
+    {
+      "id": "lateral-bound",
+      "name": "Lateral Bound (Stick Landing)",
+      "track": "bounce",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 5,
+      "unilateral": true,
+      "tempo": {"eccentric": 1, "pauseBottom": 2, "concentric": 0.5, "pauseTop": 3},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 3, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 3, "lateralCutting": 3, "kneeFlexionDepth": 2, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes", "adductors", "quads"], "secondary": ["calves"]},
+      "intervalUse": false,
+      "progressionOf": "broad-jump",
+      "regressionOf": null,
+      "cues": [
+        "Push off sideways from one leg.",
+        "Land on the other, knee over toes.",
+        "Hold still for two seconds."
+      ],
+      "faults": [
+        "Knee falling inward",
+        "Foot rolling outward",
+        "Rushing the next bound"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dead-bug",
+      "name": "Dead Bug",
+      "track": "coreBalance",
+      "pattern": "rotation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 2, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["abs"], "secondary": ["hipFlexors", "obliques"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "hollow-hold",
+      "cues": [
+        "Lower back pressed into the floor.",
+        "Opposite arm and leg reach away.",
+        "Breathe out as you reach."
+      ],
+      "faults": [
+        "Lower back lifting",
+        "Moving too fast",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "bird-dog",
+      "name": "Bird Dog",
+      "track": "coreBalance",
+      "pattern": "balance",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 2, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 6, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["lowerBack", "abs"], "secondary": ["glutes", "shoulders"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "bear-hold",
+      "cues": [
+        "Hands under shoulders, knees under hips.",
+        "Reach long, do not reach high.",
+        "Hips stay level."
+      ],
+      "faults": [
+        "Lower back sagging",
+        "Hips turning open",
+        "Shoulders sinking"
+      ],
+      "media": {}
+    },
+    {
+      "id": "side-plank-knees",
+      "name": "Side Plank (From Knees)",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["obliques"], "secondary": ["glutes", "shoulders"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "side-plank",
+      "cues": [
+        "Elbow under your shoulder.",
+        "Straight line from knees to head.",
+        "Lift your hips and breathe."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Shoulder shrugging to the ear",
+        "Chest rolling forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "side-plank",
+      "name": "Side Plank",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 25, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["obliques"], "secondary": ["glutes", "shoulders"]},
+      "intervalUse": false,
+      "progressionOf": "side-plank-knees",
+      "regressionOf": "copenhagen-plank-short",
+      "cues": [
+        "Elbow under your shoulder.",
+        "Straight line from ankles to head.",
+        "Push the floor away."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Chest rolling forward",
+        "Neck hanging"
+      ],
+      "media": {}
+    },
+    {
+      "id": "copenhagen-plank-short",
+      "name": "Copenhagen Plank (Short Lever)",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["step"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 15, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["adductors", "obliques"], "secondary": ["shoulders"]},
+      "intervalUse": false,
+      "progressionOf": "side-plank",
+      "regressionOf": null,
+      "cues": [
+        "Top knee on the step, elbow under shoulder.",
+        "Squeeze the top leg down.",
+        "Lift your hips level."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Body twisting",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "hollow-hold",
+      "name": "Hollow Hold",
+      "track": "coreBalance",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 2, "shoulderLoad": 0},
+      "muscles": {"primary": ["abs"], "secondary": ["hipFlexors"]},
+      "intervalUse": false,
+      "progressionOf": "dead-bug",
+      "regressionOf": null,
+      "cues": [
+        "Lower back glued to the floor.",
+        "Ribs down, legs long.",
+        "Raise your legs if your back lifts."
+      ],
+      "faults": [
+        "Lower back lifting",
+        "Chin jammed to the chest",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "pallof-press",
+      "name": "Pallof Press (Band)",
+      "track": "coreBalance",
+      "pattern": "rotation",
+      "equipment": ["band"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 2},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["obliques", "abs"], "secondary": ["shoulders"]},
+      "intervalUse": false,
+      "progressionOf": "dead-bug",
+      "regressionOf": null,
+      "cues": [
+        "Stand side-on to the band.",
+        "Press straight out from your chest.",
+        "Do not let it turn you."
+      ],
+      "faults": [
+        "Hips turning toward the band",
+        "Shoulders shrugging",
+        "Leaning away"
+      ],
+      "media": {}
+    },
+    {
+      "id": "kickstand-rdl",
+      "name": "Kickstand Hinge",
+      "track": "coreBalance",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack"]},
+      "intervalUse": false,
+      "progressionOf": "wall-hip-hinge",
+      "regressionOf": "single-leg-rdl",
+      "cues": [
+        "Back toes rest lightly on the floor.",
+        "Push your hips straight back.",
+        "Long spine, soft front knee."
+      ],
+      "faults": [
+        "Back rounding",
+        "Weight on the back foot",
+        "Hips turning open"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-rdl",
+      "name": "Single-Leg Hinge (Bodyweight RDL)",
+      "track": "coreBalance",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack", "calves"]},
+      "intervalUse": false,
+      "progressionOf": "kickstand-rdl",
+      "regressionOf": null,
+      "cues": [
+        "Hinge until your body makes a T.",
+        "Hips stay square to the floor.",
+        "Press the floor away to stand."
+      ],
+      "faults": [
+        "Hips turning open",
+        "Back rounding",
+        "Standing knee locked"
+      ],
+      "media": {}
+    },
+    {
+      "id": "seated-heel-slide",
+      "name": "Seated Heel Slide",
+      "track": "mobility",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 2, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "ankle-rocks",
+      "cues": [
+        "Sit tall, foot flat on the floor.",
+        "Slide your heel back under you.",
+        "Stop just before the heel lifts."
+      ],
+      "faults": [
+        "Heel lifting",
+        "Foot turning out",
+        "Forcing the range"
+      ],
+      "media": {}
+    },
+    {
+      "id": "ankle-rocks",
+      "name": "Ankle Rocks (Knee to Wall)",
+      "track": "mobility",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 3, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": ["shins"]},
+      "intervalUse": false,
+      "progressionOf": "seated-heel-slide",
+      "regressionOf": null,
+      "cues": [
+        "Heel stays down.",
+        "Drive your knee over your second toe.",
+        "Pause at the front, then return."
+      ],
+      "faults": [
+        "Heel lifting",
+        "Knee falling inward",
+        "Arch collapsing"
+      ],
+      "media": {}
+    },
+    {
+      "id": "half-kneeling-hip-stretch",
+      "name": "Half-Kneeling Hip Stretch",
+      "track": "mobility",
+      "pattern": "lunge",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["hipFlexors"], "secondary": ["quads"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "couch-stretch",
+      "cues": [
+        "Tuck your hips under.",
+        "Squeeze the back glute.",
+        "Shift forward a little."
+      ],
+      "faults": [
+        "Lower back arching",
+        "Leaning far forward",
+        "Front heel lifting"
+      ],
+      "media": {}
+    },
+    {
+      "id": "couch-stretch",
+      "name": "Couch Stretch",
+      "track": "mobility",
+      "pattern": "lunge",
+      "equipment": ["wall"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 40, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "hipFlexors"], "secondary": []},
+      "intervalUse": false,
+      "progressionOf": "half-kneeling-hip-stretch",
+      "regressionOf": null,
+      "cues": [
+        "Back shin up against the wall.",
+        "Squeeze your glute first.",
+        "Then bring your chest tall.",
+        "Breathe slowly."
+      ],
+      "faults": [
+        "Lower back arching",
+        "Knee on a hard floor",
+        "Forcing through knee pain"
+      ],
+      "media": {}
+    },
+    {
+      "id": "supine-knee-rocks",
+      "name": "Lying Knee Rocks",
+      "track": "mobility",
+      "pattern": "rotation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 2, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["lowerBack", "obliques"], "secondary": ["glutes"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "hip-switches",
+      "cues": [
+        "Lie on your back, knees bent.",
+        "Let both knees drop to one side.",
+        "Shoulders stay down."
+      ],
+      "faults": [
+        "Shoulders lifting",
+        "Moving too fast",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "hip-switches",
+      "name": "90/90 Hip Switches",
+      "track": "mobility",
+      "pattern": "rotation",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 1, "concentric": 2, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes", "adductors"], "secondary": ["obliques"]},
+      "intervalUse": false,
+      "progressionOf": "supine-knee-rocks",
+      "regressionOf": null,
+      "cues": [
+        "Sit tall, feet wide.",
+        "Turn both knees to one side.",
+        "Move from your hips, slowly."
+      ],
+      "faults": [
+        "Falling backward",
+        "Forcing the knees down",
+        "Feet sliding"
+      ],
+      "media": {}
+    },
+    {
+      "id": "wall-hip-hinge",
+      "name": "Hip Hinge to Wall",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "kickstand-rdl",
+      "cues": [
+        "Stand a foot-length from the wall.",
+        "Push your hips back to touch it.",
+        "Keep your back long."
+      ],
+      "faults": [
+        "Knees bending into a squat",
+        "Back rounding",
+        "Looking up"
+      ],
+      "media": {}
+    },
+    {
+      "id": "cat-cow",
+      "name": "Cat-Cow",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 3, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 1},
+      "muscles": {"primary": ["lowerBack", "abs"], "secondary": ["back"]},
+      "intervalUse": false,
+      "progressionOf": "wall-hip-hinge",
+      "regressionOf": "jefferson-curl",
+      "cues": [
+        "Hands under your shoulders.",
+        "Round up slowly, one bone at a time.",
+        "Then open your chest."
+      ],
+      "faults": [
+        "Elbows bending",
+        "Rushing",
+        "Only the neck moving"
+      ],
+      "media": {}
+    },
+    {
+      "id": "jefferson-curl",
+      "name": "Jefferson Curl (Bodyweight)",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 5, "pauseBottom": 1, "concentric": 5, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 5, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 3, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "lowerBack"], "secondary": ["back"]},
+      "intervalUse": false,
+      "progressionOf": "cat-cow",
+      "regressionOf": null,
+      "cues": [
+        "Chin first, then roll down slowly.",
+        "Let your arms hang.",
+        "Roll back up from the bottom.",
+        "No weight, no bouncing."
+      ],
+      "faults": [
+        "Hinging at the hips",
+        "Bouncing at the bottom",
+        "Rushing the way up"
+      ],
+      "media": {}
+    },
+    {
+      "id": "thoracic-rotation",
+      "name": "Lying Upper-Back Rotation",
+      "track": "mobility",
+      "pattern": "rotation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 2, "concentric": 2, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 6, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["back"], "secondary": ["obliques", "chest"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": null,
+      "cues": [
+        "Lie on your side, knees stacked.",
+        "Open your top arm like a book.",
+        "Follow your hand with your eyes."
+      ],
+      "faults": [
+        "Knees sliding apart",
+        "Forcing the arm down",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "sun-salutation",
+      "name": "Sun Salutation Sequence",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 5, "pauseBottom": 5, "concentric": 5, "pauseTop": 5},
+      "defaultDose": {"sets": 2, "amount": 3, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 2, "shoulderLoad": 2},
+      "muscles": {"primary": ["hamstrings", "shoulders"], "secondary": ["calves", "hipFlexors", "back", "chest"]},
+      "intervalUse": false,
+      "progressionOf": "cat-cow",
+      "regressionOf": null,
+      "cues": [
+        "One breath for each move.",
+        "Hands press the floor away.",
+        "Step back softly, never jump."
+      ],
+      "faults": [
+        "Shoulders sinking in the plank",
+        "Lower back collapsing",
+        "Rushing the breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-handle-rhythm",
+      "name": "Handle-Only Rhythm Drill",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 40, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["forearms", "shoulders"], "secondary": ["calves"]},
+      "intervalUse": true,
+      "progressionOf": null,
+      "regressionOf": "rope-side-swings",
+      "cues": [
+        "Both handles in one hand.",
+        "Turn from the wrist.",
+        "Bend your knees to the beat, feet down."
+      ],
+      "faults": [
+        "Turning from the shoulder",
+        "Feet leaving the floor",
+        "Losing the rhythm"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-side-swings",
+      "name": "Side Swings (No Jump)",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 40, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["forearms", "shoulders"], "secondary": ["abs"]},
+      "intervalUse": true,
+      "progressionOf": "rope-handle-rhythm",
+      "regressionOf": "rope-alternate-step",
+      "cues": [
+        "Swing left, then right.",
+        "Hands stay together.",
+        "Feet stay on the floor."
+      ],
+      "faults": [
+        "Big arm circles",
+        "Feet leaving the floor",
+        "Leaning side to side"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-alternate-step",
+      "name": "Alternate-Foot Step",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.25, "pauseBottom": 0, "concentric": 0.25, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 50, "unit": "footContacts"},
+      "loads": {"impact": 1, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["calves"], "secondary": ["shins", "quads", "shoulders", "forearms"]},
+      "intervalUse": true,
+      "progressionOf": "rope-side-swings",
+      "regressionOf": "rope-basic-bounce",
+      "cues": [
+        "Step over the rope, one foot at a time.",
+        "Stay low to the floor.",
+        "Elbows close, wrists turn."
+      ],
+      "faults": [
+        "Jumping instead of stepping",
+        "Knees too high",
+        "Arms drifting wide"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-basic-bounce",
+      "name": "Basic Two-Foot Bounce",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.25, "pauseBottom": 0, "concentric": 0.25, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 50, "unit": "footContacts"},
+      "loads": {"impact": 2, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["calves"], "secondary": ["quads", "shoulders", "forearms"]},
+      "intervalUse": true,
+      "progressionOf": "rope-alternate-step",
+      "regressionOf": "rope-boxer-skip",
+      "cues": [
+        "Small bounces, just clear the rope.",
+        "Land on the balls of your feet.",
+        "Soft knees, tall chest."
+      ],
+      "faults": [
+        "Jumping too high",
+        "Feet kicking back",
+        "Landing on the heels"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-boxer-skip",
+      "name": "Boxer Skip",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.25, "pauseBottom": 0, "concentric": 0.25, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 50, "unit": "footContacts"},
+      "loads": {"impact": 2, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 2, "lateralCutting": 1, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["calves"], "secondary": ["quads", "glutes", "shoulders", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "rope-basic-bounce",
+      "regressionOf": "rope-high-knees",
+      "cues": [
+        "Shift your weight side to side.",
+        "Stay light and relaxed.",
+        "Keep the rope turning evenly."
+      ],
+      "faults": [
+        "Wide side steps",
+        "Landing heavily on one side",
+        "Tense shoulders"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-high-knees",
+      "name": "High Knees (Rope)",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.2, "pauseBottom": 0, "concentric": 0.2, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 50, "unit": "footContacts"},
+      "loads": {"impact": 3, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["calves", "hipFlexors"], "secondary": ["quads", "shoulders", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "rope-boxer-skip",
+      "regressionOf": "rope-double-unders",
+      "cues": [
+        "Knees up to hip height.",
+        "Quick feet, tall body.",
+        "One turn for each step."
+      ],
+      "faults": [
+        "Leaning back",
+        "Stamping the feet",
+        "Knees dropping as you tire"
+      ],
+      "media": {}
+    },
+    {
+      "id": "rope-double-unders",
+      "name": "Double Unders",
+      "track": "rope",
+      "pattern": "jump",
+      "equipment": ["rope"],
+      "level": 5,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.3, "pauseBottom": 0, "concentric": 0.4, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "footContacts"},
+      "loads": {"impact": 3, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 3, "ankleInversionRisk": 2, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["calves", "forearms"], "secondary": ["quads", "shoulders"]},
+      "intervalUse": false,
+      "progressionOf": "rope-high-knees",
+      "regressionOf": null,
+      "cues": [
+        "One jump, two fast turns.",
+        "Flick your wrists.",
+        "Jump straight up, land softly."
+      ],
+      "faults": [
+        "Kicking the feet back",
+        "Turning from the shoulders",
+        "Hard landings"
+      ],
+      "media": {}
+    },
+    {
+      "id": "wall-push-up",
+      "name": "Wall Push-Up",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "incline-push-up",
+      "cues": [
+        "Hands on the wall at chest height.",
+        "Body in one straight line.",
+        "Elbows at forty-five degrees."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Elbows flaring wide",
+        "Head poking forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "incline-push-up",
+      "name": "Incline Push-Up",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["step"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "wall-push-up",
+      "regressionOf": "push-up-knees",
+      "cues": [
+        "Hands on the step, body straight.",
+        "Chest to the edge.",
+        "Push the step away."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Elbows flaring wide",
+        "Half-depth reps"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up",
+      "name": "Push-Up",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "push-up-knees",
+      "regressionOf": "pike-push-up",
+      "cues": [
+        "Hands under your shoulders.",
+        "Tight glutes, straight body.",
+        "Chest to the floor, push away."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Elbows flaring wide",
+        "Head dropping first"
+      ],
+      "media": {}
+    },
+    {
+      "id": "pike-push-up",
+      "name": "Pike Push-Up",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["none"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 6, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
+      "muscles": {"primary": ["shoulders", "triceps"], "secondary": ["chest", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "push-up",
+      "regressionOf": null,
+      "cues": [
+        "Hips high, body like an upside-down V.",
+        "Lower your head in front of your hands.",
+        "Press back up and away."
+      ],
+      "faults": [
+        "Turning it into a push-up",
+        "Elbows flaring wide",
+        "Landing on the head"
+      ],
+      "media": {}
+    },
+    {
+      "id": "prone-w-raise",
+      "name": "Lying W Raise",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 2},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "shoulders"], "secondary": ["lowerBack"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "band-row",
+      "cues": [
+        "Lie face down, arms in a W.",
+        "Squeeze your shoulder blades.",
+        "Lift your arms, not your chin."
+      ],
+      "faults": [
+        "Lower back arching",
+        "Shoulders shrugging",
+        "Neck craning up"
+      ],
+      "media": {}
+    },
+    {
+      "id": "band-row",
+      "name": "Band Row",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["band"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "biceps"], "secondary": ["shoulders", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "prone-w-raise",
+      "regressionOf": "dumbbell-row",
+      "cues": [
+        "Stand tall, band in front.",
+        "Pull your elbows to your back pockets.",
+        "Pause, then return slowly."
+      ],
+      "faults": [
+        "Shoulders shrugging",
+        "Leaning back",
+        "Band snapping forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "inverted-row",
+      "name": "Inverted Row",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["pullUpBar"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["back", "biceps"], "secondary": ["forearms", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-row",
+      "regressionOf": "pull-up-lowering",
+      "cues": [
+        "Bar at hip height, body straight.",
+        "Pull your chest to the bar.",
+        "Lower for three."
+      ],
+      "faults": [
+        "Hips sagging",
+        "Chin poking forward",
+        "Half-range reps"
+      ],
+      "media": {}
+    },
+    {
+      "id": "pull-up-lowering",
+      "name": "Pull-Up (Lowering Only)",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["pullUpBar", "step"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 5, "pauseBottom": 0, "concentric": 0, "pauseTop": 3},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
+      "muscles": {"primary": ["back", "biceps"], "secondary": ["forearms", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "inverted-row",
+      "regressionOf": "pull-up",
+      "cues": [
+        "Step up so your chin is over the bar.",
+        "Lower for a slow five.",
+        "Step up again, never jump."
+      ],
+      "faults": [
+        "Jumping to the top",
+        "Dropping the last half",
+        "Shoulders loose at the bottom"
+      ],
+      "media": {}
+    },
+    {
+      "id": "pull-up",
+      "name": "Pull-Up",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["pullUpBar"],
+      "level": 5,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 4, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
+      "muscles": {"primary": ["back", "biceps"], "secondary": ["forearms", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "pull-up-lowering",
+      "regressionOf": null,
+      "cues": [
+        "Shoulders down first.",
+        "Pull your chest toward the bar.",
+        "Lower with control.",
+        "Step down, do not drop."
+      ],
+      "faults": [
+        "Swinging",
+        "Half-range reps",
+        "Dropping off the bar"
+      ],
+      "media": {}
+    },
+    {
+      "id": "glute-bridge",
+      "name": "Glute Bridge",
+      "track": "strength",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 2},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes"], "secondary": ["hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "hip-thrust",
+      "cues": [
+        "Heels close, ribs down.",
+        "Push through your heels.",
+        "Squeeze at the top for two."
+      ],
+      "faults": [
+        "Lower back arching",
+        "Pushing through the toes",
+        "Knees falling inward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "hip-thrust",
+      "name": "Hip Thrust",
+      "track": "strength",
+      "pattern": "hinge",
+      "equipment": ["step"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 2},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes"], "secondary": ["hamstrings", "quads"]},
+      "intervalUse": false,
+      "progressionOf": "glute-bridge",
+      "regressionOf": "single-leg-glute-bridge",
+      "cues": [
+        "Upper back on the edge of the step.",
+        "Chin tucked, ribs down.",
+        "Lift until your hips are level."
+      ],
+      "faults": [
+        "Lower back arching",
+        "Head thrown back",
+        "Feet too far away"
+      ],
+      "media": {}
+    },
+    {
+      "id": "single-leg-glute-bridge",
+      "name": "Single-Leg Glute Bridge",
+      "track": "strength",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 2},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes", "hamstrings"], "secondary": ["obliques"]},
+      "intervalUse": false,
+      "progressionOf": "hip-thrust",
+      "regressionOf": "nordic-band-assisted",
+      "cues": [
+        "One foot down, other knee held high.",
+        "Push through your heel.",
+        "Keep your hips level."
+      ],
+      "faults": [
+        "Hips tilting to one side",
+        "Lower back arching",
+        "Pushing through the toes"
+      ],
+      "media": {}
+    },
+    {
+      "id": "box-squat-high",
+      "name": "Squat to High Seat",
+      "track": "strength",
+      "pattern": "squat",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": null,
+      "regressionOf": "squat",
+      "cues": [
+        "Sit back to a high seat.",
+        "Touch it lightly, do not drop.",
+        "Knees in line with your toes."
+      ],
+      "faults": [
+        "Dropping onto the seat",
+        "Knees falling inward",
+        "Rocking to stand up"
+      ],
+      "media": {}
+    },
+    {
+      "id": "squat",
+      "name": "Squat",
+      "track": "strength",
+      "pattern": "squat",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors"]},
+      "intervalUse": false,
+      "progressionOf": "box-squat-high",
+      "regressionOf": "goblet-squat",
+      "cues": [
+        "Feet shoulder width, heels down.",
+        "Sit between your hips.",
+        "Knees over your second toes.",
+        "Stand up tall."
+      ],
+      "faults": [
+        "Heels lifting",
+        "Knees falling inward",
+        "Lower back rounding"
+      ],
+      "media": {}
+    },
+    {
+      "id": "slant-board-squat",
+      "name": "Slant-Board Squat (Heels Elevated)",
+      "track": "knees",
+      "pattern": "squat",
+      "equipment": ["slantBoard"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads"], "secondary": ["glutes", "calves"]},
+      "intervalUse": false,
+      "progressionOf": "goblet-squat",
+      "regressionOf": null,
+      "cues": [
+        "Heels up, chest tall.",
+        "Let your knees travel forward.",
+        "Slow down, smooth up."
+      ],
+      "faults": [
+        "Knees falling inward",
+        "Leaning forward",
+        "Bouncing at the bottom"
+      ],
+      "media": {}
+    },
+    {
+      "id": "goblet-squat",
+      "name": "Goblet Squat (One Dumbbell)",
+      "track": "strength",
+      "pattern": "squat",
+      "equipment": ["dumbbell"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "squat",
+      "regressionOf": "slant-board-squat",
+      "cues": [
+        "Hold the dumbbell close to your chest.",
+        "Sit down between your hips.",
+        "Heels stay heavy on the floor."
+      ],
+      "faults": [
+        "Heels lift",
+        "Chest drops forward",
+        "Knees fall inward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbell-rdl",
+      "name": "Dumbbell Hinge (RDL)",
+      "track": "strength",
+      "pattern": "hinge",
+      "equipment": ["dumbbell"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack", "back", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "wall-hip-hinge",
+      "regressionOf": "dumbbell-kickstand-rdl",
+      "cues": [
+        "Push your hips back, soft knees.",
+        "Keep the dumbbell close to your legs.",
+        "Long back from head to hips."
+      ],
+      "faults": [
+        "Back rounds",
+        "Bending the knees instead of the hips",
+        "Dumbbell drifts away from the legs"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbell-kickstand-rdl",
+      "name": "Kickstand Hinge (One Dumbbell)",
+      "track": "strength",
+      "pattern": "hinge",
+      "equipment": ["dumbbell"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack", "forearms", "obliques"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-rdl",
+      "regressionOf": null,
+      "cues": [
+        "Back toes rest lightly, front leg works.",
+        "Hips go back and stay level.",
+        "Push the floor away to stand."
+      ],
+      "faults": [
+        "Hips twist open",
+        "Weight moves to the back foot",
+        "Back rounds"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbell-row",
+      "name": "One-Arm Dumbbell Row",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["dumbbell"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "biceps"], "secondary": ["shoulders", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "band-row",
+      "regressionOf": "inverted-row",
+      "cues": [
+        "Lean on a firm seat, back flat.",
+        "Pull your elbow toward your hip.",
+        "Lower the dumbbell slowly."
+      ],
+      "faults": [
+        "Twisting to lift",
+        "Shrugging the shoulder",
+        "Back rounds"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbell-floor-press",
+      "name": "One-Arm Floor Press",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["dumbbell"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "wall-push-up",
+      "regressionOf": "dumbbell-overhead-press",
+      "cues": [
+        "Lie down, knees bent, feet flat.",
+        "Lower until your arm touches the floor.",
+        "Press up, wrist over elbow."
+      ],
+      "faults": [
+        "Elbow flares wide",
+        "Bouncing the arm off the floor",
+        "Rolling to one side"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbell-overhead-press",
+      "name": "Half-Kneeling One-Arm Press",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["dumbbell"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
+      "muscles": {"primary": ["shoulders", "triceps"], "secondary": ["obliques", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-floor-press",
+      "regressionOf": null,
+      "cues": [
+        "Squeeze the glute of the kneeling leg.",
+        "Press up, arm close to your ear.",
+        "Ribs stay down."
+      ],
+      "faults": [
+        "Leaning back",
+        "Side bending",
+        "Pressing out in front"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up-knees",
+      "name": "Push-Up (From Knees)",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "incline-push-up",
+      "regressionOf": "push-up",
+      "cues": [
+        "Straight line from knees to head.",
+        "Elbows point back, not wide.",
+        "Chest to the floor, then push away."
+      ],
+      "faults": [
+        "Hips sag or stay behind",
+        "Elbows flare wide",
+        "Head drops first"
+      ],
+      "media": {}
+    },
+    {
+      "id": "split-squat-wall",
+      "name": "Split Squat (Hand on Wall)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings"]},
+      "intervalUse": false,
+      "progressionOf": "box-squat-high",
+      "regressionOf": "reverse-lunge",
+      "cues": [
+        "One hand on the wall for balance.",
+        "Go down a third of the way.",
+        "Front knee follows your toes."
+      ],
+      "faults": [
+        "Front heel lifts",
+        "Knee falls inward",
+        "Leaning on the wall"
+      ],
+      "media": {}
+    },
+    {
+      "id": "reverse-lunge",
+      "name": "Reverse Lunge",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": true,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors"]},
+      "intervalUse": false,
+      "progressionOf": "split-squat-wall",
+      "regressionOf": "dumbbell-split-squat",
+      "cues": [
+        "Step back softly onto your toes.",
+        "Drop straight down, chest tall.",
+        "Push through the whole front foot."
+      ],
+      "faults": [
+        "Front knee falls inward",
+        "Feet on one line, so you wobble",
+        "Pushing off the back leg"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbell-split-squat",
+      "name": "Split Squat (One Dumbbell)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["dumbbell"],
+      "level": 4,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 3, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "reverse-lunge",
+      "regressionOf": null,
+      "cues": [
+        "Hold the dumbbell at your chest.",
+        "Down slowly, pause at the bottom.",
+        "Knee tracks over your second toe."
+      ],
+      "faults": [
+        "Knee falls inward",
+        "Front heel lifts",
+        "Bouncing out of the bottom"
+      ],
+      "media": {}
+    },
+    {
+      "id": "suitcase-hold",
+      "name": "Suitcase Hold (One Dumbbell)",
+      "track": "coreBalance",
+      "pattern": "carry",
+      "equipment": ["dumbbell"],
+      "level": 2,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 25, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["obliques", "forearms"], "secondary": ["glutes", "shoulders"]},
+      "intervalUse": false,
+      "progressionOf": "side-plank-knees",
+      "regressionOf": null,
+      "cues": [
+        "Hold the dumbbell at your side.",
+        "Stand tall, shoulders level.",
+        "Do not let it pull you over."
+      ],
+      "faults": [
+        "Leaning away from the dumbbell",
+        "Shoulder pulled down",
+        "Holding your breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "band-pull-apart",
+      "name": "Band Pull-Apart",
+      "track": "strength",
+      "pattern": "isolation",
+      "equipment": ["band"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "shoulders"], "secondary": ["biceps"]},
+      "intervalUse": false,
+      "progressionOf": "prone-w-raise",
+      "regressionOf": null,
+      "cues": [
+        "Arms straight out in front of you.",
+        "Pull the band to your chest.",
+        "Shoulders stay away from your ears."
+      ],
+      "faults": [
+        "Shrugging",
+        "Bending the elbows",
+        "Letting the band snap back"
+      ],
+      "media": {}
+    },
+    {
+      "id": "lateral-band-walk",
+      "name": "Side Steps (Band)",
+      "track": "knees",
+      "pattern": "carry",
+      "equipment": ["band"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes"], "secondary": ["quads", "adductors"]},
+      "intervalUse": false,
+      "progressionOf": "box-squat-high",
+      "regressionOf": null,
+      "cues": [
+        "Band above your knees, knees soft.",
+        "Small steps, keep the band tight.",
+        "Toes point forward."
+      ],
+      "faults": [
+        "Knees pulled inward",
+        "Rocking side to side",
+        "Feet coming together"
+      ],
+      "media": {}
+    },
+    {
+      "id": "fast-hands",
+      "name": "Fast Hands (Straight Punches)",
+      "track": "conditioning",
+      "pattern": "push",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.25, "pauseBottom": 0, "concentric": 0.25, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["shoulders", "triceps"], "secondary": ["abs", "forearms"]},
+      "intervalUse": true,
+      "progressionOf": null,
+      "regressionOf": "step-jack",
+      "cues": [
+        "Stand firm, knees soft.",
+        "Quick straight punches at chest height.",
+        "Hands come back to your chin."
+      ],
+      "faults": [
+        "Locking the elbows hard",
+        "Shoulders up at your ears",
+        "Holding your breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "seated-fast-feet",
+      "name": "Seated Fast Feet",
+      "track": "conditioning",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.15, "pauseBottom": 0, "concentric": 0.15, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["shins", "calves"], "secondary": ["hipFlexors", "abs"]},
+      "intervalUse": true,
+      "progressionOf": null,
+      "regressionOf": null,
+      "cues": [
+        "Sit tall on the edge of a firm seat.",
+        "Tap your feet as fast as you can.",
+        "Stay light, no stamping."
+      ],
+      "faults": [
+        "Slumping back",
+        "Stamping the heels",
+        "Slowing down early"
+      ],
+      "media": {}
+    },
+    {
+      "id": "knee-drive-wall",
+      "name": "Knee Drive (Hand on Wall)",
+      "track": "conditioning",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.5, "pauseBottom": 0, "concentric": 0.5, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["abs", "hipFlexors"], "secondary": ["obliques", "glutes"]},
+      "intervalUse": true,
+      "progressionOf": null,
+      "regressionOf": "mountain-climber",
+      "cues": [
+        "One hand on the wall, stand tall.",
+        "Drive one knee up, then the other.",
+        "Set each foot down softly."
+      ],
+      "faults": [
+        "Leaning back",
+        "Dropping the foot hard",
+        "Hanging on the wall"
+      ],
+      "media": {}
+    },
+    {
+      "id": "mountain-climber",
+      "name": "Mountain Climber (Stepping)",
+      "track": "conditioning",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.4, "pauseBottom": 0, "concentric": 0.4, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 2},
+      "muscles": {"primary": ["abs", "hipFlexors"], "secondary": ["shoulders", "quads"]},
+      "intervalUse": true,
+      "progressionOf": "knee-drive-wall",
+      "regressionOf": null,
+      "cues": [
+        "Hands under shoulders, body long.",
+        "Step one knee in, then switch.",
+        "Hips stay low, feet land light."
+      ],
+      "faults": [
+        "Hips bounce up",
+        "Hopping instead of stepping",
+        "Hands creep forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "marching-high-knees",
+      "name": "Marching High Knees",
+      "track": "conditioning",
+      "pattern": "carry",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.3, "pauseBottom": 0, "concentric": 0.3, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 40, "unit": "footContacts"},
+      "loads": {"impact": 1, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["hipFlexors", "abs"], "secondary": ["calves", "quads", "glutes"]},
+      "intervalUse": true,
+      "progressionOf": "knee-drive-wall",
+      "regressionOf": null,
+      "cues": [
+        "March on the spot, one foot always down.",
+        "Knees up to hip height.",
+        "Swing your arms."
+      ],
+      "faults": [
+        "Leaning back",
+        "Stamping",
+        "Turning it into a run"
+      ],
+      "media": {}
+    },
+    {
+      "id": "squat-to-reach",
+      "name": "Squat to Reach",
+      "track": "conditioning",
+      "pattern": "squat",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 1, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 12, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["shoulders", "calves"]},
+      "intervalUse": true,
+      "progressionOf": "box-squat-high",
+      "regressionOf": null,
+      "cues": [
+        "Sit halfway down, chest up.",
+        "Stand and reach for the ceiling.",
+        "Breathe out as you stand."
+      ],
+      "faults": [
+        "Heels lift",
+        "Knees fall inward",
+        "Dropping without control"
+      ],
+      "media": {}
+    },
+    {
+      "id": "fast-step-up",
+      "name": "Fast Step-Up",
+      "track": "conditioning",
+      "pattern": "lunge",
+      "equipment": ["step"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.6, "pauseBottom": 0, "concentric": 0.6, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["calves", "hamstrings"]},
+      "intervalUse": true,
+      "progressionOf": "step-up-low",
+      "regressionOf": null,
+      "cues": [
+        "Whole foot on the step.",
+        "Up, up, down, down, steady beat.",
+        "Change the leading leg halfway."
+      ],
+      "faults": [
+        "Heel hangs off the step",
+        "Falling down off the step",
+        "Leaning far forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "bear-hold",
+      "name": "Bear Hold",
+      "track": "conditioning",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["abs", "shoulders"], "secondary": ["quads"]},
+      "intervalUse": true,
+      "progressionOf": "bird-dog",
+      "regressionOf": "bear-crawl",
+      "cues": [
+        "Hands under shoulders, knees under hips.",
+        "Lift your knees just off the floor.",
+        "Back flat, keep breathing."
+      ],
+      "faults": [
+        "Hips rise up",
+        "Back sags",
+        "Holding your breath"
+      ],
+      "media": {}
+    },
+    {
+      "id": "bear-crawl",
+      "name": "Bear Crawl",
+      "track": "conditioning",
+      "pattern": "carry",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 20, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["shoulders", "abs", "quads"], "secondary": ["chest", "triceps"]},
+      "intervalUse": true,
+      "progressionOf": "bear-hold",
+      "regressionOf": null,
+      "cues": [
+        "Knees stay just off the floor.",
+        "Move opposite hand and foot.",
+        "Small steps, quiet hips."
+      ],
+      "faults": [
+        "Hips sway side to side",
+        "Knees lift too high",
+        "Rushing the steps"
+      ],
+      "media": {}
+    },
+    {
+      "id": "plank-shoulder-tap",
+      "name": "Plank Shoulder Tap",
+      "track": "conditioning",
+      "pattern": "rotation",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.6, "pauseBottom": 0, "concentric": 0.6, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 25, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["abs", "shoulders"], "secondary": ["obliques", "chest"]},
+      "intervalUse": true,
+      "progressionOf": "bird-dog",
+      "regressionOf": null,
+      "cues": [
+        "Feet wide, hands under shoulders.",
+        "Tap one shoulder, then the other.",
+        "Hips stay still."
+      ],
+      "faults": [
+        "Hips rock side to side",
+        "Back sags",
+        "Hands too far forward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "step-jack",
+      "name": "Step Jack (No Jump)",
+      "track": "conditioning",
+      "pattern": "carry",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.5, "pauseBottom": 0, "concentric": 0.5, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["shoulders", "glutes"], "secondary": ["adductors", "calves"]},
+      "intervalUse": true,
+      "progressionOf": "fast-hands",
+      "regressionOf": "jumping-jack",
+      "cues": [
+        "Step one foot out, arms up.",
+        "Step back in, arms down.",
+        "Then the other side, no jumping."
+      ],
+      "faults": [
+        "Bouncing",
+        "Landing on the edge of the foot",
+        "Arms only halfway"
+      ],
+      "media": {}
+    },
+    {
+      "id": "jumping-jack",
+      "name": "Jumping Jack",
+      "track": "conditioning",
+      "pattern": "jump",
+      "equipment": ["none"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.25, "pauseBottom": 0, "concentric": 0.25, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "footContacts"},
+      "loads": {"impact": 2, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 1, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["calves", "shoulders"], "secondary": ["glutes", "adductors", "quads"]},
+      "intervalUse": true,
+      "progressionOf": "step-jack",
+      "regressionOf": null,
+      "cues": [
+        "Small, quiet jumps.",
+        "Land on the balls of your feet.",
+        "Knees soft every time."
+      ],
+      "faults": [
+        "Landing with stiff knees",
+        "Heavy, loud landings",
+        "Feet rolling outward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "skater-step",
+      "name": "Skater Step (No Jump)",
+      "track": "conditioning",
+      "pattern": "lunge",
+      "equipment": ["none"],
+      "level": 2,
+      "unilateral": false,
+      "tempo": {"eccentric": 0.7, "pauseBottom": 0, "concentric": 0.7, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 1, "lateralCutting": 1, "kneeFlexionDepth": 2, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes", "adductors"], "secondary": ["quads", "obliques"]},
+      "intervalUse": true,
+      "progressionOf": "step-jack",
+      "regressionOf": null,
+      "cues": [
+        "Step wide to the side, sit back.",
+        "Reach across to the front foot.",
+        "One foot always on the floor."
+      ],
+      "faults": [
+        "Jumping between steps",
+        "Knee falls inward",
+        "Rushing past your balance"
+      ],
+      "media": {}
+    }
+  ]
+}
