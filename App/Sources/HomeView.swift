@@ -46,9 +46,14 @@ private struct WeekWingPicture: View {
             WingHub(count: home.sessionsThisWeek)
         }
         .aspectRatio(WeekWing.size.width / WeekWing.size.height, contentMode: .fit)
-        .accessibilityElement()
-        .accessibilityLabel("This week")
-        .accessibilityValue(home.spokenWeek)
+        .accessibilityHidden(true)
+        .overlay {
+            Color.clear
+                .contentShape(.accessibility, .rect)
+                .accessibilityElement()
+                .accessibilityLabel("This week")
+                .accessibilityValue(home.spokenWeek)
+        }
         if !namesFit { Text(home.spokenWeek).role(.body, .textQuiet).accessibilityHidden(true) }
     }
 

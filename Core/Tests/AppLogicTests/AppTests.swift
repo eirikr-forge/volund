@@ -246,7 +246,7 @@ import Testing
 
     @Test func timesAndTemposRead() {
         #expect(SessionOutline.clock(1_499.6) == "25:00" && SessionOutline.clock(65) == "1:05" && SessionOutline.clock(-3) == "0:00")
-        #expect(SessionOutline.tempo(Tempo(eccentric: 3, pauseBottom: 0, concentric: 1, pauseTop: 0.5)) == "3 s down, 1 s up, 0.5 s hold")
+        #expect(SessionOutline.tempo(Tempo(eccentric: 3, pauseBottom: 0, concentric: 1, pauseTop: 0.5)) == "3\u{A0}s down, 1\u{A0}s up, 0.5\u{A0}s hold")
     }
 
     /// The words the app shows obey the same list as the library.

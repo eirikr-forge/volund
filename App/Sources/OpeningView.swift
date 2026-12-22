@@ -18,7 +18,7 @@ struct OpeningView: View {
                         .shadow(color: ColorToken.ember.color.opacity(0.35), radius: Spacing.regular)
                         .accessibilityHidden(true)
                     VStack(spacing: Spacing.small) {
-                        Text("EIRÍKᛦ ◆ باغي").role(.small, .textQuiet).accessibilityLabel("Eirikr")
+                        MakersName()
                         Text("VÖLUND")
                             .role(.wordmark)
                             .minimumScaleFactor(0.4)
@@ -29,7 +29,7 @@ struct OpeningView: View {
                     }
                     VStack(spacing: Spacing.medium) {
                         Text("“So run, that ye may obtain… I keep under my body, and bring it into subjection.”").role(.verse)
-                        Text("1 CORINTHIANS 9 · 24–27").role(.label, .gold).accessibilityLabel("First Corinthians 9, 24 to 27")
+                        Text("1 CORINTHIANS 9\u{A0}·\u{A0}24–27").role(.label, .gold).accessibilityLabel("First Corinthians 9, 24 to 27")
                     }
                     .multilineTextAlignment(.center)
                     Image("MakersMark").resizable().scaledToFit().frame(width: Spacing.huge).clipShape(.circle).accessibilityHidden(true)
@@ -43,6 +43,40 @@ struct OpeningView: View {
         .safeAreaInset(edge: .top) { Color.clear.frame(height: 0).background(TopLight()) }
         .safeAreaInset(edge: .bottom) {
             Foot { EmberButton(title: "Begin") { model.goOn() } }
+        }
+    }
+}
+
+/// Eirikr's name, ending in its rune, and in Arabic. The last letter of EIRÍKᛦ is drawn, because no font on iPhone has a
+/// rune that matches the letters next to it.
+private struct MakersName: View {
+    /// The height of a capital letter in the text beside it.
+    @ScaledMetric(relativeTo: .subheadline) private var capital = 9.8
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: capital * 0.7) {
+            HStack(alignment: .firstTextBaseline, spacing: capital * 0.12) {
+                Text("EIRÍK")
+                YrRune().stroke(ColorToken.textQuiet.color, lineWidth: capital * 0.13).frame(width: capital * 0.8, height: capital)
+            }
+            Rectangle().fill(ColorToken.gold.color).frame(width: capital * 0.5, height: capital * 0.5).rotationEffect(.degrees(45)).padding(.bottom, capital * 0.25)
+            Text("باغي")
+        }
+        .role(.small, .textQuiet)
+        .accessibilityElement()
+        .accessibilityLabel("Eirikr")
+    }
+}
+
+/// ᛦ, the rune at the end of the name: a staff with two branches down.
+private struct YrRune: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.45))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         }
     }
 }

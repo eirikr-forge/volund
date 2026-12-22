@@ -22,7 +22,7 @@ extension OnboardingDraft.Step {
         case .welcome: "Völund"
         case .notice: "A coach, not a doctor"
         case .goals: "What do you want more of?"
-        case .level: "How strong are you today?"
+        case .level: "How strong are you now?"
         case .injuries: "Does anything hurt?"
         case .days: "Which days will you train?"
         case .reminder: "When should Völund call you?"

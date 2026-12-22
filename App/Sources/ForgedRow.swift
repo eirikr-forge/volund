@@ -90,6 +90,22 @@ struct HeatBar: View {
     let progress: Double
 
     var body: some View {
+        bar
+            .frame(height: 5)
+            .animated(.glow, value: progress)
+            .accessibilityHidden(true)
+            // Spoken as one element as tall as the arrow next to it, not as a thin line that is hard to find.
+            .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
+            .overlay {
+                Color.clear
+                    .contentShape(.accessibility, .rect)
+                    .accessibilityElement()
+                    .accessibilityLabel("Setup")
+                    .accessibilityValue("\(Int((progress * 100).rounded())) percent done")
+            }
+    }
+
+    private var bar: some View {
         GeometryReader { space in
             ZStack(alignment: .leading) {
                 Capsule().fill(ColorToken.line.color)
@@ -99,12 +115,6 @@ struct HeatBar: View {
                     .shadow(color: ColorToken.ember.color.opacity(0.7), radius: Spacing.tight)
             }
         }
-        .frame(height: 5)
-        .frame(minHeight: Spacing.tapTarget)
-        .animated(.glow, value: progress)
-        .accessibilityElement()
-        .accessibilityLabel("Setup")
-        .accessibilityValue("\(Int((progress * 100).rounded())) percent done")
     }
 }
 

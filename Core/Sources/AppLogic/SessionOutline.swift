@@ -89,7 +89,8 @@ public struct SessionOutline: Hashable, Sendable {
 
     static func tempo(_ tempo: Tempo) -> String {
         func seconds(_ value: Double) -> String {
-            value == value.rounded() ? "\(Int(value)) s" : "\((value * 10).rounded() / 10) s"
+            // A space that never breaks: "1" and "s" stay on the same line.
+            value == value.rounded() ? "\(Int(value))\u{A0}s" : "\((value * 10).rounded() / 10)\u{A0}s"
         }
         return [(tempo.eccentric, "down"), (tempo.pauseBottom, "hold"), (tempo.concentric, "up"), (tempo.pauseTop, "hold")]
             .filter { $0.0 > 0 }.map { "\(seconds($0.0)) \($0.1)" }.joined(separator: ", ")

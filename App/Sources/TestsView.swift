@@ -67,6 +67,7 @@ private struct TestSheet: View {
         ZStack {
             ForgeGround()
             StepScreen(label: "Your starting point", title: test.kind.title, detail: test.how) {
+                Text("A side you leave at “not done” is not saved.").role(.small, .textQuiet)
                 ForEach(test.sides, id: \.self) { side in
                     Card {
                         if let side { Text(side.rawValue.capitalized).role(.heading).accessibilityAddTraits(.isHeader) }
@@ -74,7 +75,6 @@ private struct TestSheet: View {
                         NumberStepper(label: name("Pain", side), words: "Pain \(Int(pains[side] ?? 0)) of 10", value: pain(side), range: 0...10, step: 1)
                     }
                 }
-                Text("A side you leave at “not done” is not saved.").role(.small, .textQuiet)
             } footer: {
                 EmberButton(title: "Save") { save() }
                 QuietButton(title: "Cancel") { dismiss() }
