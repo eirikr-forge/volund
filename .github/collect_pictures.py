@@ -9,6 +9,9 @@ raw, out = map(Path, sys.argv[1:3])
 out.mkdir(parents=True, exist_ok=True)
 for test in json.loads((raw / "manifest.json").read_text()):
     for item in test.get("attachments", []):
+        # Xcode also keeps films and pictures of its own. Only the ones the tests named are wanted.
+        if not re.search(r"-(dark|light)-(standard|largest)-\d", item.get("suggestedHumanReadableName", "")):
+            continue
         source = raw / item["exportedFileName"]
         # Xcode adds a number and an identifier to the name the test gave.
         name = re.sub(r"_\d+_[0-9A-Fa-f-]{36}(?=\.\w+$)", "", item.get("suggestedHumanReadableName", source.name))

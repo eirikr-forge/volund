@@ -76,11 +76,16 @@ extension Path {
     }
 }
 
-/// The ground behind every screen: the dark of a forge with a little light from above.
+/// The ground behind every screen. It is one flat colour, so every word on it has the same clear contrast.
 struct ForgeGround: View {
+    var body: some View { ColorToken.ground.color.ignoresSafeArea().accessibilityHidden(true) }
+}
+
+/// The light from above, kept to the bar at the top where no words stand. It also hides what scrolls under the clock.
+struct TopLight: View {
     var body: some View {
-        LinearGradient(colors: [ColorToken.groundTop.color, ColorToken.ground.color], startPoint: .top, endPoint: .center)
-            .ignoresSafeArea()
+        LinearGradient(colors: [ColorToken.groundTop.color, ColorToken.ground.color], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .top)
             .accessibilityHidden(true)
     }
 }

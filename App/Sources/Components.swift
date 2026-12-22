@@ -45,16 +45,36 @@ struct StepScreen<Content: View, Footer: View>: View {
                 }
                 .padding(.leading, Spacing.small)
                 .padding(.trailing, Spacing.large)
-                .background(ColorToken.groundTop.color.ignoresSafeArea())
+                .background(TopLight())
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("head")
+            } else {
+                Color.clear.frame(height: 0).background(TopLight())
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: Spacing.small) { footer }
-                .padding(.horizontal, Spacing.regular)
-                .padding(.vertical, Spacing.medium)
-                .frame(maxWidth: .infinity)
-                .background(ColorToken.ground.color.ignoresSafeArea())
-        }
+        .safeAreaInset(edge: .bottom) { Foot { footer } }
+    }
+}
+
+/// The buttons at the foot of a screen. What scrolls behind them fades out first.
+struct Foot<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: Spacing.small) { content }
+            .padding(.horizontal, Spacing.regular)
+            .padding(.vertical, Spacing.medium)
+            .frame(maxWidth: .infinity)
+            .background(ColorToken.ground.color.ignoresSafeArea())
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [ColorToken.ground.color.opacity(0), ColorToken.ground.color], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Spacing.large)
+                    .offset(y: -Spacing.large)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("foot")
     }
 }
 

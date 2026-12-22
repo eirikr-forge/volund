@@ -8,30 +8,33 @@ struct ForgedRow: View {
     var detail: String?
     let isOn: Bool
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var mark = 30.0
+    @ScaledMetric(relativeTo: .body) private var state = 18.0
 
     var body: some View {
         Button {
             HapticPlayer.shared.play(.tap)
             action()
         } label: {
-            HStack(spacing: Spacing.medium) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle((isOn ? ColorToken.emberText : .steel).color)
-                        .frame(width: min(mark, 52), height: min(mark, 52))
-                        .frame(width: min(mark, 52) + Spacing.small)
-                        .shadow(color: isOn ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
+            Group {
+                if let symbol, typeSize.isAccessibilitySize {
+                    // Large words need the whole width, or they break in the middle.
+                    VStack(alignment: .leading, spacing: Spacing.small) {
+                        HStack {
+                            picture(symbol)
+                            Spacer()
+                            stateMark
+                        }
+                        words
+                    }
+                } else {
+                    HStack(spacing: typeSize.isAccessibilitySize ? Spacing.small : Spacing.medium) {
+                        if let symbol { picture(symbol) }
+                        words
+                        stateMark
+                    }
                 }
-                VStack(alignment: .leading, spacing: Spacing.tight) {
-                    Text(title).role(.bodyStrong)
-                    if let detail { Text(detail).role(.small, .textQuiet) }
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: isOn ? "flame.fill" : "circle").foregroundStyle((isOn ? ColorToken.emberText : .edge).color)
             }
             .padding(.horizontal, Spacing.regular)
             .padding(.vertical, Spacing.medium)
@@ -48,6 +51,31 @@ struct ForgedRow: View {
         .accessibilityLabel(title)
         .accessibilityValue(detail ?? "")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            Text(title).role(.bodyStrong)
+            if let detail { Text(detail).role(.small, .textQuiet) }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var stateMark: some View {
+        Image(systemName: isOn ? "flame.fill" : "circle")
+            .font(.system(size: min(state, 24)))
+            .foregroundStyle((isOn ? ColorToken.emberText : .edge).color)
+    }
+
+    private func picture(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle((isOn ? ColorToken.emberText : .steel).color)
+            .frame(width: min(mark, 52), height: min(mark, 52))
+            .frame(width: min(mark, 52) + Spacing.small)
+            .shadow(color: isOn ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
     }
 }
 
@@ -72,6 +100,7 @@ struct HeatBar: View {
             }
         }
         .frame(height: 5)
+        .frame(minHeight: Spacing.tapTarget)
         .animated(.glow, value: progress)
         .accessibilityElement()
         .accessibilityLabel("Setup")

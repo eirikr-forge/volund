@@ -15,6 +15,7 @@ struct OpeningView: View {
                         .scaledToFit()
                         .frame(maxWidth: min(emblem, Double(space.size.width) * 0.6))
                         .clipShape(.rect(cornerRadius: Radius.card * 2, style: .continuous))
+                        .shadow(color: ColorToken.ember.color.opacity(0.35), radius: Spacing.regular)
                         .accessibilityHidden(true)
                     VStack(spacing: Spacing.small) {
                         Text("EIRÍKᛦ ◆ باغي").role(.small, .textQuiet).accessibilityLabel("Eirikr")
@@ -39,10 +40,9 @@ struct OpeningView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .safeAreaInset(edge: .top) { Color.clear.frame(height: 0).background(TopLight()) }
         .safeAreaInset(edge: .bottom) {
-            EmberButton(title: "Begin") { model.goOn() }
-                .padding(.horizontal, Spacing.regular)
-                .padding(.vertical, Spacing.medium)
+            Foot { EmberButton(title: "Begin") { model.goOn() } }
         }
     }
 }

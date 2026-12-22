@@ -68,7 +68,9 @@ public struct WeekWing: Sendable {
             let blade = Blade(
                 hub: WeekWing.hub, angle: angle, root: WeekWing.hubRadius + 5, length: 146, width: 35 * (lean < 0 ? -1 : 1), bend: -14 * lean)
             let turn = (angle - 5.5 * lean) * .pi / 180
-            return (day, blade, DrawingPoint(WeekWing.hub.x + 164 * cos(turn), WeekWing.hub.y + 164 * sin(turn)))
+            // Just outside the tip: a name is about 42 wide and 22 high, so it stands further out beside a blade than above one.
+            let away = 152 + 21 * abs(cos(turn)) + 11 * abs(sin(turn))
+            return (day, blade, DrawingPoint(WeekWing.hub.x + away * cos(turn), WeekWing.hub.y + away * sin(turn)))
         }
     }
 

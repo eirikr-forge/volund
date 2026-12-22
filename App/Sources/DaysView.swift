@@ -82,6 +82,8 @@ struct BladeView: View {
     let day: Weekday
     let metal: Metal
     let glows: Bool
+    var metalOpacity = 1.0
+    var showsName = true
 
     var body: some View {
         GeometryReader { space in
@@ -89,16 +91,22 @@ struct BladeView: View {
             let scale = Double(space.size.width) / WeekWing.size.width
             let hub = UnitPoint(x: WeekWing.hub.x / WeekWing.size.width, y: WeekWing.hub.y / WeekWing.size.height)
             ZStack {
-                Path(blade.outline, closed: true, from: WeekWing.size, in: rect)
-                    .fill(RadialGradient(gradient: metal.gradient, center: hub, startRadius: 0, endRadius: WeekWing.reach * scale))
-                    .shadow(color: glows ? ColorToken.ember.color.opacity(0.7) : .clear, radius: Spacing.medium)
-                Path(blade.outline, closed: true, from: WeekWing.size, in: rect).stroke(ColorToken.ground.dark.color, lineWidth: 1.5)
-                Path(blade.rib, closed: false, from: WeekWing.size, in: rect).stroke(.black.opacity(0.28), lineWidth: 1.5)
-                Path(blade.edge, closed: false, from: WeekWing.size, in: rect).stroke(.white.opacity(glows ? 0.95 : 0.5), lineWidth: 1.5)
-                Text(day.short)
-                    .role(glows ? .bodyStrong : .body, glows ? .text : .textQuiet)
-                    .fixedSize()
-                    .position(x: label.x * scale, y: label.y * scale)
+                ZStack {
+                    Path(blade.outline, closed: true, from: WeekWing.size, in: rect)
+                        .fill(RadialGradient(gradient: metal.gradient, center: hub, startRadius: 0, endRadius: WeekWing.reach * scale))
+                        .shadow(color: glows ? ColorToken.ember.color.opacity(0.7) : .clear, radius: Spacing.medium)
+                    Path(blade.outline, closed: true, from: WeekWing.size, in: rect).stroke(ColorToken.ground.dark.color, lineWidth: 1.5)
+                    Path(blade.rib, closed: false, from: WeekWing.size, in: rect).stroke(.black.opacity(0.28), lineWidth: 1.5)
+                    Path(blade.edge, closed: false, from: WeekWing.size, in: rect).stroke(.white.opacity(glows ? 0.95 : 0.5), lineWidth: 1.5)
+                }
+                // Only the metal fades on a rest day. The name stays easy to read.
+                .opacity(metalOpacity)
+                if showsName {
+                    Text(day.short)
+                        .role(glows ? .bodyStrong : .body, glows ? .text : .textQuiet)
+                        .fixedSize()
+                        .position(x: label.x * scale, y: label.y * scale)
+                }
             }
         }
     }
@@ -121,6 +129,8 @@ struct WingHub: View {
                 Circle().fill(ColorToken.surface.dark.color)
                 Circle().strokeBorder(LinearGradient(gradient: Metal.cold.gradient, startPoint: .bottom, endPoint: .top), lineWidth: Spacing.small)
                 Text("\(count)").font(TypeRole.number.font).foregroundStyle(ColorToken.text.dark.color).contentTransition(.numericText())
+                    // It has to stay inside the bearing. The words next to the wing grow instead.
+                    .dynamicTypeSize(...DynamicTypeSize.large)
             }
             .frame(width: WeekWing.hubRadius * 2 * scale, height: WeekWing.hubRadius * 2 * scale)
             .position(x: WeekWing.hub.x * scale, y: WeekWing.hub.y * scale)

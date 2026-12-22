@@ -6,6 +6,7 @@ import SwiftUI
 struct WorkshopView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var frames = FrameWatch()
 
     var body: some View {
@@ -39,16 +40,11 @@ struct WorkshopView: View {
     }
 
     private func fact(_ name: String, _ value: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                Text(name).role(.body, .textQuiet)
-                Spacer(minLength: Spacing.medium)
-                Text(value).role(.bodyStrong).monospacedDigit()
-            }
-            VStack(alignment: .leading) {
-                Text(name).role(.body, .textQuiet)
-                Text(value).role(.bodyStrong).monospacedDigit()
-            }
+        // One layout that changes shape: the words stay the same views when the text size changes.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.medium))
+        return layout {
+            Text(name).role(.body, .textQuiet).frame(maxWidth: .infinity, alignment: .leading)
+            Text(value).role(.bodyStrong).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }

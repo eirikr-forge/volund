@@ -152,10 +152,11 @@ final class AppModel {
             draft.reminder = nil
             finishOnboarding()
             screen = switch name {
+            case "home": .home
             case "session": .session
             case "workshop": .workshop
             case "debug": .debugSession
-            default: .home
+            default: .failed("There is no screen named \(name).")
             }
         }
     }

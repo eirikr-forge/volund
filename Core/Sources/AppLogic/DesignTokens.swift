@@ -223,6 +223,8 @@ public enum TypeRole: CaseIterable, Sendable {
         switch self {
         case .wordmark: 10
         case .label: 1.8
+        // Too little to see. It keeps letters such as "Th" and "ft" apart, which the accessibility audit otherwise measures wrongly.
+        case .title, .heading, .verse: 0.2
         default: 0
         }
     }

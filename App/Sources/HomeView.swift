@@ -30,15 +30,18 @@ struct HomeView: View {
 
 /// The same wing as in the setup, as a picture of this week: done days glow, today is in the fire, rest days are cold.
 private struct WeekWingPicture: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let home: HomeToday
     private let wing = WeekWing()
 
     var body: some View {
+        // Large names do not fit round the wing, so the week is written out under it.
+        let namesFit = typeSize <= .large
         ZStack {
             ForEach(wing.blades, id: \.day) { entry in
                 let state = home.week[entry.day] ?? .rest
-                BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state), glows: state == .done || state == .today)
-                    .opacity(state == .rest ? 0.55 : 1)
+                BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state), glows: state == .done || state == .today,
+                          metalOpacity: state == .rest ? 0.55 : 1, showsName: namesFit)
             }
             WingHub(count: home.sessionsThisWeek)
         }
@@ -46,6 +49,7 @@ private struct WeekWingPicture: View {
         .accessibilityElement()
         .accessibilityLabel("This week")
         .accessibilityValue(home.spokenWeek)
+        if !namesFit { Text(home.spokenWeek).role(.body, .textQuiet).accessibilityHidden(true) }
     }
 
     private func metal(_ state: HomeToday.BladeState) -> Metal {
