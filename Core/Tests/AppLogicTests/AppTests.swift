@@ -233,7 +233,7 @@ import Testing
         let engine = Setup.engine
         let made = DebugSession.make(engine: engine, now: Setup.now, timeZone: Setup.utc)
         let outline = SessionOutline(made, engine: engine)
-        #expect(made.session.length == .standard && outline.limits.contains("landing load at most 1 for your left ankle"))
+        #expect(made.session.length == .standard && outline.limits.contains("Landing load at most 1 for your left ankle"))
         #expect(outline.parts.flatMap(\.rows).count == made.session.items.count)
         let rebuild: [LoadKind: Int] = [.impact: 1, .anklePlantarflexedLoad: 2, .ankleInversionRisk: 1, .lateralCutting: 0, .ankleDorsiflexionDepth: 3]
         for item in made.session.items {

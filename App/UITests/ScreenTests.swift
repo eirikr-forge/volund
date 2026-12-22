@@ -38,8 +38,14 @@ final class ScreenTests: XCTestCase {
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
             if sheet { XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10) || app.buttons["It no longer hurts"].exists) }
             let name = "\(screen)\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
-            for page in 1...(largeText ? 4 : 2) {
+            var last: Data?
+            // Down to the end of the page: it is reached when a swipe changes nothing below the clock.
+            for page in 1...9 {
                 let picture = app.screenshot()
+                let body = picture.image.cgImage.flatMap { $0.cropping(to: CGRect(x: 0, y: 200, width: $0.width - 40, height: $0.height)) }
+                let pixels = body.flatMap { UIImage(cgImage: $0).pngData() }
+                if page > 2, pixels == last { break }
+                last = pixels
                 keep(picture, as: "\(name)-\(page)")
                 if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark", "\(name) is not \(look)") }
                 if page <= 2 { try audit(app, name) }

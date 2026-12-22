@@ -8,7 +8,7 @@ struct TodaysSessionView: View {
     @State private var outline: SessionOutline?
 
     var body: some View {
-        StepScreen(label: "Today", title: "Today's session", detail: SessionPreview.note) {
+        StepScreen(label: "Today", title: "Today’s session", detail: SessionPreview.note) {
             if let outline { OutlineView(outline: outline, showsLoads: false) }
         } footer: {
             QuietButton(title: "Back") { model.show(.home) }

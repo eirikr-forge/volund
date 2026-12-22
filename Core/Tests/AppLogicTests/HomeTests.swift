@@ -39,7 +39,7 @@ import Testing
 
     @Test func workDoneTodayIsNotAskedForAgain() throws {
         let home = HomeToday(record: try record([.wednesday], trained: [wednesday]), today: wednesday)
-        #expect(home.headline == "Today's work is done" && home.detail == "Next: Wednesday." && home.week[.wednesday] == .done)
+        #expect(home.headline == "Today’s work is done" && home.detail == "Next: Wednesday." && home.week[.wednesday] == .done)
         // Training on a rest day counts as well.
         #expect(HomeToday(record: try record([.monday], trained: [wednesday]), today: wednesday).week[.wednesday] == .done)
     }

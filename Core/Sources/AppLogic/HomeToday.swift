@@ -28,7 +28,7 @@ public struct HomeToday: Hashable, Sendable {
         let nextWords = next.map { $0 - today == 1 ? "Next: tomorrow." : "Next: \($0.weekday.title)." } ?? ""
         switch week[today.weekday] {
         case .done:
-            headline = "Today's work is done"
+            headline = "Today’s work is done"
             detail = nextWords
         case .today:
             headline = "Strike today"

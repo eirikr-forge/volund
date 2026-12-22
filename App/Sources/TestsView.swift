@@ -79,6 +79,7 @@ private struct TestSheet: View {
                 EmberButton(title: "Save") { save() }
                 QuietButton(title: "Cancel") { dismiss() }
             }
+            .sheetEdge()
         }
         .onAppear {
             for side in test.sides {

@@ -47,14 +47,14 @@ final class SetupTests: XCTestCase {
         press("Later", in: app)
         XCTAssertTrue(app.staticTexts["The iron is hot"].waitForExistence(timeout: 10))
         press("Begin training", in: app)
-        XCTAssertTrue(app.buttons["See today's session"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["See today’s session"].waitForExistence(timeout: 10))
 
         // The setup never comes back, and the session keeps to the answers.
         app.terminate()
         app.launch()
-        press("See today's session", in: app)
-        XCTAssertTrue(app.staticTexts["Today's session"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["landing load at most 1 for your left ankle"].waitForExistence(timeout: 10))
+        press("See today’s session", in: app)
+        XCTAssertTrue(app.staticTexts["Today’s session"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Landing load at most 1 for your left ankle"].waitForExistence(timeout: 10))
     }
 
     @MainActor private func press(_ name: String, in app: XCUIApplication) {

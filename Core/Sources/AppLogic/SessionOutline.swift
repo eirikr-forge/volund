@@ -36,7 +36,10 @@ public struct SessionOutline: Hashable, Sendable {
         let session = made.session
         minutes = SessionOutline.clock(engine.clock.seconds(session.blocks))
         notes = [made.advice?.text].compactMap { $0 } + made.notes.map(\.text)
-        limits = (session.limits?.caps ?? []).map { "\($0.load.phrase) at most \($0.value) for your \($0.joint.phrase)" }
+        limits = (session.limits?.caps ?? []).map { cap in
+            let load = cap.load.phrase
+            return "\(load.prefix(1).uppercased() + load.dropFirst()) at most \(cap.value) for your \(cap.joint.phrase)"
+        }
         var number = 0
         parts = session.blocks.enumerated().map { index, block in
             Part(

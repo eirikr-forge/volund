@@ -78,6 +78,20 @@ struct Foot<Content: View>: View {
     }
 }
 
+extension View {
+    /// The top edge of a sheet: a strip of light and a handle, so a dark sheet stands out from the dark screen behind it.
+    func sheetEdge() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            Capsule()
+                .fill(ColorToken.edge.color)
+                .frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity, minHeight: Spacing.large)
+                .background(TopLight())
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// The one thing to do next.
 struct EmberButton: View {
     let title: String

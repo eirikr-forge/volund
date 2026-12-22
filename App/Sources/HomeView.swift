@@ -15,11 +15,11 @@ struct HomeView: View {
                 SignatureBanner(now: now)
                 if let problem = model.saveProblem { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Not saved", text: problem) }
                 if model.reminders.isBlocked {
-                    NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone's Settings.")
+                    NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
                 }
                 WeekWingPicture(home: home).padding(.top, Spacing.large)
             } footer: {
-                EmberButton(title: "See today's session") { model.show(.session) }
+                EmberButton(title: "See today’s session") { model.show(.session) }
                 QuietButton(title: "Workshop") { model.show(.workshop) }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }

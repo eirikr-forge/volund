@@ -115,8 +115,8 @@ private struct InjurySheet: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: Spacing.small) {
-                    Text("Your own words (optional)").role(.small, .textQuiet).accessibilityHidden(true)
-                    TextField("Your own words", text: $label, prompt: Text("For example: rolled it playing").foregroundStyle(ColorToken.textQuiet.color), axis: .vertical)
+                    Text("Your own words, for example: rolled it playing").role(.small, .textQuiet).accessibilityHidden(true)
+                    TextField("Your own words", text: $label, prompt: Text("Optional").foregroundStyle(ColorToken.textQuiet.color), axis: .vertical)
                         .role(.body)
                         .submitLabel(.done)
                         .padding(Spacing.regular)
@@ -138,6 +138,7 @@ private struct InjurySheet: View {
                     QuietButton(title: "Cancel") { dismiss() }
                 }
             }
+            .sheetEdge()
         }
         .onAppear {
             guard let known = model.draft.injury(at: joint) else { return }
