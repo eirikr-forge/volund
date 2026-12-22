@@ -6,6 +6,8 @@ struct StepScreen<Content: View, Footer: View>: View {
     let label: String
     let title: String
     var detail: String?
+    /// The way back and how far along the setup is. Nil on screens that are not part of it.
+    var trail: (progress: Double, back: () -> Void)?
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
 
@@ -22,6 +24,29 @@ struct StepScreen<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.regular)
             .padding(.vertical, Spacing.large)
+        }
+        .safeAreaInset(edge: .top) {
+            if let trail {
+                HStack(spacing: Spacing.small) {
+                    Button {
+                        HapticPlayer.shared.play(.tap)
+                        trail.back()
+                    } label: {
+                        // The size stays: a larger arrow would only take room from the question.
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(ColorToken.emberText.color)
+                            .frame(width: Spacing.tapTarget, height: Spacing.tapTarget)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(PressedStyle())
+                    .accessibilityLabel("Back")
+                    HeatBar(progress: trail.progress)
+                }
+                .padding(.leading, Spacing.small)
+                .padding(.trailing, Spacing.large)
+                .background(ColorToken.groundTop.color.ignoresSafeArea())
+            }
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: Spacing.small) { footer }

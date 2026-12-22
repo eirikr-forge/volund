@@ -1,0 +1,64 @@
+import AppLogic
+import Core
+import SwiftUI
+
+/// Behind the scenes: how smoothly the app draws, when the signature ends, and what is on disk.
+struct WorkshopView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var frames = FrameWatch()
+
+    var body: some View {
+        StepScreen(label: "Workshop", title: "How Völund runs", detail: "Scroll up and down for a while, then read the first card.") {
+            Card {
+                Text("Frames").role(.heading).accessibilityAddTraits(.isHeader)
+                fact("Screen", "\(frames.rate) a second")
+                fact("Shown", "\(frames.monitor.framesShown)")
+                fact("Dropped", "\(frames.monitor.framesDropped)")
+                fact("Longest", "\(Int((frames.monitor.longestFrame * 1_000).rounded())) ms")
+            }
+            Card {
+                Text("Signature").role(.heading).accessibilityAddTraits(.isHeader)
+                Text(signature).role(.body, .textQuiet)
+            }
+            Card {
+                Text("Saved on this iPhone").role(.heading).accessibilityAddTraits(.isHeader)
+                fact("Sessions", "\(model.state?.record.sessions.count ?? 0)")
+                fact("Tests", "\(model.state?.record.tests.count ?? 0)")
+                if !model.damaged.isEmpty {
+                    Text("\(model.damaged.count) saved entries cannot be read. They are kept as they are.").role(.small, .caution)
+                }
+            }
+        } footer: {
+            QuietButton(title: "Example session") { model.show(.debugSession) }
+            QuietButton(title: "Back") { model.show(.home) }
+        }
+        .onAppear { frames.start() }
+        .onDisappear { frames.stop() }
+        .onChange(of: phase) { if phase != .active { frames.pause() } }
+    }
+
+    private func fact(_ name: String, _ value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(name).role(.body, .textQuiet)
+                Spacer(minLength: Spacing.medium)
+                Text(value).role(.bodyStrong).monospacedDigit()
+            }
+            VStack(alignment: .leading) {
+                Text(name).role(.body, .textQuiet)
+                Text(value).role(.bodyStrong).monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var signature: String {
+        switch Signature.watch(now: .now).status {
+        case .notNeeded: "None in this copy. Nothing can run out."
+        case .unreadable: "It cannot be read. \(SignatureWatch.step)"
+        case .valid(let end), .runsOutSoon(let end): "Runs out on \(end.formatted(date: .long, time: .shortened))."
+        case .ranOut(let end): "Ran out on \(end.formatted(date: .long, time: .shortened)). \(SignatureWatch.step)"
+        }
+    }
+}

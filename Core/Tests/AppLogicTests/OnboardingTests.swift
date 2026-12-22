@@ -52,7 +52,7 @@ enum Setup {
         draft.goals = [.knees]
         var seen: [OnboardingDraft.Step] = [draft.step]
         while draft.goOn() { seen.append(draft.step) }
-        #expect(seen == [.goals, .injuries, .days, .equipment, .tests, .ready])
+        #expect(seen == [.goals, .level, .injuries, .days, .reminder, .equipment, .tests, .ready])
         #expect(draft.progress == 1)
 
         let record = try #require(draft.finish(on: Setup.now, timeZone: Setup.utc))
@@ -225,5 +225,23 @@ enum Setup {
         #expect(!stored15)
         let stored16 = draft.record(.ropeMinutes, side: nil, value: 5, pain: 0, on: Setup.now, engine: engine)
         #expect(!stored16)
+    }
+
+    /// Every answer shows up at the end in words, and every line leads back to a step this user has.
+    @Test func theSummarySaysEverything() {
+        var draft = Setup.draft([Setup.injury(.leftAnkle, .rebuild)])
+        #expect(draft.summary.map(\.step) == draft.steps.filter { ![.welcome, .notice, .ready].contains($0) })
+        #expect(draft.summary.first { $0.step == .injuries }?.text == "Left ankle (rebuild)")
+        #expect(draft.summary.allSatisfy { !$0.text.isEmpty })
+        draft.reminder = nil
+        draft.days = Set(Weekday.allCases)
+        #expect(draft.summary.first { $0.step == .reminder }?.text == "None" && draft.summary.first { $0.step == .days }?.text == "Every day")
+        #expect(StartingLevel.all.map(\.number) == Array(OnboardingDraft.levels))
+    }
+
+    @Test func numbersReadWell() throws {
+        #expect(ReminderTime(hour: 7, minute: 5).text == "07:05" && ReminderTime(hour: 18, minute: 30).text == "18:30")
+        #expect(OnboardingDraft.ropeWords(0) == "Not yet" && OnboardingDraft.ropeWords(1) == "1 minute a week" && OnboardingDraft.ropeWords(25).hasSuffix("or more"))
+        #expect(try #require(BaselineTest(.kneeToWall)).words(9.5) == "9.5 cm" && #require(BaselineTest(.splitSquatDepth)).words(3) == "3 of 5")
     }
 }

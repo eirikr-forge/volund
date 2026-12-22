@@ -40,7 +40,7 @@ struct OpeningView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .safeAreaInset(edge: .bottom) {
-            EmberButton(title: "Begin") { model.show(.days) }
+            EmberButton(title: "Begin") { model.goOn() }
                 .padding(.horizontal, Spacing.regular)
                 .padding(.vertical, Spacing.medium)
         }

@@ -15,18 +15,23 @@ struct VolundApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ZStack {
             ForgeGround()
             switch model.screen {
-            case .opening: OpeningView().transition(.opacity)
-            case .days: DaysView().transition(.opacity)
+            case .onboarding: OnboardingView().transition(.opacity)
+            case .home: HomeView().transition(.opacity)
+            case .session: TodaysSessionView().transition(.opacity)
+            case .workshop: WorkshopView().transition(.opacity)
             case .debugSession: DebugSessionView().transition(.opacity)
             case .failed(let reason): FailureView(reason: reason)
             }
         }
         .animated(.settle, value: model.screen)
+        // An answer still being typed is saved as well when the app goes away.
+        .onChange(of: phase) { if phase != .active { model.saveDraft() } }
     }
 }
 

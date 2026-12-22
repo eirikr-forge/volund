@@ -19,20 +19,12 @@ env:
   XCODEGEN_VERSION: 2.49.1
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 
+# One job on purpose: free Macs are scarce, and a second one can be waited for in vain.
 jobs:
-  rules:
-    name: Rules
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Test Core and AppLogic
-        run: swift test -c release -Xswiftc -enable-testing --package-path Core
-
   app:
     name: App
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -87,3 +79,7 @@ jobs:
           name: screens
           path: ${{ runner.temp }}/pictures
           if-no-files-found: warn
+
+      - name: Test Core and AppLogic
+        if: ${{ !cancelled() }}
+        run: swift test -c release -Xswiftc -enable-testing --package-path Core

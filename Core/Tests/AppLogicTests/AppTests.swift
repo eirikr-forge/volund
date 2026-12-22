@@ -252,7 +252,10 @@ import Testing
     /// The words the app shows obey the same list as the library.
     @Test func noBannedWords() throws {
         let words = try ContentPolicy.bannedTerms()
-        let texts = BaselineTest.all.map(\.how) + [Reminder.title, Reminder.body, SignatureWatch.step]
+        let steps = OnboardingDraft.Step.allCases.flatMap { [$0.label, $0.title, $0.detail ?? ""] }
+        let choices = Track.allCases.map(\.promise) + StartingLevel.all.flatMap { [$0.title, $0.detail] } + Equipment.allCases.map(\.title)
+            + InjuryRegion.StartingPhase.allCases.flatMap { [$0.title, $0.sign] } + Joint.allCases.map(\.title)
+        let texts = BaselineTest.all.map(\.how) + [Reminder.title, Reminder.body, SignatureWatch.step] + Notice.points + steps + choices
         for text in texts { for word in words { #expect(!text.localizedCaseInsensitiveContains(word)) } }
     }
 }

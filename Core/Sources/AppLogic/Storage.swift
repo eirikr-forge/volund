@@ -66,6 +66,8 @@ public enum Storage {
     public struct Changes: Hashable, Sendable {
         public var save: [StoredRow]
         public var delete: [StoredRow.ID]
+
+        public init(save: [StoredRow], delete: [StoredRow.ID]) { (self.save, self.delete) = (save, delete) }
     }
 
     public struct Loaded: Hashable, Sendable {
@@ -107,8 +109,12 @@ public enum Storage {
 
     public static func row(for draft: OnboardingDraft, on date: Date) throws -> StoredRow { try row(draftID, draft, date) }
 
-    /// Delete this once onboarding is finished.
-    public static var draftRow: StoredRow.ID { draftID }
+    /// Onboarding is over: the whole first state goes in and the draft goes out, in one write.
+    public static func finish(with state: AppState, on date: Date) throws -> Changes {
+        var changes = try changes(from: nil, to: state, on: date)
+        changes.delete.append(draftID)
+        return changes
+    }
 
     // MARK: Reading
 

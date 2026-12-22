@@ -39,7 +39,7 @@ public struct InjuryDraft: Codable, Hashable, Identifiable, Sendable {
 /// Everything onboarding has asked so far. It is saved after every step, so closing the app loses nothing.
 public struct OnboardingDraft: Codable, Hashable, Sendable {
     public enum Step: String, CaseIterable, Codable, Sendable {
-        case welcome, notice, goals, injuries, days, equipment, rope, tests, ready
+        case welcome, notice, goals, level, injuries, days, reminder, equipment, rope, tests, ready
     }
 
     /// What there is to own. The floor and a wall are always assumed.
