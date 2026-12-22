@@ -122,7 +122,7 @@ private struct ReminderStep: View {
         }
         if let time = model.draft.reminder {
             Card {
-                Text(time.text).role(.wordmark).frame(maxWidth: .infinity).minimumScaleFactor(0.5).lineLimit(1).accessibilityHidden(true)
+                Text(time.text).role(.number).monospacedDigit().frame(maxWidth: .infinity).accessibilityHidden(true)
                 NumberStepper(label: "Hour", words: "\(time.hour) h", value: hour, range: 0...23, step: 1)
                 NumberStepper(label: "Minutes", words: "\(time.minute) min", value: minute, range: 0...55, step: 5)
             }

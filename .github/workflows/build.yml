@@ -40,7 +40,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project Volund.xcodeproj -scheme Volund -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/release" | xcbeautify
+            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/release" 2>&1 | tee "$RUNNER_TEMP/build.log" | xcbeautify --quiet \
+            || { grep -E "error:|warning:" "$RUNNER_TEMP/build.log" | sort -u; exit 1; }
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$RUNNER_TEMP/release/Build/Products/Release-iphoneos/Volund.app" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa" && zip -qry Volund.ipa Payload && ls -la Volund.ipa
@@ -60,10 +61,12 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
       - name: Test every screen
+        id: screens
         run: |
           set -o pipefail
           xcodebuild test -project Volund.xcodeproj -scheme Volund -destination "id=$SIMULATOR" \
-            -derivedDataPath "$RUNNER_TEMP/debug" -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | xcbeautify
+            -derivedDataPath "$RUNNER_TEMP/debug" -resultBundlePath "$RUNNER_TEMP/screens.xcresult" 2>&1 | tee "$RUNNER_TEMP/test.log" | xcbeautify --quiet \
+            || { grep -E "error:|warning:.*App/" "$RUNNER_TEMP/test.log" | sort -u; exit 1; }
 
       - name: Collect the pictures
         if: ${{ !cancelled() }}
@@ -81,5 +84,6 @@ jobs:
           if-no-files-found: warn
 
       - name: Test Core and AppLogic
-        if: ${{ !cancelled() }}
+        # Also after a failed screen, but not after a failed build: then the log should come at once.
+        if: ${{ success() || steps.screens.outcome == 'failure' }}
         run: swift test -c release -Xswiftc -enable-testing --package-path Core

@@ -90,8 +90,9 @@ struct NumberStepper: View {
     var body: some View {
         HStack(spacing: Spacing.medium) {
             button("minus", by: -step)
+            // The story face has old-style figures: its 1 reads as an I. Numbers always use the plain face.
             Text(words)
-                .role(.heading)
+                .role(.action)
                 .multilineTextAlignment(.center)
                 .contentTransition(.numericText())
                 .frame(maxWidth: .infinity)

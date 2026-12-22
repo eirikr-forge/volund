@@ -44,7 +44,7 @@ private struct OutlineView: View {
 
     var body: some View {
         Card {
-            Text("\(outline.minutes) planned").role(.heading)
+            Text("\(outline.minutes) planned").role(.action)
             ForEach(outline.limits + outline.notes, id: \.self) { Text($0).role(.small, .textQuiet) }
         }
         ForEach(outline.parts) { part in

@@ -55,6 +55,9 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIAppFonts:
+          - CormorantGaramond-Medium.ttf
+          - CormorantGaramond-SemiBold.ttf
+          - CormorantGaramond-MediumItalic.ttf
           - Poppins-Regular.ttf
           - Poppins-Medium.ttf
           - Poppins-SemiBold.ttf
