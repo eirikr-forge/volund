@@ -38,7 +38,8 @@ final class AppModel {
         }
         #if DEBUG
             if let flag = arguments.firstIndex(of: "-screen"), arguments.indices.contains(flag + 1) {
-                return openForTests(arguments[flag + 1])
+                openForTests(arguments[flag + 1])
+                return
             }
         #endif
         load()

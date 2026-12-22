@@ -61,7 +61,6 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
       - name: Test every screen
-        id: screens
         run: |
           set -o pipefail
           xcodebuild test -project Volund.xcodeproj -scheme Volund -destination "id=$SIMULATOR" \
@@ -84,6 +83,5 @@ jobs:
           if-no-files-found: warn
 
       - name: Test Core and AppLogic
-        # Also after a failed screen, but not after a failed build: then the log should come at once.
-        if: ${{ success() || steps.screens.outcome == 'failure' }}
+        # Last, and only when all else passed: a failed build should show its log at once.
         run: swift test -c release -Xswiftc -enable-testing --package-path Core
