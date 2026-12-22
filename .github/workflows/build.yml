@@ -55,7 +55,7 @@ jobs:
 
       - name: Make an iPhone 12 in the Simulator
         run: |
-          runtime=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform'] == 'iOS'][-1])")
+          runtime=$(xcrun simctl list runtimes available -j | python3 .github/pick_runtime.py)
           id=$(xcrun simctl create "Test iPhone 12" com.apple.CoreSimulator.SimDeviceType.iPhone-12 "$runtime")
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"

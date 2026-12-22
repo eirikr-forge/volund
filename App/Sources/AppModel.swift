@@ -103,7 +103,8 @@ final class AppModel {
         if draft.step == .reminder, draft.reminder != nil {
             Task {
                 await reminders.askPermission()
-                draft.goOn()
+                // A second tap while iPhone was asking must not skip the next question.
+                if draft.step == .reminder { draft.goOn() }
             }
         } else if !draft.goOn() {
             HapticPlayer.shared.play(.blocked)
