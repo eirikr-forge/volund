@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Opens every screen at the standard and the largest text size, audits it, and takes its picture. The build runs this twice:
@@ -89,7 +90,7 @@ final class ScreenTests: XCTestCase {
                         XCTContext.runActivity(named: "NOT JUDGED \(finding) | visible from \(top) to \(bottom)") { _ in }
                         return true
                     }
-                    if let frame = issue.element?.frame, let ratio = contrast(in: frame, of: app.screenshot()), ratio >= 4.5 {
+                    if let frame = issue.element?.frame, let ratio = self.contrast(in: frame, of: app.screenshot()), ratio >= 4.5 {
                         XCTContext.runActivity(named: "MEASURED \(finding) | \(ratio) to 1") { _ in }
                         return true
                     }

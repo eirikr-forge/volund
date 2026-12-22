@@ -28,7 +28,11 @@ jobs:
     steps:
       # Without this, no Mac was free and the job never ran.
       - id: start
-        run: echo "started=true" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "started=true" >> "$GITHUB_OUTPUT"
+          # Replacing a build cancels only its current try, so the next try of an old build has to stop itself.
+          latest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF" | cut -f1)
+          [ -z "$latest" ] || [ "$latest" = "$GITHUB_SHA" ] || { echo "::error::A newer push replaced this build."; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Make the Xcode project
