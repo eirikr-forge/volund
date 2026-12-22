@@ -44,6 +44,8 @@ final class ScreenTests: XCTestCase {
                 if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark", "\(name) is not \(look)") }
                 if page <= 2 { try audit(app, name) }
                 app.swipeUp()
+                // The page has to stand still: the audit compares places with a picture taken a moment later.
+                Thread.sleep(forTimeInterval: 1.5)
             }
         }
     }
@@ -62,9 +64,10 @@ final class ScreenTests: XCTestCase {
 
     /// Every finding is written down with the screen and the element it is about, so it can be fixed from the log alone.
     ///
-    /// Contrast is not judged where it cannot be measured: words under the bars at the top and the foot, where they fade out,
-    /// and parts Xcode cannot name, which were always rows cut by the foot. The second page audits most of them in full view,
-    /// and AppLogic tests the contrast of every pair of colours. What is left out stays readable in the log.
+    /// Xcode's contrast check also reports black words on a white card, so each of its findings is measured again here from the
+    /// pixels. Words that reach 4.5 to 1 pass. Contrast is not judged where it cannot be measured: words under the bars at the
+    /// top and the foot, where they fade out, and parts Xcode cannot name, which were always rows cut by the foot. The second
+    /// page audits most of them in full view, and AppLogic tests every pair of colours. The log keeps all that is let through.
     @MainActor private func audit(_ app: XCUIApplication, _ name: String, isSecondTry: Bool = false) throws {
         let head = app.descendants(matching: .any)["head"].firstMatch, foot = app.descendants(matching: .any)["foot"].firstMatch
         let top = head.exists ? head.frame.maxY : 47
@@ -77,7 +80,11 @@ final class ScreenTests: XCTestCase {
                 if issue.auditType == .contrast {
                     let isCovered = issue.element.map { ($0.frame.minY < top || $0.frame.maxY > bottom) && !ownWords.contains($0.label) } ?? true
                     if isCovered {
-                        print("NOT JUDGED \(finding) | visible from \(top) to \(bottom)")
+                        XCTContext.runActivity(named: "NOT JUDGED \(finding) | visible from \(top) to \(bottom)") { _ in }
+                        return true
+                    }
+                    if let frame = issue.element?.frame, let ratio = contrast(in: frame, of: app.screenshot()), ratio >= 4.5 {
+                        XCTContext.runActivity(named: "MEASURED \(finding) | \(ratio) to 1") { _ in }
                         return true
                     }
                 }
@@ -88,6 +95,44 @@ final class ScreenTests: XCTestCase {
             // The audit sometimes runs out of time on a busy Mac.
             try audit(app, name, isSecondTry: true)
         }
+    }
+
+    /// The contrast between the ground, which is the most common colour, and the letters. One pixel in 200 has to reach it, so a
+    /// stray bright dot does not count as words.
+    @MainActor private func contrast(in frame: CGRect, of picture: XCUIScreenshot) -> Double? {
+        guard let whole = picture.image.cgImage else { return nil }
+        let scale = picture.image.scale
+        let area = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale).integral
+        guard let part = whole.cropping(to: area) else { return nil }
+        let (width, height) = (part.width, part.height)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard isDrawn else { return nil }
+        var counts: [UInt32: Int] = [:]
+        for at in stride(from: 0, to: bytes.count, by: 4) {
+            counts[UInt32(bytes[at]) << 16 | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]), default: 0] += 1
+        }
+        func light(_ colour: UInt32) -> Double {
+            func linear(_ shift: UInt32) -> Double {
+                let value = Double(colour >> shift & 0xFF) / 255
+                return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+        }
+        guard let ground = counts.max(by: { $0.value < $1.value }).map({ light($0.key) }) else { return nil }
+        let ratios = counts.map { (ratio: (max(light($0.key), ground) + 0.05) / (min(light($0.key), ground) + 0.05), count: $0.value) }
+        var left = width * height / 200
+        for entry in ratios.sorted(by: { $0.ratio > $1.ratio }) {
+            left -= entry.count
+            if left <= 0 { return (entry.ratio * 10).rounded() / 10 }
+        }
+        return nil
     }
 
     @MainActor private func keep(_ picture: XCUIScreenshot, as name: String) {

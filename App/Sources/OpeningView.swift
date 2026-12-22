@@ -63,8 +63,15 @@ private struct MakersName: View {
             Text("باغي")
         }
         .role(.small, .textQuiet)
-        .accessibilityElement()
-        .accessibilityLabel("Eirikr")
+        .accessibilityHidden(true)
+        .overlay {
+            Color.clear
+                .frame(height: Spacing.tapTarget)
+                .contentShape(.accessibility, .rect)
+                .accessibilityElement()
+                .accessibilityLabel("Eirikr")
+                .accessibilityAddTraits(.isStaticText)
+        }
     }
 }
 

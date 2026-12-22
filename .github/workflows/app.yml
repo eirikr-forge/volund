@@ -78,6 +78,8 @@ jobs:
           TEST_RUNNER_LOOK=dark run dark test-without-building -skip-testing:VolundUITests/SetupTests -resultBundlePath "$RUNNER_TEMP/dark.xcresult" || result=1
           xcrun simctl ui "$SIMULATOR" appearance light
           TEST_RUNNER_LOOK=light run light test-without-building -resultBundlePath "$RUNNER_TEMP/light.xcresult" || result=1
+          echo "Contrast findings that were let through, with the reason:"
+          grep -a -h -o -E "(NOT JUDGED|MEASURED) .*" "$RUNNER_TEMP/dark.log" "$RUNNER_TEMP/light.log" | sort -u || true
           exit $result
 
       - name: Collect the pictures
