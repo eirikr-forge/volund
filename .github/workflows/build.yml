@@ -1,4 +1,5 @@
-# Runs app.yml on a cloud Mac. GitHub gives up when no free Mac comes within 15 minutes, so it is asked up to three times.
+# Runs app.yml on a cloud Mac. GitHub gives up when no free Mac comes within 15 minutes, so it is asked up to six times. There are
+# two kinds of Mac with a queue of their own, both free for public repositories, and they take turns.
 # A build that did get a Mac is never repeated, whether it passed or failed.
 # A newer push stops the older build for good: with always() instead of !cancelled(), its next try would still take a Mac.
 name: Build
@@ -20,13 +21,40 @@ jobs:
   first:
     name: Try 1
     uses: ./.github/workflows/app.yml
+    with:
+      mac: macos-26
   second:
     name: Try 2
-    needs: first
+    needs: [first]
     if: ${{ !cancelled() && needs.first.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
+    with:
+      mac: macos-26-intel
   third:
     name: Try 3
     needs: [first, second]
     if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
+    with:
+      mac: macos-26
+  fourth:
+    name: Try 4
+    needs: [first, second, third]
+    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' && needs.third.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      mac: macos-26-intel
+  fifth:
+    name: Try 5
+    needs: [first, second, third, fourth]
+    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' && needs.third.outputs.started != 'true' && needs.fourth.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      mac: macos-26
+  sixth:
+    name: Try 6
+    needs: [first, second, third, fourth, fifth]
+    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' && needs.third.outputs.started != 'true' && needs.fourth.outputs.started != 'true' && needs.fifth.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      mac: macos-26-intel

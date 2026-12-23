@@ -4,6 +4,11 @@ name: App
 
 on:
   workflow_call:
+    inputs:
+      mac:
+        description: "the label of the Mac to ask for"
+        required: true
+        type: string
     outputs:
       started:
         description: "true when a Mac was free"
@@ -21,8 +26,9 @@ env:
 jobs:
   app:
     name: App
-    runs-on: macos-26
-    timeout-minutes: 120
+    runs-on: ${{ inputs.mac }}
+    # An hour on an Apple chip, and longer on an Intel one.
+    timeout-minutes: 200
     outputs:
       started: ${{ steps.start.outputs.started }}
     steps:
