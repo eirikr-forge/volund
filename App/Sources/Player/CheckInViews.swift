@@ -254,7 +254,7 @@ private struct DeedPlate: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
             Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true)
-            Text(deed).role(.far, .onEffort).frame(maxWidth: .infinity, alignment: .leading)
+            Text(deed).role(.statement, .onEffort).frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(ColorToken.onEffort.color)
         .padding(Spacing.regular)

@@ -77,6 +77,7 @@ extension View {
 /// How far the session is, how long it still takes, and what this part is about.
 private struct PlayerHead: View {
     let face: PlayerFace
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
@@ -95,7 +96,15 @@ private struct PlayerHead: View {
                 Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(2).minimumScaleFactor(0.6)
                     .id(face.words.title)
                     .transition(.opacity)
-                if let form { Text(form).role(.far, .actionText).lineLimit(1).minimumScaleFactor(0.5) }
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                    // The side is what has to be read from far away; the form was said by the voice.
+                    if let side = face.words.side { Text(side).role(.far, .actionText).fixedSize() }
+                    // At the largest text sizes there is room for one of them.
+                    if let variant = face.words.variant, face.words.side == nil || !typeSize.isAccessibilitySize {
+                        Text(variant).role(face.words.side == nil ? .far : .action, .actionText).minimumScaleFactor(0.5)
+                    }
+                }
+                .lineLimit(1)
             }
             // It is read out together with the number.
             .accessibilityHidden(true)
@@ -106,13 +115,7 @@ private struct PlayerHead: View {
         .padding(.bottom, Spacing.large)
         .background { Shade(isTop: true) }
         .animated(.settle, value: face.words.title)
-        .animated(.settle, value: form)
-    }
-
-    /// "Left side · Eyes Closed"
-    private var form: String? {
-        let parts = [face.words.side, face.words.variant].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        .animated(.settle, value: face.words.side)
     }
 }
 

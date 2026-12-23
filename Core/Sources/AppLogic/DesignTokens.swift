@@ -267,7 +267,10 @@ public enum TypeRole: CaseIterable, Sendable {
     case verse
     /// Large figures.
     case number
-    /// In the player, read from two metres away: the exercise, and the few words beside the number.
+    /// One sentence that stands out, with numbers in it.
+    case statement
+    /// In the player: the exercise, and the few words beside the number. A small letter is large enough here for healthy eyes at
+    /// two metres.
     case farTitle, far
 
     public enum Face: String, CaseIterable, Sendable {
@@ -291,7 +294,7 @@ public enum TypeRole: CaseIterable, Sendable {
         case .verse: .storyItalic
         case .body, .small: .plain
         case .bodyStrong, .label: .plainMedium
-        case .action, .number, .farTitle, .far: .plainStrong
+        case .action, .number, .statement, .farTitle, .far: .plainStrong
         }
     }
 
@@ -307,8 +310,9 @@ public enum TypeRole: CaseIterable, Sendable {
         case .label: 12
         case .verse: 23
         case .number: 34
-        case .farTitle: 34
-        case .far: 24
+        case .statement: 24
+        case .farTitle: 40
+        case .far: 32
         }
     }
 
@@ -323,6 +327,7 @@ public enum TypeRole: CaseIterable, Sendable {
         case .label: .caption
         case .verse: .title2
         case .number: .title
+        case .statement: .title2
         case .farTitle, .far: .largeTitle
         }
     }
