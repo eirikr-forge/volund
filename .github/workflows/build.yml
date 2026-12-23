@@ -1,5 +1,6 @@
 # Runs app.yml on a cloud Mac. GitHub gives up when no free Mac comes within 15 minutes, so it is asked up to three times.
 # A build that did get a Mac is never repeated, whether it passed or failed.
+# A newer push stops the older build for good: with always() instead of !cancelled(), its next try would still take a Mac.
 name: Build
 
 on:
@@ -22,10 +23,10 @@ jobs:
   second:
     name: Try 2
     needs: first
-    if: ${{ always() && needs.first.outputs.started != 'true' }}
+    if: ${{ !cancelled() && needs.first.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
   third:
     name: Try 3
     needs: [first, second]
-    if: ${{ always() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' }}
+    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
