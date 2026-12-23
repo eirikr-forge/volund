@@ -84,17 +84,24 @@ private struct TopicView: View {
 
 private struct InjuryAnswers: View {
     let regions: [InjuryRegion]
-    @State private var open: Joint?
+    @State private var open: Opened?
+
+    /// Settled when the sheet opens, so it does not change its page while it slides away.
+    private struct Opened: Identifiable {
+        let joint: Joint
+        let isKnown: Bool
+        var id: Joint { joint }
+    }
 
     var body: some View {
-        BodyPicker(marked: Dictionary(regions.map { ($0.joint, $0.phase.title) }) { first, _ in first }) { open = $0 }
-            .sheet(item: $open) { joint in
-                if regions.contains(where: { $0.joint == joint }) { KnownInjurySheet(joint: joint) } else { NewInjurySheet(joint: joint) }
-            }
+        BodyPicker(marked: Dictionary(regions.map { ($0.joint, $0.phase.title) }) { first, _ in first }) { show($0) }
+            .sheet(item: $open) { if $0.isKnown { KnownInjurySheet(joint: $0.joint) } else { NewInjurySheet(joint: $0.joint) } }
             #if DEBUG
-                .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { open = .leftAnkle } }
+                .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { show(.leftAnkle) } }
             #endif
     }
+
+    private func show(_ joint: Joint) { open = Opened(joint: joint, isKnown: regions.contains { $0.joint == joint }) }
 }
 
 private struct NewInjurySheet: View {
@@ -116,7 +123,7 @@ private struct NewInjurySheet: View {
                     model.edit { $0.add(joint, phase, label: label, in: &$1) }
                     dismiss()
                 }
-                .disabled(phase == nil).opacity(phase == nil ? 0.4 : 1)
+                .disabled(phase == nil)
                 QuietButton(title: "Cancel") { dismiss() }
             }
             .sheetEdge()

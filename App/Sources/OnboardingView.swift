@@ -45,7 +45,6 @@ struct OnboardingView: View {
                 if step == .ready { model.finishOnboarding() } else { model.goOn() }
             }
             .disabled(waits)
-            .opacity(waits ? 0.4 : 1)
         }
     }
 

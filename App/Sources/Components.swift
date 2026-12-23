@@ -93,9 +93,12 @@ extension View {
 }
 
 /// The one thing to do next.
+///
+/// While it is closed it is cold iron, and its word can still be read.
 struct EmberButton: View {
     let title: String
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button {
@@ -103,13 +106,14 @@ struct EmberButton: View {
             action()
         } label: {
             Text(title)
-                .role(.action, .onEmber)
+                .role(.action, isEnabled ? .onEmber : .textQuiet)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
                 .padding(.horizontal, Spacing.regular)
-                .background(ColorToken.ember.color, in: .rect(cornerRadius: Radius.control))
+                .background((isEnabled ? ColorToken.ember : .raised).color, in: .rect(cornerRadius: Radius.control))
         }
         .buttonStyle(PressedStyle())
+        .animated(.glow, value: isEnabled)
     }
 }
 

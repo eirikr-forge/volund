@@ -21,10 +21,20 @@ struct RootView: View {
     var body: some View {
         ZStack {
             ForgeGround()
+            // Behind the start screen already, so that everything is drawn once before the session begins. The ground is dark here
+            // too, so the words can be read before the figure is there.
+            if model.screen == .start || model.screen == .player {
+                ZStack {
+                    ForgeGround()
+                    FigureView(stage: .shared)
+                }
+                .environment(\.colorScheme, .dark)
+                .transition(.opacity)
+            }
             switch model.screen {
             case .onboarding: OnboardingView().transition(.opacity)
             case .home: HomeView().transition(.opacity)
-            case .start: StartView().transition(.opacity)
+            case .start: StartView().background(ForgeGround()).transition(.opacity)
             case .player: if let player = model.player { PlayerView(player: player).transition(.opacity) }
             case .finish: if let session = model.finished { FinishView(session: session).transition(.opacity) }
             case .checkIn: CheckInView().transition(.opacity)

@@ -134,7 +134,7 @@ private struct InjurySheet: View {
                     Text("The limits for this joint are careful training defaults, not medical advice.").role(.small, .textQuiet)
                 }
             } footer: {
-                EmberButton(title: "Protect it") { save() }.disabled(phase == nil).opacity(phase == nil ? 0.4 : 1)
+                EmberButton(title: "Protect it") { save() }.disabled(phase == nil)
                 if model.draft.injury(at: joint) != nil {
                     QuietButton(title: "It no longer hurts") {
                         model.draft.removeInjury(at: joint)

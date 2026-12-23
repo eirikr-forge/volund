@@ -17,6 +17,8 @@ final class FigureStage {
     /// How steadily the 3D view draws. It has a rhythm of its own, apart from the rest of the screen.
     private(set) var frames = FrameMonitor()
     var screenInterval = 1.0 / 60
+    /// Of the view the figure is seen in.
+    fileprivate var size = CGSize.zero
 
     private struct Piece {
         var entity: ModelEntity
@@ -191,6 +193,7 @@ final class FigureStage {
 
     /// Makes the tools of a session ahead of time.
     func prepare(for session: Session) async {
+        await prepare()
         for item in session.items {
             guard let stance = Motions.stance(item.exerciseID, tempo: item.tempo, at: 0) else { continue }
             for prop in stance.props { _ = models(of: prop) }
@@ -198,13 +201,21 @@ final class FigureStage {
         }
     }
 
+    /// Stands ready for the first exercise, behind the screen that asks how the user is. What the phone has to do once, before
+    /// the first picture, is done by the time Start is pressed.
+    func wait(for session: Session, engine: Engine) async {
+        await prepare(for: session)
+        guard let run = SessionRun(session, clock: engine.clock, at: .now) else { return }
+        var director = FigureDirector(library: engine.library)
+        show(director.shot(of: run, after: 0, isTurned: false), in: .zero, after: 0)
+    }
+
     // MARK: Moving
 
     /// - Parameters:
     ///   - window: where on the screen the figure belongs, in points.
-    ///   - size: of the whole view.
     ///   - seconds: since the last picture. The camera follows a changed window smoothly.
-    func show(_ shot: FigureShot, in window: CGRect, of size: CGSize, after seconds: Double) {
+    func show(_ shot: FigureShot, in window: CGRect, after seconds: Double) {
         for (part, piece) in pieces { place(piece.entity, shot.pose[part]) }
         for side in Side.allCases {
             let isFist = shot.fists[side] && fists[side] != nil
@@ -220,7 +231,7 @@ final class FigureStage {
         let tile = Self.tileSide
         floor.position.x = Float((-shot.ground.x).truncatingRemainder(dividingBy: tile))
         floor.position.z = Float((-shot.ground.z).truncatingRemainder(dividingBy: tile))
-        look(at: shot, in: window, of: size, after: seconds)
+        look(at: shot, in: window, after: seconds)
     }
 
     private func place(_ entity: Entity, _ frame: Frame) {
@@ -242,8 +253,10 @@ final class FigureStage {
     /// The eye stands as far away as in the pictures the motions were checked with.
     private static let distance = 5.2
 
-    private func look(at shot: FigureShot, in window: CGRect, of size: CGSize, after seconds: Double) {
-        guard size.width > 1, size.height > 1, window.width > 1, window.height > 1 else { return }
+    private func look(at shot: FigureShot, in window: CGRect, after seconds: Double) {
+        guard size.width > 1, size.height > 1 else { return }
+        // Before the player has been on the screen, for example when a session comes back from the disk and waits.
+        let window = window.isEmpty ? CGRect(x: 0, y: size.height * 0.2, width: size.width, height: size.height * 0.45) : window
         let share = seconds <= 0 ? 1 : 1 - exp(-seconds / 0.22)
         let now = frame ?? window
         func glide(_ a: CGFloat, _ b: CGFloat) -> CGFloat { abs(a - b) < 0.05 ? b : a + (b - a) * share }
@@ -372,7 +385,7 @@ final class FigureStage {
     func pauseFrames() { frames.pause() }
 }
 
-/// The view the figure is seen in.
+/// The view the figure is seen in. It fills the screen, and there is only ever one of it.
 struct FigureView: View {
     let stage: FigureStage
     @State private var watch: EventSubscription?
@@ -387,6 +400,8 @@ struct FigureView: View {
             content.add(stage.root)
             watch = content.subscribe(to: SceneEvents.Update.self) { _ in stage.rendered() }
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
+        .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 }

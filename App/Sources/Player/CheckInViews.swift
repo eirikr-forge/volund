@@ -128,7 +128,8 @@ struct StartView: View {
     @State private var showsAll = false
 
     var body: some View {
-        StepScreen(label: "Before you start", title: "How are you today?") {
+        // It stands above the questions and not at the foot, where large text would leave no room for them.
+        StepScreen(label: "Before you start", title: "How are you today?", detail: start?.form.joints.isEmpty == false ? "Tap how much it hurts now. Then you can start." : nil) {
             if let binding = Binding($start) {
                 PainQuestions(form: binding.form)
                 Card {
@@ -142,17 +143,13 @@ struct StartView: View {
             }
         } footer: {
             let isAnswered = start?.form.isAnswered == true
-            if start != nil, !isAnswered { Text("Tap how much it hurts now. Then you can start.").role(.small, .caution) }
-            EmberButton(title: "Start") { begin() }.disabled(!isAnswered).opacity(isAnswered ? 1 : 0.4)
+            EmberButton(title: "Start") { begin() }.disabled(!isAnswered)
             QuietButton(title: "Back") { model.show(.home) }
         }
         .onAppear { if start == nil, let record = model.state?.record { start = SessionStart(for: record) } }
         .onChange(of: start, initial: true) { made = make() }
-        // The figure is built while the user answers, so the session begins at once.
-        .task {
-            HapticPlayer.shared.wake()
-            await FigureStage.shared.prepare()
-        }
+        // The figure gets ready while the user answers, so the session begins at once.
+        .task(id: made?.session.id) { if let made, let engine = model.engine { await FigureStage.shared.wait(for: made.session, engine: engine) } }
     }
 
     private func make() -> GeneratedSession? {
@@ -241,7 +238,7 @@ struct FinishView: View {
             } footer: {
                 let isAnswered = form?.isAnswered == true
                 EmberButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let form { model.answer(.after(session), with: form) } }
-                    .disabled(!isAnswered).opacity(isAnswered ? 1 : 0.4)
+                    .disabled(!isAnswered)
                 QuietButton(title: "Not now") { model.putOff(.after(session)) }
             }
             .onAppear { if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) } }
@@ -289,7 +286,7 @@ struct CheckInView: View {
         } footer: {
             let isAnswered = form?.isAnswered == true
             EmberButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let open, let form { model.answer(open, with: form) } }
-                .disabled(!isAnswered).opacity(isAnswered ? 1 : 0.4)
+                .disabled(!isAnswered)
             QuietButton(title: "Not now") { model.putOff(open) }
         }
         .onAppear {

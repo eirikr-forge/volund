@@ -30,9 +30,8 @@ final class SessionPlayer: NSObject {
     let rod = Rod()
     var isTurned = false
     private(set) var isVoiceOff: Bool
-    /// Where the figure belongs on the screen, and the whole of it.
+    /// Where the figure belongs on the screen.
     @ObservationIgnored var window = CGRect.zero
-    @ObservationIgnored var size = CGSize.zero
 
     @ObservationIgnored private(set) var run: SessionRun
     @ObservationIgnored private let engine: Engine
@@ -83,10 +82,7 @@ final class SessionPlayer: NSObject {
         voice.prepare(Conductor.commonLines)
         HapticPlayer.shared.wake()
         stage.restartFrames()
-        Task {
-            await stage.prepare()
-            await stage.prepare(for: run.session)
-        }
+        Task { await stage.prepare(for: run.session) }
         if run.state != .held { voice.start() }
         let link = CADisplayLink(target: self, selector: #selector(tick))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -124,7 +120,8 @@ final class SessionPlayer: NSObject {
             if let feel = played.cue.feel, speed == 1 { HapticPlayer.shared.play(feel.pulses) }
             if let line = played.cue.say { voice.say(line, isSentence: played.cue.isSentence, quiet: played.quiet) }
         }
-        stage.show(director.shot(of: run, after: seconds, isTurned: isTurned), in: window, of: size, after: speed == 0 ? 0 : seconds)
+        // A test picture shows how it looks once everything has settled, such as the heat in the steel.
+        stage.show(director.shot(of: run, after: speed == 0 ? 1 : seconds, isTurned: isTurned), in: window, after: seconds)
         refresh()
         if run.isWorthSaving(since: saved) { save() }
         if run.isFinished { finish() }

@@ -2,7 +2,7 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// A session while it runs: the figure behind everything, and round it only what matters at this moment.
+/// A session while it runs: only what matters at this moment. `RootView` has the figure behind it.
 ///
 /// It is always dark, like a forge at night, so the figure is lit the same whatever the iPhone is set to.
 struct PlayerView: View {
@@ -14,27 +14,23 @@ struct PlayerView: View {
         let face = player.face
         let isHeld = face.words.mode == .held
         ZStack {
-            FigureView(stage: .shared).ignoresSafeArea()
-            VStack(spacing: 0) {
-                PlayerHead(face: face)
-                stage
-                PlayerWordsView(words: face.words)
-                PlayerButtons(isWork: face.isWork, swap: { swap() }, pause: { player.pause() }, skip: { player.skip() })
+            if isHeld {
+                HeldView(player: player, swap: { isSwapping = true }).transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    PlayerHead(face: face)
+                    stage
+                    PlayerWordsView(words: face.words).stopsAndGoesOn(player)
+                    PlayerButtons(isWork: face.isWork, swap: { swap() }, pause: { player.pause() }, skip: { player.skip() })
+                }
+                .transition(.opacity)
             }
-            .accessibilityHidden(isHeld)
-            if isHeld { HeldView(player: player, swap: { isSwapping = true }).transition(.opacity) }
         }
-        .background(ForgeGround())
-        .onGeometryChange(for: CGSize.self) { space in
-            CGSize(width: space.size.width, height: space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom)
-        } action: { player.size = $0 }
         .animated(.settle, value: isHeld)
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .sheet(isPresented: $isSwapping) { SwapSheet(player: player) }
-        // Two fingers, tapped twice: VoiceOver's own way to stop and go on.
-        .accessibilityAction(.magicTap) { if isHeld { player.goOn() } else { player.pause() } }
         .onAppear { player.open() }
         #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { isSwapping = true } }
@@ -62,12 +58,20 @@ struct PlayerView: View {
             .accessibilityHint("Turns the figure")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { player.turn() }
+            .stopsAndGoesOn(player)
             .accessibilityIdentifier("figure")
     }
 
     private func swap() {
         player.pause()
         isSwapping = true
+    }
+}
+
+extension View {
+    /// Two fingers, tapped twice: VoiceOver's own way to stop and go on.
+    fileprivate func stopsAndGoesOn(_ player: SessionPlayer) -> some View {
+        accessibilityAction(.magicTap) { if player.face.words.mode == .held { player.goOn() } else { player.pause() } }
     }
 }
 
@@ -87,7 +91,7 @@ private struct PlayerHead: View {
             }
             .frame(minHeight: Spacing.large)
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(face.words.label.uppercased()).role(.label, .emberText)
+                Text(face.words.label.uppercased()).role(.label, .emberText).lineLimit(1).minimumScaleFactor(0.4)
                 Text(face.words.title).role(.title).lineLimit(2).minimumScaleFactor(0.6)
                     .id(face.words.title)
                     .transition(.opacity)
@@ -290,9 +294,9 @@ private struct HeldView: View {
                         if player.face.isCold {
                             EmberButton(title: "Finish here") { player.finishHere() }
                         } else {
-                            EmberButton(title: "Go on") { player.goOn() }
-                            ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", isOn: false, action: swap)
-                            ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise", isOn: false) { player.skipExercise() }
+                            EmberButton(title: "Go on") { player.goOn() }.stopsAndGoesOn(player)
+                            ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap)
+                            ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { player.skipExercise() }
                             ForgedRow(symbol: player.isVoiceOff ? "speaker.slash.fill" : "speaker.wave.2.fill", title: "Voice", detail: player.isVoiceOff ? "Off" : "On", isOn: !player.isVoiceOff) {
                                 player.setVoice(isOff: !player.isVoiceOff)
                                 model.setVoice(isOff: player.isVoiceOff)
@@ -334,7 +338,7 @@ private struct SwapSheet: View {
             StepScreen(label: "Swap", title: "Instead of \(player.face.words.title)", detail: choices?.isEmpty == true ? "Nothing else fits today’s limits and your tools. You can skip it." : "The best match comes first. All of them fit today’s limits.") {
                 ChoiceList {
                     ForEach(choices ?? []) { exercise in
-                        ForgedRow(title: exercise.name, detail: exercise.cues.first, isOn: false) {
+                        ForgedRow(title: exercise.name, detail: exercise.cues.first) {
                             guard let record = model.state?.record, player.swap(to: exercise, for: record) else { return }
                             dismiss()
                         }

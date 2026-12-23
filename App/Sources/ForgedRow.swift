@@ -6,11 +6,13 @@ struct ForgedRow: View {
     var symbol: String?
     let title: String
     var detail: String?
-    let isOn: Bool
+    /// Nil for a row that does something at once, instead of being chosen.
+    var isOn: Bool?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var mark = 30.0
     @ScaledMetric(relativeTo: .body) private var state = 18.0
+    private var isLit: Bool { isOn == true }
 
     var body: some View {
         Button {
@@ -42,7 +44,7 @@ struct ForgedRow: View {
             .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.control)
-                    .strokeBorder((isOn ? ColorToken.ember : .line).color, lineWidth: isOn ? 2 : Spacing.hairline)
+                    .strokeBorder((isLit ? ColorToken.ember : .line).color, lineWidth: isLit ? 2 : Spacing.hairline)
             }
             .contentShape(.rect)
         }
@@ -50,7 +52,7 @@ struct ForgedRow: View {
         .animated(.strike, value: isOn)
         .accessibilityLabel(title)
         .accessibilityValue(detail ?? "")
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityAddTraits(isLit ? .isSelected : [])
     }
 
     private var words: some View {
@@ -62,20 +64,22 @@ struct ForgedRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var stateMark: some View {
-        Image(systemName: isOn ? "flame.fill" : "circle")
-            .font(.system(size: min(state, 24)))
-            .foregroundStyle((isOn ? ColorToken.emberText : .edge).color)
+    @ViewBuilder private var stateMark: some View {
+        if isOn != nil {
+            Image(systemName: isLit ? "flame.fill" : "circle")
+                .font(.system(size: min(state, 24)))
+                .foregroundStyle((isLit ? ColorToken.emberText : .edge).color)
+        }
     }
 
     private func picture(_ symbol: String) -> some View {
         Group {
             if symbol == PullUpMark.name { PullUpMark() } else { Image(systemName: symbol).resizable().scaledToFit() }
         }
-        .foregroundStyle((isOn ? ColorToken.emberText : .steel).color)
+        .foregroundStyle((isLit ? ColorToken.emberText : .steel).color)
         .frame(width: min(mark, 52), height: min(mark, 52))
         .frame(width: min(mark, 52) + Spacing.small)
-        .shadow(color: isOn ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
+        .shadow(color: isLit ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
     }
 }
 

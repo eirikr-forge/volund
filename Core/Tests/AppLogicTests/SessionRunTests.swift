@@ -313,6 +313,15 @@ enum Runs {
         #expect(run.session.completedFully, "a shorter rest is no skipped work")
     }
 
+    @Test func aSetCutShortKeepsItsRepsButTheSessionIsNotComplete() {
+        var run = squats()
+        Runs.go(&run) { $0.step.kind == .work && $0.doneNow == 3 }
+        run.skip()
+        #expect(run.step.kind == .rest && run.session.items[0].performed == [SetResult(amount: 3, atTempo: true)])
+        Runs.go(&run)
+        #expect(run.session.items[0].performed.map(\.amount) == [3, 8] && !run.session.completedFully)
+    }
+
     @Test func aSwapBeforeTheFirstRepReplacesTheExercise() throws {
         let record = Runs.record()
         let session = Runs.session(record, .standard)
