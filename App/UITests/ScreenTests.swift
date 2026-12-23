@@ -19,7 +19,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testReady() throws { try check("ready") }
     @MainActor func testHome() throws { try check("home") }
     @MainActor func testSession() throws { try check("session") }
-    @MainActor func testWorkshop() throws { try check("workshop") }
+    @MainActor func testWorkshop() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug") }
 
     @MainActor private func open(_ screen: String, sheet: Bool = false, largeText: Bool = false) -> XCUIApplication {
@@ -30,7 +30,7 @@ final class ScreenTests: XCTestCase {
         return app
     }
 
-    @MainActor private func check(_ screen: String, sheet: Bool = false) throws {
+    @MainActor private func check(_ screen: String, sheet: Bool = false, pages: Int = 30) throws {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
@@ -40,16 +40,20 @@ final class ScreenTests: XCTestCase {
             if sheet { XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10) || app.buttons["It no longer hurts"].exists) }
             let name = "\(screen)\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
             var last: Data?
-            // Down to the end of the page: it is reached when a swipe changes nothing below the clock.
-            for page in 1...9 {
+            var (page, idleSwipes) = (0, 0)
+            // Down to the end of the page: it is reached when two swipes change nothing below the clock. One can get lost.
+            while page < pages, idleSwipes < 2 {
                 let picture = app.screenshot()
                 let body = picture.image.cgImage.flatMap { $0.cropping(to: CGRect(x: 0, y: 200, width: $0.width - 40, height: $0.height)) }
                 let pixels = body.flatMap { UIImage(cgImage: $0).pngData() }
-                if page > 2, pixels == last { break }
-                last = pixels
-                keep(picture, as: "\(name)-\(page)")
-                if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark", "\(name) is not \(look)") }
-                if page <= 2 { try audit(app, name) }
+                if pixels == last {
+                    idleSwipes += 1
+                } else {
+                    (last, idleSwipes, page) = (pixels, 0, page + 1)
+                    keep(picture, as: "\(name)-\(page)")
+                    if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark", "\(name) is not \(look)") }
+                    if page <= 2 { try audit(app, name) }
+                }
                 app.swipeUp()
                 // The page has to stand still: the audit compares places with a picture taken a moment later.
                 Thread.sleep(forTimeInterval: 1.5)

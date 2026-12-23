@@ -20,6 +20,13 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.buttons["Protect it"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Protect it"].isEnabled)
         press("Rebuild", in: app)
+        // The Done key puts the keyboard away and adds no line.
+        let words = app.descendants(matching: .any)["Your own words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
+        words.tap()
+        words.typeText("Rolled it\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
+        XCTAssertEqual(words.value as? String, "Rolled it")
         press("Protect it", in: app)
         XCTAssertTrue(app.buttons["Left ankle"].firstMatch.waitForExistence(timeout: 10))
         press("Go on", in: app)

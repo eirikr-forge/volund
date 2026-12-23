@@ -65,6 +65,8 @@ jobs:
           runtime=$(xcrun simctl list runtimes available -j | python3 .github/pick_runtime.py)
           id=$(xcrun simctl create "Test iPhone 12" com.apple.CoreSimulator.SimDeviceType.iPhone-12 "$runtime")
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
+          # A new iPhone shows a tip over the keyboard the first time, and it would swallow the typing.
+          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
       - name: Test every screen

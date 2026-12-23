@@ -69,13 +69,40 @@ struct ForgedRow: View {
     }
 
     private func picture(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle((isOn ? ColorToken.emberText : .steel).color)
-            .frame(width: min(mark, 52), height: min(mark, 52))
-            .frame(width: min(mark, 52) + Spacing.small)
-            .shadow(color: isOn ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
+        Group {
+            if symbol == PullUpMark.name { PullUpMark() } else { Image(systemName: symbol).resizable().scaledToFit() }
+        }
+        .foregroundStyle((isOn ? ColorToken.emberText : .steel).color)
+        .frame(width: min(mark, 52), height: min(mark, 52))
+        .frame(width: min(mark, 52) + Spacing.small)
+        .shadow(color: isOn ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
+    }
+}
+
+/// Someone hanging from a bar. Apple has no such symbol, so it is drawn here, in the weight of theirs.
+struct PullUpMark: Shape {
+    /// Used in place of the name of one of Apple's symbols.
+    static let name = "volund.pullup"
+
+    func path(in rect: CGRect) -> Path {
+        // Lines in a square of 1 by 1, each with its width.
+        let lines: [(width: Double, points: [CGPoint])] = [
+            (0.07, [CGPoint(x: 0.04, y: 0.06), CGPoint(x: 0.96, y: 0.06)]),
+            (0.075, [CGPoint(x: 0.24, y: 0.07), CGPoint(x: 0.21, y: 0.27), CGPoint(x: 0.39, y: 0.41)]),
+            (0.075, [CGPoint(x: 0.76, y: 0.07), CGPoint(x: 0.79, y: 0.27), CGPoint(x: 0.61, y: 0.41)]),
+            (0.18, [CGPoint(x: 0.44, y: 0.45), CGPoint(x: 0.47, y: 0.62)]),
+            (0.18, [CGPoint(x: 0.56, y: 0.45), CGPoint(x: 0.53, y: 0.62)]),
+            (0.09, [CGPoint(x: 0.45, y: 0.66), CGPoint(x: 0.42, y: 0.81), CGPoint(x: 0.45, y: 0.95)]),
+            (0.09, [CGPoint(x: 0.55, y: 0.66), CGPoint(x: 0.58, y: 0.81), CGPoint(x: 0.55, y: 0.95)]),
+        ]
+        let side = min(rect.width, rect.height)
+        let place = CGAffineTransform(translationX: rect.midX - side / 2, y: rect.midY - side / 2).scaledBy(x: side, y: side)
+        var whole = Path(ellipseIn: CGRect(x: 0.408, y: 0.153, width: 0.184, height: 0.184).applying(place))
+        for line in lines {
+            let stroke = Path { path in path.addLines(line.points.map { $0.applying(place) }) }
+            whole = whole.union(stroke.strokedPath(StrokeStyle(lineWidth: line.width * side, lineCap: .round, lineJoin: .round)))
+        }
+        return whole
     }
 }
 

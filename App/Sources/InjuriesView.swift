@@ -102,6 +102,8 @@ private struct InjurySheet: View {
     let joint: Joint
     @State private var phase: InjuryRegion.StartingPhase?
     @State private var label = ""
+    @FocusState private var isTyping: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var table: CapTable? { model.engine?.tables.tables.first { $0.group == joint.group } }
 
@@ -119,6 +121,15 @@ private struct InjurySheet: View {
                     TextField("Your own words", text: $label, prompt: Text("Optional").foregroundStyle(ColorToken.textQuiet.color), axis: .vertical)
                         .role(.body)
                         .submitLabel(.done)
+                        .focused($isTyping)
+                        // In a field that can grow, the Done key writes a new line instead of putting the keyboard away.
+                        .onChange(of: label) { _, new in
+                            guard new.contains(where: \.isNewline) else { return }
+                            label = new.split(whereSeparator: \.isNewline).joined(separator: " ")
+                            isTyping = false
+                        }
+                        // It also keeps its old height when the text size changes, so it is made anew.
+                        .id(typeSize)
                         .padding(Spacing.regular)
                         .frame(minHeight: Spacing.tapTarget)
                         .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))

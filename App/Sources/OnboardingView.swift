@@ -243,7 +243,7 @@ extension Equipment {
         case .band: "infinity"
         case .rope: "figure.jumprope"
         case .dumbbell: "dumbbell.fill"
-        case .pullUpBar: "figure.climbing"
+        case .pullUpBar: PullUpMark.name
         }
     }
 }
