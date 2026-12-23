@@ -68,19 +68,25 @@ struct BladeView: View {
     let metal: Metal
     var metalOpacity = 1.0
     var showsName = true
+    /// Nil for the theme in use.
+    var theme: Theme?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let glows = metal.glow != nil
+        let theme = theme ?? ThemeInUse.shared.theme, look = Look(scheme)
+        let glow = metal.glow(look, in: theme)?.color, glows = glow != nil
         GeometryReader { space in
             let rect = CGRect(origin: .zero, size: space.size)
             let scale = Double(space.size.width) / WeekWing.size.width
             let hub = UnitPoint(x: WeekWing.hub.x / WeekWing.size.width, y: WeekWing.hub.y / WeekWing.size.height)
             ZStack {
                 ZStack {
-                    Path(blade.outline, closed: true, from: WeekWing.size, in: rect)
-                        .fill(RadialGradient(gradient: metal.gradient, center: hub, startRadius: 0, endRadius: WeekWing.reach * scale))
-                        .shadow(color: metal.glow?.color.opacity(0.7) ?? .clear, radius: Spacing.medium)
-                    Path(blade.outline, closed: true, from: WeekWing.size, in: rect).stroke(ColorToken.ground.dark.color, lineWidth: 1.5)
+                    let shape = Path(blade.outline, closed: true, from: WeekWing.size, in: rect)
+                    if metal == .burning, let glow { FireGlow(shape: shape, color: glow) }
+                    shape
+                        .fill(RadialGradient(gradient: metal.gradient(look, in: theme), center: hub, startRadius: 0, endRadius: WeekWing.reach * scale))
+                        .shadow(color: glow?.opacity(0.7) ?? .clear, radius: Spacing.medium)
+                    Path(blade.outline, closed: true, from: WeekWing.size, in: rect).stroke(ColorToken.ground.color(.dark, in: theme).color, lineWidth: 1.5)
                     Path(blade.rib, closed: false, from: WeekWing.size, in: rect).stroke(Metal.groove.color.opacity(0.28), lineWidth: 1.5)
                     Path(blade.edge, closed: false, from: WeekWing.size, in: rect).stroke(Metal.shine.color.opacity(glows ? 0.95 : 0.5), lineWidth: 1.5)
                     // A finished day also has a mark, so nobody has to tell two colours apart.
@@ -102,6 +108,44 @@ struct BladeView: View {
     }
 }
 
+/// Today's blade at the end of a session: struck once, it settles into the wing, and its fire cools into the amber of finished work.
+struct CoolingBlade: View {
+    let blade: Blade
+    let label: DrawingPoint
+    let day: Weekday
+    let showsName: Bool
+    @State private var isStruck = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let isCool = isStruck || Still.isAsked
+        ZStack {
+            BladeView(blade: blade, label: label, day: day, metal: .burning, showsName: false).opacity(isCool ? 0 : 1)
+            BladeView(blade: blade, label: label, day: day, metal: .finished, showsName: showsName).opacity(isCool ? 1 : 0)
+        }
+        .animation(MotionCurve.cool.animation, value: isCool)
+        .scaleEffect(isCool || reduceMotion ? 1 : 1.12, anchor: UnitPoint(x: WeekWing.hub.x / WeekWing.size.width, y: WeekWing.hub.y / WeekWing.size.height))
+        .animation(MotionCurve.settle.animation, value: isCool)
+        .onAppear { isStruck = true }
+    }
+}
+
+/// The light of the one blade that burns. Only how bright it is changes, very slowly.
+private struct FireGlow: View {
+    let shape: Path
+    let color: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let light = shape.fill(color).blur(radius: Spacing.large)
+        if reduceMotion || Still.isAsked {
+            light.opacity(0.7)
+        } else {
+            light.phaseAnimator([0.45, 0.95]) { $0.opacity($1) } animation: { _ in MotionCurve.breath.animation }
+        }
+    }
+}
+
 private struct WingShape: Shape {
     let points: [DrawingPoint]
 
@@ -116,9 +160,9 @@ struct WingHub: View {
         GeometryReader { space in
             let scale = Double(space.size.width) / WeekWing.size.width
             ZStack {
-                Circle().fill(ColorToken.surface.dark.color)
-                Circle().strokeBorder(LinearGradient(gradient: Metal.cold.gradient, startPoint: .bottom, endPoint: .top), lineWidth: Spacing.small)
-                Text("\(count)").font(TypeRole.number.font).foregroundStyle(ColorToken.text.dark.color).contentTransition(.numericText())
+                Circle().fill(ColorToken.surface.darkColor)
+                Circle().strokeBorder(LinearGradient(gradient: Metal.cold.gradient(.dark), startPoint: .bottom, endPoint: .top), lineWidth: Spacing.small)
+                Text("\(count)").font(TypeRole.number.font).foregroundStyle(ColorToken.text.darkColor).contentTransition(.numericText())
                     // It has to stay inside the bearing. The words next to the wing grow instead.
                     .dynamicTypeSize(...DynamicTypeSize.large)
             }

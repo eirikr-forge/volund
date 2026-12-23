@@ -5,7 +5,7 @@ import Foundation
 public struct Conductor: Sendable {
     public struct Played: Hashable, Sendable {
         public var cue: Cue
-        /// Seconds until somebody speaks again. Music only comes back up when it is worth it.
+        /// Seconds until something is heard again. Music only comes back up when it is worth it.
         public var quiet: Double
     }
 
@@ -24,18 +24,18 @@ public struct Conductor: Sendable {
                 played.append(Played(cue: cue, quiet: quiet(after: place, of: sheet, passage.index, run)))
             }
         }
-        if run.isFinished, !passages.isEmpty { played.append(Played(cue: Cue(at: 0, say: Coach.farewell, feel: .finished), quiet: .infinity)) }
+        if run.isFinished, !passages.isEmpty { played.append(Played(cue: Cue(at: 0, say: Coach.farewell, feel: .finished, sound: .anvil), quiet: .infinity)) }
         return played
     }
 
     private mutating func quiet(after place: Int, of sheet: [Cue], _ index: Int?, _ run: SessionRun) -> Double {
         let at = sheet[place].at
-        if let next = sheet[(place + 1)...].first(where: { $0.say != nil }) { return next.at - at }
+        if let next = sheet[(place + 1)...].first(where: { $0.say != nil || $0.sound != nil }) { return next.at - at }
         // The work that goes on after a count starts talking at an unknown moment, so the music stays as it is.
         guard let index else { return 0 }
         let left = run.steps[index].seconds - at
         guard index + 1 < run.steps.count else { return left }
-        return left + (cues(for: index + 1, in: run).first { $0.say != nil }?.at ?? run.steps[index + 1].seconds)
+        return left + (cues(for: index + 1, in: run).first { $0.say != nil || $0.sound != nil }?.at ?? run.steps[index + 1].seconds)
     }
 
     private mutating func cues(for index: Int, in run: SessionRun) -> [Cue] {
@@ -71,6 +71,7 @@ extension Cue.Feel {
         case .rep: [Haptic.Pulse(at: 0, strength: 0.55, sharpness: 0.75)]
         case .count: [Haptic.Pulse(at: 0, strength: 0.4, sharpness: 0.4)]
         case .workStarts: [Haptic.Pulse(at: 0, strength: 0.9, sharpness: 0.6)]
+        case .sideDone: [Haptic.Pulse(at: 0, strength: 0.8, sharpness: 0.3), Haptic.Pulse(at: 0.2, strength: 0.8, sharpness: 0.3)]
         case .setDone, .finished: Haptic.strike.pulses
         case .roundWork: [Haptic.Pulse(at: 0, strength: 1, sharpness: 0.8), Haptic.Pulse(at: 0.13, strength: 1, sharpness: 0.8)]
         case .roundRest: [0, 0.18, 0.36].map { Haptic.Pulse(at: $0, strength: 0.6, sharpness: 0.1) }

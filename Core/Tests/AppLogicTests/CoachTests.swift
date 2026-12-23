@@ -57,7 +57,7 @@ import Testing
             let item = run.item(at: step.place)
             let feel = cues.compactMap(\.feel)
             let isRound = run.session.blocks[step.place.block].interval != nil
-            #expect(feel.first == (isRound ? .roundWork : .workStarts) && feel.last == (isRound ? .roundRest : .setDone), "\(name)")
+            #expect(feel.first == (isRound ? .roundWork : .workStarts) && feel.last == (isRound ? .roundRest : item.sides == 2 && step.side == .left ? .sideDone : .setDone), "\(name)")
             if item.dose.unit != .seconds { #expect((item.dose.amount - 1...item.dose.amount).contains(feel.filter { $0 == .rep }.count), "\(name)") }
             sets += 1
             let own = Set(engine.library[item.exerciseID]!.cues)
@@ -101,5 +101,44 @@ import Testing
         var texts = Set([Coach.farewell])
         eachStep { _, _, _, cues in texts.formUnion(cues.compactMap(\.say)) }
         for text in texts { for word in words { #expect(!text.localizedCaseInsensitiveContains(word), "\(text)") } }
+    }
+}
+
+@Suite struct SoundTests {
+    @Test func everySoundIsShortCleanAndLoudEnough() {
+        for sound in Sound.allCases {
+            let samples = sound.samples
+            #expect(abs(Double(samples.count) / Sound.rate - sound.seconds) < 0.001 && sound.seconds <= 0.5)
+            #expect(samples.allSatisfy { $0.isFinite && abs($0) <= 0.71 } && samples.map(abs).max()! > 0.2)
+            // It begins and ends in silence.
+            #expect(abs(samples.first!) < 0.001 && abs(samples.last!) < 0.001)
+        }
+        #expect(Set(Sound.allCases.map(\.samples)).count == Sound.allCases.count)
+    }
+
+    /// A sound never falls on a word: neither the words before it, nor its own, nor the next ones.
+    @Test func noSoundFallsOnAWord() {
+        let coach = Coach(library: Setup.engine.library)
+        for (name, session) in Runs.all {
+            let run = Runs.run(session)
+            var (busy, anvils) = (0.0, 0)
+            var start = 0.0
+            for index in run.steps.indices {
+                for cue in coach.cues(for: index, in: run) {
+                    let at = start + cue.at
+                    if let sound = cue.sound(isVoiceOn: true) {
+                        #expect(at >= busy - 0.001, "\(name), step \(index): \(sound) at \(at), a word until \(busy)")
+                        busy = at + sound.seconds
+                        if sound == .anvil { anvils += 1 }
+                    } else if cue.say != nil {
+                        #expect(at >= busy - 0.6, "\(name), step \(index)")
+                    }
+                    if let say = cue.say { busy = max(busy, at + (cue.sound?.seconds ?? 0)) + Coach.seconds(toSay: say) }
+                    #expect(cue.feel != .count || (cue.sound(isVoiceOn: true) == nil && cue.sound(isVoiceOn: false) == .tick))
+                }
+                start += run.steps[index].seconds
+            }
+            #expect(anvils > 0 || session.blocks.allSatisfy { $0.interval != nil })
+        }
     }
 }

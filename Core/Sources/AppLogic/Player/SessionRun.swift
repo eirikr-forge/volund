@@ -68,6 +68,8 @@ public struct SessionRun: Codable, Hashable, Sendable {
     private var hasSkipped = false
     /// Landings really made, for exercises that land. Used once a set is cut short, because then the plan says nothing.
     private var landings: [LandingCount] = []
+    /// Seconds the user has added to the rest in progress. Nil also in runs saved before there was a button for it.
+    private var addedRest: Double?
 
     private struct LandingCount: Codable, Hashable, Sendable {
         var place: ItemPlace
@@ -176,6 +178,7 @@ public struct SessionRun: Codable, Hashable, Sendable {
         guard index + 1 < steps.count else { return finish() }
         index += 1
         elapsed = 0
+        addedRest = nil
     }
 
     // MARK: What is done
@@ -252,6 +255,21 @@ public struct SessionRun: Codable, Hashable, Sendable {
         goOn()
     }
 
+    public static let moreRest = 20.0
+    /// The most that can be added to one rest. Longer than that, a pause is the right button.
+    static let mostMoreRest = 180.0
+
+    public var mayAddRest: Bool {
+        !isFinished && [.rest, .roundRest, .transition].contains(step.kind) && (addedRest ?? 0) + SessionRun.moreRest <= SessionRun.mostMoreRest
+    }
+
+    /// Twenty seconds more before it goes on.
+    public mutating func addRest() {
+        guard mayAddRest else { return }
+        steps[index].seconds += SessionRun.moreRest
+        addedRest = (addedRest ?? 0) + SessionRun.moreRest
+    }
+
     /// Leaves out the rest of the exercise it is about, and goes on to the next one.
     public mutating func skipExercise() {
         guard !isFinished else { return }
@@ -262,6 +280,7 @@ public struct SessionRun: Codable, Hashable, Sendable {
         guard let next = steps.indices.first(where: { $0 > index && steps[$0].place != place }) else { return finish() }
         index = next
         elapsed = 0
+        addedRest = nil
     }
 
     /// Ends the session here. Everything done so far is kept.
@@ -318,6 +337,7 @@ public struct SessionRun: Codable, Hashable, Sendable {
         guard changed.steps.indices.contains(index) else { return false }
         changed.elapsed = 0
         changed.countIn = 0
+        changed.addedRest = nil
         self = changed
         return true
     }

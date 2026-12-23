@@ -174,15 +174,53 @@ import Testing
         #expect(Reminder.plan(days: [], at: time).isEmpty)
         #expect(ReminderTime(hour: 30, minute: -4) == ReminderTime(hour: 23, minute: 0))
     }
+
+    /// The wheel works with dates. Every minute of the day has to come back as it went in.
+    @Test func aTimeSurvivesTheWheel() {
+        for minutes in 0..<1_440 {
+            let time = ReminderTime(hour: minutes / 60, minute: minutes % 60)
+            #expect(ReminderTime(time.date) == time && ReminderTime(time.date.addingTimeInterval(-86_400 * 400 + 59)) == time)
+        }
+    }
+}
+
+@Suite struct SteppingTests {
+    @Test func oneTapIsOneStep() {
+        #expect(Stepping.next(after: 3, up: true, step: 1, in: 0...25, repeats: 0) == 4)
+        #expect(Stepping.next(after: 3, up: false, step: 1, in: 0...25, repeats: 0) == 2)
+        #expect(Stepping.next(after: 9.5, up: true, step: 0.5, in: -0.5...20, repeats: 0) == 10)
+        #expect(Stepping.next(after: -0.5, up: true, step: 0.5, in: -0.5...20, repeats: 0) == 0)
+        #expect(Stepping.next(after: 0.30000000000000004, up: false, step: 0.1, in: 0...1, repeats: 0) < 0.21)
+        #expect(Stepping.next(after: 25, up: true, step: 1, in: 0...25, repeats: 0) == 25 && Stepping.next(after: 0, up: false, step: 1, in: 0...25, repeats: 3) == 0)
+    }
+
+    /// Held down, it gets from one end to the other in a few seconds, and lands on round numbers.
+    @Test func aHeldButtonSpeedsUp() {
+        for (range, step) in [(0.0...25.0, 1.0), (9.0...100.0, 1.0), (-0.5...30.0, 0.5), (0.0...5.0, 1.0), (-1.0...600.0, 1.0)] {
+            var (value, repeats) = (range.lowerBound, 0)
+            while value < range.upperBound, repeats < 200 {
+                repeats += 1
+                let next = Stepping.next(after: value, up: true, step: step, in: range, repeats: repeats)
+                #expect(next > value && (next - value) * 10 <= max(range.upperBound - range.lowerBound, step * 10) + 0.001)
+                value = next
+            }
+            #expect(value == range.upperBound && Stepping.wait + Double(repeats) * Stepping.pause < 9)
+        }
+        #expect(Stepping.next(after: 63, up: true, step: 1, in: 0...600, repeats: 20) == 70 && Stepping.next(after: 63, up: false, step: 1, in: 0...600, repeats: 20) == 60)
+    }
 }
 
 @Suite struct DesignTests {
     @Test func everyTextCanBeRead() {
-        for (texts, minimum) in [(ColorToken.textPairs, 4.5), (ColorToken.edgePairs, 3.0)] {
-            for (front, backs) in texts {
-                for back in backs {
-                    #expect(front.dark.contrast(with: back.dark) >= minimum, "dark: \(front) on \(back) is \(front.dark.contrast(with: back.dark))")
-                    #expect(front.light.contrast(with: back.light) >= minimum, "light: \(front) on \(back) is \(front.light.contrast(with: back.light))")
+        for theme in Theme.allCases {
+            for look in Look.allCases {
+                for (texts, minimum) in [(ColorToken.textPairs, 4.5), (ColorToken.edgePairs, 3.0)] {
+                    for (front, backs) in texts {
+                        for back in backs {
+                            let contrast = front.color(look, in: theme).contrast(with: back.color(look, in: theme))
+                            #expect(contrast >= minimum, "\(theme) \(look): \(front) on \(back) is \(contrast)")
+                        }
+                    }
                 }
             }
         }
@@ -193,21 +231,72 @@ import Testing
     }
 
     /// Mixing in light is what the glow of the figure is made of.
+    /// The iPhone puts its own letters in the place of a font it cannot find, and says nothing.
+    @Test func everyFontIsInTheApp() throws {
+        let top = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { place, _ in place.deletingLastPathComponent() }
+        let project = try String(contentsOf: top.appendingPathComponent("project.yml"), encoding: .utf8)
+        for face in TypeRole.Face.allCases {
+            let file = try Data(contentsOf: top.appendingPathComponent("App/Fonts/\(face.rawValue).ttf"))
+            // Its own name for itself, as the file holds it, is what the app asks for.
+            #expect(file.range(of: try #require(face.rawValue.data(using: .utf16BigEndian))) != nil, "\(face)")
+            #expect(project.contains("- \(face.rawValue).ttf\n"), "\(face)")
+        }
+        #expect(Set(TypeRole.allCases.map(\.face)) == Set(TypeRole.Face.allCases))
+    }
+
     @Test func coloursAreMixedAsLight() {
         let (black, white) = (RGB(0x000000), RGB(0xFFFFFF))
         #expect(black.mixed(with: white, 0) == black && black.mixed(with: white, 1) == white)
         #expect(abs(black.mixed(with: white, 0.5).red - 0.73) < 0.01)
-        for color in ColorToken.allCases.flatMap({ [$0.color(.dark), $0.color(.light)] }) + StageColor.allCases.map(\.color) {
+        let tokens = Theme.allCases.flatMap { theme in Look.allCases.flatMap { look in ColorToken.allCases.map { $0.color(look, in: theme) } } }
+        for color in tokens + Theme.allCases.flatMap({ theme in StageColor.allCases.map { $0.color(in: theme) } }) {
             let back = RGB(linear: color.linear)
             #expect(abs(back.red - color.red) < 0.001 && abs(back.green - color.green) < 0.001 && abs(back.blue - color.blue) < 0.001)
         }
     }
 
     @Test func gradientsRunFromRootToTip() {
-        for metal in Metal.allCases {
-            let places = metal.stops.map(\.place)
-            #expect(places == places.sorted() && places.allSatisfy { (0...1).contains($0) })
+        for theme in Theme.allCases {
+            for look in Look.allCases {
+                for metal in Metal.allCases {
+                    let places = metal.stops(look, in: theme).map(\.place)
+                    #expect(places == places.sorted() && places.allSatisfy { (0...1).contains($0) })
+                }
+            }
         }
+    }
+
+    /// A theme changes the ground, the colour of what can be pressed and the tint of the metal, and never what a colour means.
+    @Test func aThemeNeverChangesWhatAColourMeans() throws {
+        func distance(_ a: RGB, _ b: RGB) -> Double { abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) }
+        let first = Theme.midnight
+        for theme in Theme.allCases {
+            for look in Look.allCases {
+                for token in [ColorToken.effort, .onEffort, .caution, .gold] { #expect(token.color(look, in: theme) == token.color(look, in: first)) }
+                for metal in [Metal.finished, .burning] { #expect(metal.stops(look, in: theme) == metal.stops(look, in: first)) }
+                // What can be pressed is never taken for work that is done, or for pain.
+                for token in [ColorToken.effort, .caution] {
+                    #expect(distance(ColorToken.action.color(look, in: theme), token.color(look, in: theme)) > 0.5, "\(theme) \(look) \(token)")
+                }
+                // Today's blade is seen against the ground by its tip or by its root.
+                let ground = ColorToken.ground.color(look, in: theme)
+                for metal in [Metal.blazing, .burning] { #expect(metal.stops(look, in: theme).map { $0.color.contrast(with: ground) }.max() ?? 0 >= 3) }
+            }
+            // The figure always stands in the dark, and its working muscles are plain to see.
+            let (plate, hot, ground) = (StageColor.plate.color(in: theme), StageColor.hot.color(in: theme), ColorToken.ground.color(.dark, in: theme))
+            #expect(plate.contrast(with: ground) >= 7 && hot.contrast(with: ground) >= 7 && distance(plate, hot) > 0.5)
+            #expect(theme.floorLine.contrast(with: theme.floor) > 1.2 && theme.shadow.contrast(with: .init(0xFFFFFF)) > theme.floor.contrast(with: .init(0xFFFFFF)))
+        }
+        #expect(Set(Theme.allCases.map { ColorToken.ground.color(.dark, in: $0) }).count == Theme.allCases.count)
+    }
+
+    /// Settings from before there were themes still read, and what is chosen comes back.
+    @Test func aChosenThemeIsKept() throws {
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data("{\"isVoiceOff\":true}".utf8))
+        #expect(old.theme == nil && old.appearance == nil && old.isSoundOff == nil && old.isVoiceOff == true)
+        var settings = old
+        (settings.theme, settings.appearance, settings.isSoundOff) = (.pine, .dark, true)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
     }
 
     @Test func theWingHasABladeForEachDayAndItsOwnPlaceToTap() {

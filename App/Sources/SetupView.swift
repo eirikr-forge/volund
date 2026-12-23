@@ -6,6 +6,7 @@ import SwiftUI
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var topic: SetupEditor.Topic?
+    @State private var showsBackup = false
 
     var body: some View {
         if let state = model.state, let editor = model.editor {
@@ -18,32 +19,42 @@ struct SetupView: View {
                     }
                     .id(topic)
                     .transition(.opacity)
+                } else if showsBackup {
+                    BackupView { showsBackup = false }.transition(.opacity)
                 } else {
                     list(state, editor).transition(.opacity)
                 }
             }
             .animated(.settle, value: topic)
+            .animated(.settle, value: showsBackup)
             #if DEBUG
                 .onAppear {
                     let words = ProcessInfo.processInfo.arguments
                     if let place = words.firstIndex(of: "-topic"), words.indices.contains(place + 1) { topic = SetupEditor.Topic(rawValue: words[place + 1]) }
+                    showsBackup = words.contains("-backup")
                 }
             #endif
         }
     }
 
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
-        StepScreen(label: "Setup", title: "Your answers", detail: "Change what is no longer true. Your next session follows it.") {
+        StepScreen(label: "Völund", title: "Setup", detail: "A change counts from your next session.") {
             ChoiceList {
                 ForEach(SetupEditor.Topic.allCases) { one in AnswerRow(title: one.title, answer: editor.answer(one, in: state)) { topic = one } }
-                let isLoud = state.settings.isVoiceOff != true
-                ForgedRow(symbol: isLoud ? "speaker.wave.2.fill" : "speaker.slash.fill", title: "Voice", detail: isLoud ? "It counts and leads you through" : "Off", isOn: isLoud) {
-                    model.setVoice(isOff: isLoud)
+                AnswerRow(title: "Backup", answer: model.backup.status?.words(today: LocalDay(.now, in: .current), in: .current) ?? "Off") { showsBackup = true }
+                SwitchRow(symbol: "waveform", title: "Voice", detail: "Counts, and says what comes next", isOn: state.settings.isVoiceOff != true) {
+                    model.setVoice(isOff: !$0)
+                }
+                SwitchRow(symbol: "speaker.wave.2.fill", title: "Sounds", detail: "The end of a set, the last three seconds", isOn: state.settings.isSoundOff != true) {
+                    model.setSounds(isOff: !$0)
                 }
             }
+            Button { model.show(.workshop) } label: {
+                Text("Technical details").role(.small, .textQuiet).frame(maxWidth: .infinity, minHeight: Spacing.tapTarget).contentShape(.rect)
+            }
+            .buttonStyle(PressedStyle())
         } footer: {
-            QuietButton(title: "Workshop") { model.show(.workshop) }
-            QuietButton(title: "Back") { model.show(.home) }
+            MainButton(title: "Done") { model.show(.home) }
         }
     }
 }
@@ -74,10 +85,11 @@ private struct TopicView: View {
             ReminderPicker(time: state.settings.reminder) { model.setReminder($0) }
         case .rope:
             if let lock = editor.ropeLock(in: state) {
-                NoteCard(symbol: "lock.fill", tint: .steel, title: "Closed", text: lock)
+                NoteCard(symbol: "lock.fill", tint: .steel, title: "Not needed any more", text: lock)
             } else {
                 RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
             }
+        case .look: LookPicker(settings: state.settings)
         }
     }
 }
@@ -118,7 +130,7 @@ private struct NewInjurySheet: View {
                 StartingPhaseList(chosen: $phase)
                 OwnWordsField(text: $label)
             } footer: {
-                MainButton(title: "Protect it") {
+                MainButton(title: "Save") {
                     guard let phase else { return }
                     model.edit { $0.add(joint, phase, label: label, in: &$1) }
                     dismiss()
@@ -143,17 +155,17 @@ private struct KnownInjurySheet: View {
         ZStack {
             ForgeGround()
             if let state = model.state, let editor = model.editor, let region = editor.injury(at: joint, in: state) {
-                StepScreen(label: "Your body", title: joint.title, detail: "Phase now: \(region.phase.title.lowercased()).") {
+                StepScreen(label: "Your body", title: joint.title, detail: "Current phase: \(region.phase.title.lowercased()).") {
                     let asks = editor.gate(for: joint, in: state)
                     if let next = region.phase.next, !asks.isEmpty {
                         Card {
-                            Text("What opens “\(next.title)”").role(.heading).accessibilityAddTraits(.isHeader)
+                            Text("What it takes to reach “\(next.title)”").role(.heading).accessibilityAddTraits(.isHeader)
                             ForEach(asks, id: \.self) { AskRow(ask: $0) }
                         }
                     }
                     let phases = editor.phases(for: joint, in: state)
                     if !phases.isEmpty {
-                        Text("Is it worse again?").role(.heading).accessibilityAddTraits(.isHeader)
+                        Text("Has it got worse?").role(.heading).accessibilityAddTraits(.isHeader)
                         ChoiceList {
                             ForEach(phases, id: \.self) { phase in
                                 ForgedRow(title: "Back to \(phase.title.lowercased())", isOn: back == phase) { back = back == phase ? nil : phase }
@@ -167,7 +179,7 @@ private struct KnownInjurySheet: View {
                             dismiss()
                         }
                     } else {
-                        Text("It can go from this list once every test up to return to sport is passed.").role(.small, .textQuiet)
+                        Text("You can remove it once you have passed every test up to return to sport.").role(.small, .textQuiet)
                     }
                 } footer: {
                     MainButton(title: "Save") { save(region) }

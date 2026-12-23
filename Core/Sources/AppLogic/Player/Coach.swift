@@ -10,7 +10,8 @@ public struct Cue: Hashable, Sendable {
         case rep
         /// Three, two, one.
         case count
-        case workStarts, setDone
+        /// `sideDone` is half a set: the left side is over, the right one comes.
+        case workStarts, sideDone, setDone
         /// Rounds of intervals have their own two, so work and rest are told apart without looking.
         case roundWork, roundRest
         case finished
@@ -20,10 +21,12 @@ public struct Cue: Hashable, Sendable {
     public var at: Double
     public var say: String?
     public var feel: Feel?
+    /// It sounds first, and the words wait for it.
+    public var sound: Sound?
     /// Music steps back for a sentence, not for a number.
     public var isSentence: Bool { (say?.count ?? 0) > 6 }
 
-    init(at: Double, say: String? = nil, feel: Feel? = nil) { (self.at, self.say, self.feel) = (at, say, feel) }
+    init(at: Double, say: String? = nil, feel: Feel? = nil, sound: Sound? = nil) { (self.at, self.say, self.feel, self.sound) = (at, say, feel, sound) }
 }
 
 /// What the voice says in every step, and when. Written ahead of time from the session alone, so it never comes late and never
@@ -49,12 +52,18 @@ public struct Coach: Sendable {
         guard let exercise = library[item.exerciseID] else { return [] }
         let timing = run.session.blocks[step.place.block].interval
         var sheet = Sheet(seconds: step.seconds)
+        if index > 0, run.steps[index - 1].kind.isWork, !step.kind.isWork, step.kind != .sideSwitch {
+            // The sound of what is over. The last number of the set may still be in the air, and it waits for that.
+            let over = run.steps[index - 1].seconds
+            let spoken = cues(for: index - 1, in: run).compactMap { cue in cue.say.map { cue.at + Coach.seconds(toSay: $0) } }.max() ?? 0
+            sheet.open(with: timing == nil || run.session.blocks[run.steps[index - 1].place.block].interval == nil ? .anvil : .rest, at: max(0, spoken - over))
+        }
 
         switch step.kind {
         case .getReady, .transition, .rest, .roundRest:
             sheet.countIn()
             // What was just done, then what comes, then how to do it.
-            if step.kind == .rest || step.kind == .roundRest { sheet.say("Rest.", from: 0) }
+            if step.kind == .rest || step.kind == .roundRest { sheet.sayFirst("Rest.") }
             for line in announcement(step, item, exercise, timing, run) { sheet.sayNext(line) }
             if isNew(step, timing), let first = exercise.cues.first { sheet.sayNext(first, gap: 0.5) }
         case .sideSwitch:
@@ -120,8 +129,8 @@ public struct Coach: Sendable {
 
     private func work(_ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, into sheet: inout Sheet) {
         let length = step.seconds
-        sheet.add(Cue(at: 0, say: "Go.", feel: timing == nil ? .workStarts : .roundWork))
-        sheet.add(Cue(at: length, feel: timing == nil ? .setDone : .roundRest))
+        sheet.add(Cue(at: 0, say: "Go.", feel: timing == nil ? .workStarts : .roundWork, sound: timing == nil ? nil : .work))
+        sheet.add(Cue(at: length, feel: timing != nil ? .roundRest : item.sides == 2 && step.side == .left ? .sideDone : .setDone))
         let cue = Coach.cue(for: step, exercise, timing)
 
         guard item.dose.unit != .seconds else {
@@ -163,15 +172,25 @@ private struct Sheet {
     }
 
     mutating func add(_ cue: Cue) {
-        if let say = cue.say { talking.append(cue.at...(cue.at + min(0.6, Coach.seconds(toSay: say)))) }
+        if let say = cue.say { talking.append(cue.at...(cue.at + (cue.sound?.seconds ?? 0) + min(0.6, Coach.seconds(toSay: say)))) }
         // What is heard and what is felt at the same moment are one cue.
         if let index = cues.firstIndex(where: { abs($0.at - cue.at) < 1e-6 && ($0.say == nil || cue.say == nil) && ($0.feel == nil || cue.feel == nil) }) {
             cues[index].say = cues[index].say ?? cue.say
             cues[index].feel = cues[index].feel ?? cue.feel
+            cues[index].sound = cues[index].sound ?? cue.sound
         } else {
             cues.insert(cue, at: cues.firstIndex { $0.at > cue.at } ?? cues.endIndex)
         }
     }
+
+    /// The sound a step opens with. Nobody speaks before it is over.
+    mutating func open(with sound: Sound, at time: Double) {
+        add(Cue(at: time, sound: sound))
+        talking.append(0...(time + sound.seconds))
+        last = time + sound.seconds
+    }
+
+    mutating func sayFirst(_ text: String) { say(text, from: last) }
 
     /// Three, two, one at the very end.
     mutating func countIn() {

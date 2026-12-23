@@ -13,6 +13,18 @@ struct PlayerFace: Hashable {
     var isCold: Bool
     /// Whether this step is work or a rest, for what the skip button is called.
     var isWork: Bool
+    var mayAddRest: Bool
+    /// "Undo skip", for a few seconds after it.
+    var undo: String?
+
+    init(_ run: SessionRun, engine: Engine, undo: Undo? = nil) {
+        words = PlayerWords(run, engine: engine)
+        progress = run.progress
+        isCold = run.isCold(at: .now)
+        isWork = run.step.kind.isWork
+        mayAddRest = run.mayAddRest
+        self.undo = undo?.words
+    }
 }
 
 /// Runs a session: one clock moves the session, the voice, the haptics and the figure, so they are always in step.
@@ -30,6 +42,7 @@ final class SessionPlayer: NSObject {
     let rod = Rod()
     var isTurned = false
     private(set) var isVoiceOff: Bool
+    private(set) var isSoundOff: Bool
     /// Where the figure belongs on the screen.
     @ObservationIgnored var window = CGRect.zero
 
@@ -45,26 +58,30 @@ final class SessionPlayer: NSObject {
     @ObservationIgnored private var frames = FrameMonitor()
     @ObservationIgnored private var saved: SessionRun?
     @ObservationIgnored private var spokenIndex = -1
+    @ObservationIgnored private var undo: Undo?
     /// 1 is real time. Only tests run faster, or stand still.
     @ObservationIgnored private let speed: Double
     /// Puts the run on the disk.
     @ObservationIgnored private let keep: (SessionRun) -> Void
     @ObservationIgnored private let done: (SessionRun, FrameLog.Entry) -> Void
+    /// The session is over. The figure stays for the last screen.
+    @ObservationIgnored private var isOver = false
     @ObservationIgnored private var isClosed = false
 
     init(
-        _ run: SessionRun, engine: Engine, isVoiceOff: Bool, speed: Double = 1, keep: @escaping (SessionRun) -> Void,
+        _ run: SessionRun, engine: Engine, isVoiceOff: Bool, isSoundOff: Bool, speed: Double = 1, keep: @escaping (SessionRun) -> Void,
         done: @escaping (SessionRun, FrameLog.Entry) -> Void
     ) {
         self.run = run
         self.engine = engine
         self.isVoiceOff = isVoiceOff
+        self.isSoundOff = isSoundOff
         self.speed = speed
         self.keep = keep
         self.done = done
         director = FigureDirector(library: engine.library)
         conductor = Conductor(library: engine.library)
-        face = PlayerFace(words: PlayerWords(run, engine: engine), progress: run.progress, isCold: run.isCold(at: .now), isWork: run.step.kind.isWork)
+        face = PlayerFace(run, engine: engine)
         super.init()
     }
 
@@ -78,25 +95,44 @@ final class SessionPlayer: NSObject {
         }
         surroundings.start()
         self.surroundings = surroundings
-        voice.set(isLoud: !isVoiceOff && speed == 1)
-        voice.prepare(Conductor.commonLines)
+        tellTheVoice()
         HapticPlayer.shared.wake()
         stage.restartFrames()
         Task { await stage.prepare(for: run.session) }
         if run.state != .held { voice.start() }
+        startClock()
+        refresh()
+    }
+
+    private func startClock() {
         let link = CADisplayLink(target: self, selector: #selector(tick))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
-        refresh()
     }
 
-    /// Lets go of the clock, the speaker and the screen. The last words are still said.
+    /// The last screen: the figure stands there, and what worked today still glows.
+    func afterglow() {
+        guard run.isFinished, !isClosed, link == nil else { return }
+        isOver = true
+        let session = run.session
+        Task { await stage.prepare(for: session) }
+        startClock()
+    }
+
+    /// The figure is not needed any more.
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        letGo()
         link?.invalidate()
         link = nil
+    }
+
+    /// Lets go of the speaker and of the screen that stays on. The last words are still said.
+    private func letGo() {
+        guard !isOver else { return }
+        isOver = true
         surroundings?.stop()
         surroundings = nil
         UIApplication.shared.isIdleTimerDisabled = false
@@ -115,11 +151,16 @@ final class SessionPlayer: NSObject {
     }
 
     private func move(_ seconds: Double) {
+        guard !isOver else {
+            return stage.show(director.shot(of: run, after: speed == 0 ? 1 : seconds), in: window, after: seconds)
+        }
         let passages = run.advance(by: seconds)
         for played in conductor.play(passages, of: run) {
             if let feel = played.cue.feel, speed == 1 { HapticPlayer.shared.play(feel.pulses) }
-            if let line = played.cue.say { voice.say(line, isSentence: played.cue.isSentence, quiet: played.quiet) }
+            voice.play(played.cue.sound(isVoiceOn: !isVoiceOff), played.cue.say, isSentence: played.cue.isSentence, quiet: played.quiet)
         }
+        // Someone who listens to the screen needs longer to find the button.
+        if undo?.wait(UIAccessibility.isVoiceOverRunning ? seconds / 3 : seconds) == false { undo = nil }
         // A test picture shows how it looks once everything has settled, such as the heat in the steel.
         stage.show(director.shot(of: run, after: speed == 0 ? 1 : seconds, isTurned: isTurned), in: window, after: seconds)
         refresh()
@@ -128,10 +169,13 @@ final class SessionPlayer: NSObject {
     }
 
     private func refresh() {
-        let next = PlayerFace(words: PlayerWords(run, engine: engine), progress: face.progress, isCold: run.isCold(at: .now), isWork: run.step.kind.isWork)
+        var next = PlayerFace(run, engine: engine, undo: undo)
+        // The line at the top moves on together with the words, not with every picture.
+        let progress = next.progress
+        next.progress = face.progress
         if next != face {
+            next.progress = progress
             face = next
-            face.progress = run.progress
         }
         let light = TempoLight(run)
         if light != rod.light { rod.light = light }
@@ -140,7 +184,7 @@ final class SessionPlayer: NSObject {
             voice.prepare(conductor.linesAhead(of: run))
         }
         // The screen stays on while there is something to do. In a pause the phone may go to sleep as usual.
-        let staysOn = run.state != .held && !run.isFinished && !isClosed
+        let staysOn = run.state != .held && !run.isFinished && !isOver
         if UIApplication.shared.isIdleTimerDisabled != staysOn { UIApplication.shared.isIdleTimerDisabled = staysOn }
     }
 
@@ -150,9 +194,9 @@ final class SessionPlayer: NSObject {
     }
 
     private func finish() {
-        guard !isClosed else { return }
+        guard !isOver else { return }
         let entry = FrameLog.Entry(date: .now, seconds: run.activeSeconds, screen: frames, figure: stage.frames)
-        close()
+        letGo()
         done(run, entry)
     }
 
@@ -170,16 +214,48 @@ final class SessionPlayer: NSObject {
         voice.start()
     }
 
+    /// The very last set is not skipped by a swipe: that would end the session, so it stops and asks.
     func skip() {
+        let before = run
+        var after = run
+        after.skip()
+        guard !after.isFinished else { return pause() }
         HapticPlayer.shared.play(.step)
         voice.hush()
-        change { $0.skip() }
+        undo = Undo(.skip, before: before)
+        change { $0 = after }
+    }
+
+    /// Whether nothing comes after the exercise in progress, so leaving it out ends the session.
+    var isLastExercise: Bool {
+        var after = run
+        after.skipExercise()
+        return after.isFinished
+    }
+
+    func addRest() {
+        HapticPlayer.shared.play(.tap)
+        change { $0.addRest() }
+    }
+
+    /// Back to the moment before the last skip or swap, with everything that was done.
+    func takeBack() {
+        guard let undo else { return }
+        self.undo = nil
+        HapticPlayer.shared.play(.step)
+        voice.hush()
+        change { $0 = undo.back(at: .now) }
+        let session = run.session
+        Task { await stage.prepare(for: session) }
+        voice.start()
     }
 
     func skipExercise() {
         HapticPlayer.shared.play(.step)
+        let before = run
         change { $0.skipExercise() }
         guard !run.isFinished else { return }
+        undo = Undo(.skip, before: before)
         change { $0.goOnNow(at: .now) }
         voice.start()
     }
@@ -187,6 +263,8 @@ final class SessionPlayer: NSObject {
     func finishHere() {
         HapticPlayer.shared.play(.strike)
         voice.hush()
+        voice.start()
+        if speed == 1 { voice.play(isSoundOff ? nil : .anvil, nil, isSentence: false, quiet: .infinity) }
         change { $0.finishHere() }
     }
 
@@ -207,6 +285,7 @@ final class SessionPlayer: NSObject {
             HapticPlayer.shared.play(.blocked)
             return false
         }
+        undo = Undo(.swap, before: run)
         change { $0 = next }
         let session = run.session
         Task { await stage.prepare(for: session) }
@@ -216,8 +295,18 @@ final class SessionPlayer: NSObject {
 
     func setVoice(isOff: Bool) {
         isVoiceOff = isOff
-        voice.set(isLoud: !isOff && speed == 1)
+        tellTheVoice()
         spokenIndex = -1
+    }
+
+    func setSounds(isOff: Bool) {
+        isSoundOff = isOff
+        tellTheVoice()
+    }
+
+    private func tellTheVoice() {
+        voice.set(speaks: !isVoiceOff && speed == 1, rings: !isSoundOff && speed == 1)
+        voice.prepare(Conductor.commonLines)
     }
 
     // MARK: What happens round it

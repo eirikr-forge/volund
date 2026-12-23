@@ -9,7 +9,6 @@ struct VolundApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .tint(ColorToken.actionText.color)
         }
     }
 }
@@ -22,13 +21,20 @@ struct RootView: View {
         ZStack {
             ForgeGround()
             // Behind the start screen already, so that everything is drawn once before the session begins.
-            if model.screen == .start || model.screen == .player { FigureView(stage: .shared).transition(.opacity) }
+            if model.screen == .start || model.screen.isSession {
+                ZStack {
+                    ForgeGround()
+                    FigureView(stage: .shared)
+                }
+                .environment(\.colorScheme, .dark)
+                .transition(.opacity)
+            }
             switch model.screen {
             case .onboarding: OnboardingView().transition(.opacity)
             case .home: HomeView().transition(.opacity)
             case .start: StartView().background(ForgeGround()).transition(.opacity)
-            case .player: if let player = model.player { PlayerView(player: player).transition(.opacity) }
-            case .finish: if let session = model.finished { FinishView(session: session).transition(.opacity) }
+            case .player: if let player = model.player { PlayerView(player: player).environment(\.colorScheme, .dark).transition(.opacity) }
+            case .finish: if let session = model.finished { FinishView(session: session).environment(\.colorScheme, .dark).transition(.opacity) }
             case .checkIn: CheckInView().transition(.opacity)
             case .setup: SetupView().transition(.opacity)
             case .workshop: WorkshopView().transition(.opacity)
@@ -36,14 +42,25 @@ struct RootView: View {
             case .failed(let reason): FailureView(reason: reason)
             }
         }
+        .tint(ColorToken.actionText.color)
         .animated(.settle, value: model.screen)
+        // The whole window follows, so the bar at the top and every sheet do as well.
+        .onChange(of: model.style, initial: true) { wear(model.style) }
         .onChange(of: phase) {
             switch phase {
-            case .active: model.returned()
+            case .active:
+                wear(model.style)
+                model.returned()
             case .background: model.left()
             // An answer still being typed is saved as well when the app goes away.
             default: model.saveDraft()
             }
+        }
+    }
+
+    private func wear(_ style: UIUserInterfaceStyle) {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
         }
     }
 }

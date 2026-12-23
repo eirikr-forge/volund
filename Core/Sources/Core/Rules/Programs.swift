@@ -303,7 +303,7 @@ struct ProgramRules {
                 offer.blocked = Reason(.program, "You already skip for ten minutes in one session")
             } else if minutes <= current {
                 offer.blocked = Reason(
-                    .program, "With your training days, the weekly foot contacts cannot grow past what you do now. More days a week would open it")
+                    .program, "With your training days, the weekly landings cannot grow past what you do now. More days a week would open it")
             }
         }
         if let current = record.currentProgram {

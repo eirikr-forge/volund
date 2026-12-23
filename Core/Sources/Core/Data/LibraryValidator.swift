@@ -61,7 +61,7 @@ public enum LibraryIssue: Hashable, Sendable, CustomStringConvertible {
         case .progressionLoop(let id): "\(id): stepping down leads back to itself"
         case .easierIsHarder(let id, let easier): "\(id): steps down to \(easier), which is not easier"
         case .noSafeStepDown(let id, let type): "\(id): never steps down to anything allowed in the protect phase of \(type)"
-        case .uncountedContacts(let id): "\(id): its landings cannot be counted in foot contacts"
+        case .uncountedContacts(let id): "\(id): its landings cannot be counted"
         case .unfitForIntervals(let id): "\(id): is marked for intervals but is not simple and stable enough"
         case .bannedTerm(let id, let term): "\(id): uses the banned term \"\(term)\""
         case .noUniversalFallback(let kind): "No \(kind) exercise is free of all loads and equipment"

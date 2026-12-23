@@ -142,8 +142,15 @@ import Testing
         for later in 1...3 { #expect(find(state, day: later)?.moment == .nextMorning) }
         #expect(find(state, day: 4) == nil)
         let morning = try #require(find(state, day: 1))
-        #expect(morning.sessions.count == 2 && morning.question(today: day + 1) == "How did you wake up today?")
-        #expect(morning.question(today: day + 2) == "How was the morning after Monday’s session?")
+        #expect(morning.sessions.count == 2 && morning.question(today: day + 1, in: state.record) == "How is your left ankle this morning?")
+        #expect(morning.question(today: day + 2, in: state.record) == "How was your left ankle on Tuesday morning?")
+        #expect(after.question(today: day, in: state.record) == "How do you feel now?")
+        // Asked about every joint there is an answer for.
+        var two = state.record
+        two.sessions[0].preCheckIn = CheckIn(painByRegion: [.rightKnee: 2])
+        #expect(morning.question(today: day + 1, in: two) == "How are your left ankle and right knee this morning?")
+        two.sessions[1].preCheckIn = CheckIn(painByRegion: [.lowerBack: 2])
+        #expect(morning.question(today: day + 1, in: two) == "How are your joints this morning?")
         state.answer(morning, with: calm)
         #expect(state.record.sessions.allSatisfy { $0.nextMorningCheckIn == calm })
         #expect(state.record.sessions[1].peakPain(requiring: [.leftAnkle]) == 1)

@@ -7,6 +7,10 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var noticeReadOn: Date?
     /// True when the coach stays silent in a session. Nil in data from before there was a voice.
     public var isVoiceOff: Bool?
+    /// Nil in data from before there were themes or sounds: the first theme, as the iPhone is set, with sounds.
+    public var theme: Theme?
+    public var appearance: Appearance?
+    public var isSoundOff: Bool?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder

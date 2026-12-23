@@ -20,8 +20,9 @@ public struct FigureShot: Sendable {
     /// Degrees round the figure: 0 from its front, 90 from its left.
     public var angle: Double
     public var centre: Vec
-    /// Half the size of what has to be in the picture, in metres.
-    public var reach: Double
+    /// Half the width and height of what has to be in the picture, in metres.
+    public var width: Double
+    public var height: Double
 }
 
 /// Shows a session with one figure that never jumps: it works, cools down while it shows what comes next, takes its place before
@@ -31,7 +32,6 @@ public struct FigureShot: Sendable {
 public struct FigureDirector: Sendable {
     /// The figure is ready this long before the work starts.
     static let readySeconds = 3.0
-    static let (sideAngle, frontAngle) = (78.0, 8.0)
 
     private struct Scene: Hashable {
         enum Part: Hashable { case shows, waits, works, isDone }
@@ -42,7 +42,12 @@ public struct FigureDirector: Sendable {
 
     private let library: ExerciseLibrary
     private var scene: Scene?
-    private var framings: [String: Framing] = [:]
+    private struct Look: Hashable {
+        var exerciseID: String
+        var view: Motion.View
+    }
+
+    private var framings: [Look: Framing] = [:]
     /// The way into the scene it is in, and the tools it had before.
     private var crossing: Crossing?
     private var fromProps: [Prop] = []
@@ -53,9 +58,10 @@ public struct FigureDirector: Sendable {
     private var ground = Vec.zero
     private var breath = 0.0
     private var heat: [Muscle: Double] = [:]
-    private var angle = Glide(FigureDirector.sideAngle)
+    private var afterglow: [Muscle: Double]?
+    private var angle = Glide(Motion.View.side.angle)
     private var centre = (x: Glide(0), y: Glide(0.9), z: Glide(0))
-    private var reach = Glide(1)
+    private var size = (width: Glide(1), height: Glide(1))
 
     public init(library: ExerciseLibrary) { self.library = library }
 
@@ -104,19 +110,21 @@ public struct FigureDirector: Sendable {
         shown = pose
 
         // The camera glides after it.
-        let isFront = (motion?.view == .front) != isTurned || run.isFinished
-        angle.go(to: (isFront ? FigureDirector.frontAngle : FigureDirector.sideAngle) * (new.isMirrored ? -1 : 1), seconds, isFirst)
-        let framing = framing(run.isFinished ? "" : item.exerciseID, tempo: item.tempo)
+        let best = run.isFinished ? .front : motion?.view ?? .side
+        let view = isTurned ? best.other : best
+        angle.go(to: view.angle * (new.isMirrored ? -1 : 1), seconds, isFirst)
+        let framing = framing(Look(exerciseID: new.exerciseID, view: view), tempo: item.tempo)
         let middle = new.isMirrored ? framing.centre.mirrored : framing.centre
         centre.x.go(to: middle.x, seconds, isFirst)
         centre.y.go(to: middle.y, seconds, isFirst)
         centre.z.go(to: middle.z, seconds, isFirst)
-        reach.go(to: framing.reach, seconds, isFirst)
+        size.width.go(to: framing.width, seconds, isFirst)
+        size.height.go(to: framing.height, seconds, isFirst)
         warm(run, seconds, isFirst)
 
         return FigureShot(
             pose: pose, fists: run.isFinished ? Both(false) : fists(motion, new.isMirrored), props: props, ground: ground, heat: heat, angle: angle.value,
-            centre: Vec(centre.x.value, centre.y.value, centre.z.value), reach: reach.value)
+            centre: Vec(centre.x.value, centre.y.value, centre.z.value), width: size.width.value, height: size.height.value)
     }
 
     // MARK: What it does
@@ -151,11 +159,28 @@ public struct FigureDirector: Sendable {
         return isMirrored ? Both(fists.right, fists.left) : fists
     }
 
-    private mutating func framing(_ id: String, tempo: Tempo) -> Framing {
-        if let known = framings[id] { return known }
-        let made = Framing(id, tempo: tempo)
-        framings[id] = made
+    private mutating func framing(_ look: Look, tempo: Tempo) -> Framing {
+        if let known = framings[look] { return known }
+        let made = Framing(look.exerciseID, tempo: tempo, angle: look.view.angle)
+        framings[look] = made
         return made
+    }
+
+    /// What the whole session has warmed, for the last picture: the muscle with the most sets glows brightest.
+    private mutating func worked(in session: Session) -> [Muscle: Double] {
+        if let afterglow { return afterglow }
+        var sets: [Muscle: Double] = [:]
+        for isMobility in [false, true] where sets.isEmpty {
+            for item in session.items where !item.performed.isEmpty && (item.track == .mobility) == isMobility {
+                guard let muscles = library[item.exerciseID]?.muscles else { continue }
+                for muscle in muscles.primary { sets[muscle, default: 0] += Double(item.performed.count) }
+                for muscle in muscles.secondary { sets[muscle, default: 0] += Double(item.performed.count) / 2 }
+            }
+        }
+        let most = sets.values.max() ?? 1
+        let glow = sets.mapValues { 0.25 + 0.65 * $0 / most }
+        afterglow = glow
+        return glow
     }
 
     // MARK: How hot it is
@@ -163,13 +188,16 @@ public struct FigureDirector: Sendable {
     /// Working muscles glow more with every set. In a rest they cool, and those that come next stay warm, to show where it will be felt.
     private mutating func warm(_ run: SessionRun, _ seconds: Double, _ isFirst: Bool) {
         var wanted: [Muscle: Double] = [:]
-        if !run.isFinished, let muscles = library[run.item.exerciseID]?.muscles {
+        if run.isFinished {
+            wanted = worked(in: run.session)
+        } else if let muscles = library[run.item.exerciseID]?.muscles {
             let sets = Double(max(1, run.item.dose.sets))
             let level = run.step.kind.isWork ? 0.45 + 0.55 * min(1, (Double(run.step.set) + run.elapsed / max(1, run.step.seconds)) / sets) : 0.3
             for muscle in muscles.secondary { wanted[muscle] = level * 0.4 }
             for muscle in muscles.primary { wanted[muscle] = level }
         }
-        let share = isFirst ? 1 : 1 - exp(-seconds / 0.7)
+        // At the end the steel takes its time.
+        let share = isFirst ? 1 : 1 - exp(-seconds / (run.isFinished ? 1.4 : 0.7))
         for muscle in Muscle.allCases {
             let now = heat[muscle] ?? 0
             heat[muscle] = now + ((wanted[muscle] ?? 0) - now) * share

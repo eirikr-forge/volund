@@ -46,7 +46,26 @@ public struct Moment: Hashable, Sendable {
 /// How the figure does one exercise. Written for the left side; the right side is its mirror image.
 public struct Motion: Sendable {
     /// The view that shows the form best.
-    public enum View: String, Codable, Sendable { case side, front }
+    public enum View: String, Codable, Sendable {
+        /// For the line of the back, the depth and the shin.
+        case side
+        /// For everything that tips or turns to one side.
+        case front
+        /// Half way between: for a squat or a landing, where the knee must follow the toes and the hips must go back as well.
+        case angled
+
+        /// Degrees round the figure: 0 from its front, 90 from its left.
+        public var angle: Double {
+            switch self {
+            case .side: 78
+            case .front: 8
+            case .angled: 40
+            }
+        }
+
+        /// The one a tap turns to.
+        public var other: View { self == .side ? .front : .side }
+    }
 
     public var view: View
     /// Seconds for one round of a motion that has no tempo of its own: two steps of a walk, a breath in a hold.

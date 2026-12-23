@@ -8,6 +8,8 @@ struct StepScreen<Content: View, Footer: View>: View {
     var detail: String?
     /// The way back and how far along the setup is. Nil on screens that are not part of it.
     var trail: (progress: Double, back: () -> Void)?
+    /// Something rarely needed, small in the corner at the top. Its name is only spoken.
+    var corner: (symbol: String, name: String, action: () -> Void)?
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
 
@@ -16,8 +18,27 @@ struct StepScreen<Content: View, Footer: View>: View {
             VStack(alignment: .leading, spacing: Spacing.regular) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     Text(label.uppercased()).role(.label, .actionText).accessibilityLabel(label)
-                    Text(title).role(.title).accessibilityAddTraits(.isHeader)
+                    Text(title).role(.title).padding(.trailing, corner == nil ? 0 : Spacing.tapTarget).accessibilityAddTraits(.isHeader)
                     if let detail { Text(detail).role(.body, .textQuiet) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .topTrailing) {
+                    if let corner {
+                        Button {
+                            HapticPlayer.shared.play(.tap)
+                            corner.action()
+                        } label: {
+                            Image(systemName: corner.symbol)
+                                .font(.system(size: 22, weight: .medium))
+                                .foregroundStyle(ColorToken.actionText.color)
+                                .frame(width: Spacing.tapTarget, height: Spacing.tapTarget)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(PressedStyle())
+                        .accessibilityLabel(corner.name)
+                        // In line with the words, not with its own empty edge.
+                        .offset(x: Spacing.medium, y: -Spacing.medium)
+                    }
                 }
                 content
             }

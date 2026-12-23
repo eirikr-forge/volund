@@ -1,45 +1,108 @@
 import Core
+import Foundation
 
-/// Where the camera looks so the whole exercise stays in the picture, from the first rep to the last.
+/// Where the camera looks so the whole exercise fills the picture, from the first rep to the last, seen from one side.
 public struct Framing: Hashable, Sendable {
-    public var centre: Vec
-    /// Half the height and width of what has to be seen, in metres.
-    public var reach: Double
+    /// The eye stands this many times as far away as the picture is large, so the figure looks the same in every exercise.
+    public static let distance = 5.2
+    /// Empty room round the figure, as a share of its size.
+    static let margin = 0.05
 
-    public init(_ exerciseID: String, tempo: Tempo) {
+    public var centre: Vec
+    /// Half the width and height of what has to be seen, in metres, at the distance of the centre.
+    public var width: Double
+    public var height: Double
+    /// The larger of the two.
+    public var reach: Double { max(width, height) }
+
+    /// - Parameter angle: degrees round the figure: 0 from its front, 90 from its left.
+    public init(_ exerciseID: String, tempo: Tempo, angle: Double) {
+        let motion = Motions[exerciseID]
         let loop = Motions.loopSeconds(exerciseID, tempo: tempo)
-        var low = Vec(repeating: .infinity)
-        var high = Vec(repeating: -.infinity)
-        let focus = Motions[exerciseID]?.focus
-        for index in 0..<24 {
-            guard let pose = Motions.stance(exerciseID, tempo: tempo, at: Double(index) / 24 * loop)?.solved() else { continue }
-            for part in focus ?? Part.all {
-                let frame = pose[part]
-                for point in Framing.points(of: part).map({ frame($0) - pose.path }) {
-                    low = pointwiseMin(low, point)
-                    high = pointwiseMax(high, point)
-                }
-            }
+        var points: [Vec] = []
+        // Often enough to catch the arms of a jump at their highest.
+        let count = motion == nil ? 1 : max(24, Int(loop / 0.07))
+        for index in 0..<count {
+            let stance = Motions.stance(exerciseID, tempo: tempo, at: Double(index) / Double(count) * loop) ?? .standing
+            points += Framing.points(of: stance.solved(), focus: motion?.focus)
         }
-        guard low.x < high.x else {
-            (centre, reach) = (Vec(0, 0.9, 0), 1)
-            return
-        }
-        // The feet and the ground they stand on are always in it.
-        low.y = min(low.y, 0)
-        centre = (low + high) / 2
-        reach = max((high - low).max() / 2 * 1.16, focus == nil ? 0.62 : 0.3)
+        self.init(points, angle: angle, least: motion?.focus == nil ? 0.5 : 0.3)
     }
 
-    private static func points(of part: Part) -> [Vec] {
-        switch part {
-        case .head: [Vec(0, Body.headUp, 0), Vec(0, 0.1, 0.1), Vec(0, 0.1, -0.1)]
-        case .hand: [Vec(0, -Body.hand, 0)]
-        case .chest: [Vec(0.2, 0.2, 0), Vec(-0.2, 0.2, 0), Vec(0, 0.2, 0.12), Vec(0, 0.2, -0.12)]
-        case .pelvis: [Vec(0, 0, -0.12), Vec(0, 0, 0.1)]
-        case .foot: [Vec(0, -Body.ankleHeight, Body.heel)]
-        case .toes: [Vec(0, 0, 0.07)]
-        default: [.zero]
+    private init(_ points: [Vec], angle: Double, least: Double) {
+        let lens = Lens(angle: angle)
+        var (centre, width, height) = (Vec(0, 0.9, 0), 1.0, 1.0)
+        // What is nearer to the eye looks larger, and how much depends on where the eye stands, so it is measured a few times.
+        for round in 0..<4 {
+            let seen = points.map { lens.see($0, centre: centre, reach: round == 0 ? .infinity : max(width, height)) }
+            guard let left = seen.map(\.x).min(), let right = seen.map(\.x).max(), let low = seen.map(\.y).min(), let high = seen.map(\.y).max() else { break }
+            centre += lens.right * ((left + right) / 2) + lens.above * ((low + high) / 2)
+            (width, height) = ((right - left) / 2, (high - low) / 2)
         }
+        let grow = max(1 + Framing.margin, least / max(width, height))
+        (self.centre, self.width, self.height) = (centre, width * grow, height * grow)
+    }
+
+    /// The figure and what it holds or stands on. A wall and a rope may reach out of the picture.
+    static func points(of pose: Pose, focus: [Part]?) -> [Vec] {
+        var points = (focus ?? Part.all).flatMap { part in
+            let frame = pose[part]
+            return corners(from: box(of: part).low, to: box(of: part).high).map { frame($0) - pose.path }
+        }
+        guard focus == nil else { return points }
+        for prop in pose.props {
+            let box: (low: Vec, high: Vec)
+            switch prop.shape {
+            case .box(let size), .cushion(let size): box = (Vec(-size.x / 2, 0, -size.z / 2), Vec(size.x / 2, size.y, size.z / 2))
+            case .dumbbell: box = (Vec(-0.15, -0.06, -0.06), Vec(0.15, 0.06, 0.06))
+            default: continue
+            }
+            points += corners(from: box.low, to: box.high).map { prop.frame($0) - pose.path }
+        }
+        return points
+    }
+
+    /// Round the armour of each part, in its own frame.
+    static func box(of part: Part) -> (low: Vec, high: Vec) {
+        switch part {
+        case .head: (Vec(-0.078, -0.018, -0.095), Vec(0.078, 0.238, 0.095))
+        case .neck: (Vec(-0.058, -0.02, -0.058), Vec(0.058, 0.11, 0.055))
+        case .chest: (Vec(-0.182, -0.015, -0.116), Vec(0.182, 0.322, 0.13))
+        case .waist: (Vec(-0.145, -0.018, -0.086), Vec(0.145, 0.148, 0.098))
+        case .pelvis: (Vec(-0.166, -0.075, -0.126), Vec(0.166, 0.118, 0.096))
+        case .thigh: (Vec(-0.09, -0.415, -0.09), Vec(0.09, 0.055, 0.096))
+        case .shank: (Vec(-0.056, -0.398, -0.07), Vec(0.056, 0.053, 0.068))
+        case .foot: (Vec(-0.047, -0.081, -0.062), Vec(0.047, 0.04, 0.13))
+        case .toes: (Vec(-0.046, -0.001, 0), Vec(0.046, 0.034, 0.07))
+        case .upperArm: (Vec(-0.066, -0.288, -0.062), Vec(0.066, 0.052, 0.062))
+        case .forearm: (Vec(-0.044, -0.25, -0.046), Vec(0.044, 0.041, 0.046))
+        case .hand: (Vec(-0.031, -0.182, -0.042), Vec(0.031, 0.027, 0.081))
+        }
+    }
+
+    private static func corners(from low: Vec, to high: Vec) -> [Vec] {
+        [low.x, high.x].flatMap { x in [low.y, high.y].flatMap { y in [Vec(x, y, low.z), Vec(x, y, high.z)] } }
+    }
+}
+
+/// The eye of the camera: how a point looks from one side. The app and the pictures made for checking use the same one.
+public struct Lens: Sendable {
+    public let toEye: Vec
+    public let right: Vec
+    public let above: Vec
+
+    /// - Parameter angle: degrees round the figure. The eye always looks down a little, so the floor is seen.
+    public init(angle: Double) {
+        let turn = angle * .pi / 180
+        toEye = Vec(sin(turn), 0.10, cos(turn)).unit()
+        right = Vec.up.cross(toEye).unit()
+        above = toEye.cross(right)
+    }
+
+    /// How far to the right and above the centre it is seen, in metres at the distance of the centre.
+    public func see(_ point: Vec, centre: Vec, reach: Double) -> (x: Double, y: Double) {
+        let from = point - centre
+        let nearer = reach.isFinite ? 1 - from.dot(toEye) / (reach * Framing.distance) : 1
+        return (from.dot(right) / nearer, from.dot(above) / nearer)
     }
 }

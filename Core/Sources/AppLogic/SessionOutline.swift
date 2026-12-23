@@ -72,7 +72,7 @@ public struct SessionOutline: Hashable, Sendable {
         let (unit, spokenUnit) = switch item.dose.unit {
         case .reps: ("", amount == 1 ? " rep" : " reps")
         case .seconds: (" s", amount == 1 ? " second" : " seconds")
-        case .footContacts: (" contacts", " foot contacts")
+        case .footContacts: (" landings", " landings")
         }
         return (
             (sets == 1 ? "" : "\(sets) × ") + "\(amount)\(unit)" + (bothSides ? " each side" : ""),
@@ -83,10 +83,10 @@ public struct SessionOutline: Hashable, Sendable {
         if let round = block.interval { return "\(round.format.title), round \(round.round) of \(round.rounds)" }
         return switch block.kind {
         case .warmUp: "Warm-up"
-        case .spring: "Spring"
+        case .spring: "Jumps"
         case .core: "Main work"
         case .accessory: "Extra work"
-        case .filler: "To fill the time"
+        case .filler: "To finish"
         case .balance: "Balance"
         case .mobility: "Mobility"
         case .intervals: "Intervals"

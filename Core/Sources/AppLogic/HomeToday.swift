@@ -8,15 +8,53 @@ public struct HomeToday: Hashable, Sendable {
         case rest, planned, today, done
     }
 
+    /// A session as it would be on a day without pain, made by the same rules that make it when it starts.
+    public struct Preview: Hashable, Sendable {
+        public let day: LocalDay
+        public let session: Session
+        /// "Strong legs"
+        public let title: String
+        /// "25 min · 9 exercises"
+        public let size: String
+        /// The exercises that carry it.
+        public let main: [String]
+        public let tools: [Equipment]
+        /// Every exercise, for the page behind the card.
+        public let outline: SessionOutline
+
+        init(_ made: GeneratedSession, engine: Engine) {
+            session = made.session
+            day = session.day
+            title = SessionFocus.words(for: session, library: engine.library)
+            let count = Set(session.items.map(\.exerciseID)).count
+            size = "\(session.length.minutes) min · " + (count == 1 ? "1 exercise" : "\(count) exercises")
+            main = SessionStart.highlights(of: session, library: engine.library)
+            tools = SessionStart.tools(for: session, library: engine.library)
+            outline = SessionOutline(made, engine: engine)
+        }
+
+        /// "Have ready: dumbbell and band."
+        public var toolWords: String {
+            guard !tools.isEmpty else { return "No equipment needed." }
+            let names = tools.map { $0.title.lowercased() }
+            return "Have ready: " + (names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]) + "."
+        }
+    }
+
     public let headline: String
     public let detail: String
+    /// Today's session while it is still to be done, and after that the one of the next training day. Nil when no day is planned.
+    public let preview: Preview?
+    /// Over the card when it is not about today: "Next, on Friday".
+    public let previewLabel: String?
     /// On the button that starts a session.
     public let action: String
     /// This week, Monday to Sunday.
     public let week: [Weekday: BladeState]
     public var sessionsThisWeek: Int { week.values.filter { $0 == .done }.count }
 
-    public init(record: TrainingRecord, today: LocalDay, engine: Engine) {
+    public init(record: TrainingRecord, now: Date, timeZone: TimeZone, engine: Engine) {
+        let today = LocalDay(now, in: timeZone)
         let schedule = record.profile.schedule
         // The same rule as the streak: finished, or at least 7 minutes of it.
         let trained = Set(record.sessions.filter(engine.countsTowardStreak).map(\.day))
@@ -27,20 +65,26 @@ public struct HomeToday: Hashable, Sendable {
                 trained.contains(day) ? .done : !schedule.isTrainingDay(day) ? .rest : day == today ? .today : .planned
             return (weekday, state)
         })
-        let next = (1...7).lazy.map { today + $0 }.first(where: schedule.isTrainingDay)
-        let nextWords = next.map { $0 - today == 1 ? "Next: tomorrow." : "Next: \($0.weekday.title)." } ?? ""
+        let isOpen = week[today.weekday] == .today
+        let wait = isOpen ? 0 : (1...7).first { schedule.isTrainingDay(today + $0) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        preview = wait.flatMap { calendar.date(byAdding: .day, value: $0, to: now) }.map {
+            Preview(SessionStart(for: record).make(for: record, engine: engine, now: $0, timeZone: timeZone), engine: engine)
+        }
+        previewLabel = isOpen ? nil : wait.map { $0 == 1 ? "Next, tomorrow" : "Next, on \((today + $0).weekday.title)" }
         switch week[today.weekday] {
         case .done:
             headline = "Today’s work is done"
-            detail = nextWords
+            detail = "Well done. Rest is part of the training."
             action = "Do one more session"
         case .today:
-            headline = "Strike today"
-            detail = "Today is a training day. Seven minutes already counts."
+            headline = "Today: " + (preview.map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() } ?? "training")
+            detail = "Short on time? Seven minutes already count."
             action = "Start today’s session"
         default:
             headline = "Rest day"
-            detail = nextWords
+            detail = "Muscles and tendons get stronger on days like this."
             action = "Train today anyway"
         }
     }
@@ -60,5 +104,33 @@ public struct HomeToday: Hashable, Sendable {
         let (done, planned) = (days([.done]), days([.planned, .today]))
         let parts = [done.isEmpty ? "" : "Trained: \(done).", planned.isEmpty ? "" : "Training days: \(planned)."].filter { !$0.isEmpty }
         return parts.isEmpty ? "No training days this week." : parts.joined(separator: " ")
+    }
+}
+
+/// What a session is for, in a few plain words.
+public enum SessionFocus {
+    public static func words(for session: Session, library: ExerciseLibrary) -> String {
+        func items(_ kinds: Set<Block.Kind>) -> [WorkItem] { session.blocks.filter { kinds.contains($0.kind) }.flatMap(\.items) }
+        if session.blocks.contains(where: { $0.kind == .ropeTest }) { return "A rope test" }
+        var parts: [String] = []
+        let spring = items([.spring])
+        if !spring.isEmpty { parts.append(spring.allSatisfy { $0.track == .rope } ? "Rope" : "Jumps") }
+        if let strength = strength(items([.core, .accessory, .program, .own]), library) { parts.append(strength) }
+        if session.blocks.contains(where: { $0.interval != nil }) { parts.append("Stamina") }
+        guard let first = parts.first else { return "Easy movement" }
+        return ([first] + parts.dropFirst().map { $0.prefix(1).lowercased() + $0.dropFirst() }).joined(separator: " and ")
+    }
+
+    /// Where most of the sets go. Nil without strength work.
+    private static func strength(_ items: [WorkItem], _ library: ExerciseLibrary) -> String? {
+        var sets: [BodyArea: Int] = [:]
+        for item in items { if let area = library[item.exerciseID]?.muscles.primary.first?.area { sets[area, default: 0] += item.dose.sets } }
+        let all = Double(sets.values.reduce(0, +))
+        guard all > 0 else { return nil }
+        func share(_ area: BodyArea) -> Double { Double(sets[area] ?? 0) / all }
+        if share(.lower) >= 0.6 { return "Strong legs" }
+        if share(.upper) >= 0.6 { return "Upper-body strength" }
+        if share(.core) >= 0.6 { return "A strong middle" }
+        return "Whole-body strength"
     }
 }

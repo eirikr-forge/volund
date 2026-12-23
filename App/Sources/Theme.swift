@@ -13,15 +13,35 @@ extension Look {
     init(_ scheme: ColorScheme) { self = scheme == .light ? .light : .dark }
 }
 
-extension ColorToken {
-    var color: Color {
-        let (dark, light) = (dark.uiColor, light.uiColor)
-        return Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? light : dark })
-    }
+/// The theme every colour is taken from. A view reads it while it is drawn, so a new theme draws every view again.
+@MainActor @Observable final class ThemeInUse {
+    static let shared = ThemeInUse()
+    var theme = Theme.midnight
+    /// Made once for each theme, so a colour stays the same thing for as long as it looks the same.
+    @ObservationIgnored fileprivate var made: [Theme: [Color]] = [:]
 }
 
-extension Metal {
-    var gradient: Gradient { Gradient(stops: stops.map { .init(color: $0.color.color, location: $0.place) }) }
+@MainActor extension ColorToken {
+    var color: Color { color(in: ThemeInUse.shared.theme) }
+
+    func color(in theme: Theme) -> Color {
+        if let made = ThemeInUse.shared.made[theme] { return made[rawValue] }
+        let made = ColorToken.allCases.map { token in
+            let (dark, light) = (token.color(.dark, in: theme).uiColor, token.color(.light, in: theme).uiColor)
+            return Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? light : dark })
+        }
+        ThemeInUse.shared.made[theme] = made
+        return made[rawValue]
+    }
+
+    /// The same whatever the iPhone is set to, for what is drawn on metal.
+    var darkColor: Color { color(.dark, in: ThemeInUse.shared.theme).color }
+}
+
+@MainActor extension Metal {
+    func gradient(_ look: Look, in theme: Theme? = nil) -> Gradient {
+        Gradient(stops: stops(look, in: theme ?? ThemeInUse.shared.theme).map { .init(color: $0.color.color, location: $0.place) })
+    }
 }
 
 extension TypeRole {
@@ -48,7 +68,7 @@ extension TypeRole {
 
 extension View {
     func role(_ role: TypeRole, _ color: ColorToken = .text) -> some View {
-        font(role.font).tracking(role.tracking).foregroundStyle(color.color)
+        font(role.font).tracking(role.tracking).lineSpacing(role.leading).foregroundStyle(color.color)
     }
 
     /// Moves along one of the app's curves, or fades briefly when the user asked for less motion.
@@ -61,6 +81,15 @@ private struct CurveModifier<Value: Equatable>: ViewModifier {
     let value: Value
 
     func body(content: Content) -> some View { content.animation(reduceMotion ? .linear(duration: MotionCurve.reducedSeconds) : curve.animation, value: value) }
+}
+
+/// Screen tests wait until nothing moves, and a fire never stops.
+enum Still {
+    #if DEBUG
+        static let isAsked = ProcessInfo.processInfo.arguments.contains("-still")
+    #else
+        static let isAsked = false
+    #endif
 }
 
 extension MotionCurve {

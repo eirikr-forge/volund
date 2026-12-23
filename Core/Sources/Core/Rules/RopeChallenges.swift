@@ -78,7 +78,7 @@ extension SessionGenerator {
         }
         if budget.plannedToday < needs {
             challenge.reasons.append(Reason(
-                .budget, "Locked: it needs \(needs) foot contacts, and \(budget.plannedToday) are left for today"))
+                .budget, "Locked: it needs \(needs) landings, and \(budget.plannedToday) are left for today"))
         }
         challenge.toDo = gates.lock(
             on: fast, limits: limits, injuries: record.profile.injuries, tests: record.tests, sessions: record.sessions, now: request.date)?

@@ -61,9 +61,10 @@ targets:
           - CormorantGaramond-Medium.ttf
           - CormorantGaramond-SemiBold.ttf
           - CormorantGaramond-MediumItalic.ttf
-          - Poppins-Regular.ttf
-          - Poppins-Medium.ttf
-          - Poppins-SemiBold.ttf
+          - BricolageGrotesque-Regular.ttf
+          - BricolageGrotesque-Medium.ttf
+          - BricolageGrotesque-SemiBold.ttf
+          - BigShouldersDisplay-ExtraBold.ttf
 
   VolundUITests:
     type: bundle.ui-testing

@@ -4,6 +4,8 @@ import AppLogic
 /// The coach's voice. Every line is spoken into memory a few steps ahead and then played like a recording, so a number comes
 /// exactly when the rep is done.
 ///
+/// The sounds of the session go through the same engine, so a word can wait for the end of a sound.
+///
 /// The user's own music keeps playing. It steps back for a sentence and comes up again after it; a number goes over it.
 /// Everything here happens on one queue of its own, because waking the speaker can take longer than a picture may.
 final class Voice: @unchecked Sendable {
@@ -17,6 +19,9 @@ final class Voice: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.eirikr.volund.voice", qos: .userInitiated)
     private var engine = AVAudioEngine()
     private var speaker = AVAudioPlayerNode()
+    private var bell = AVAudioPlayerNode()
+    private let bellFormat = AVAudioFormat(standardFormatWithSampleRate: Sound.rate, channels: 1)
+    private var sounds: [Sound: AVAudioPCMBuffer] = [:]
     /// One writes lines into memory, the other speaks at once when a line is not ready.
     private let writer = AVSpeechSynthesizer()
     private let live = AVSpeechSynthesizer()
@@ -25,7 +30,9 @@ final class Voice: @unchecked Sendable {
     private var lines: [String: Line] = [:]
     private var asked: Set<String> = []
     private var isOn = false
-    private var isLoud = true
+    private var speaks = true
+    private var rings = true
+    private var isLoud: Bool { speaks || rings }
     private var isDucking = false
     /// Goes up with every line, so an old plan to bring the music back does nothing.
     private var number = 0
@@ -39,12 +46,13 @@ final class Voice: @unchecked Sendable {
         }
     }
 
-    /// The user can switch the voice off, also in the middle of a session.
-    func set(isLoud: Bool) {
+    /// The user can switch the voice and the sounds off, also in the middle of a session.
+    func set(speaks: Bool, rings: Bool) {
         queue.async { [self] in
-            guard isLoud != self.isLoud else { return }
-            if !isLoud { silence() }
-            self.isLoud = isLoud
+            guard speaks != self.speaks || rings != self.rings else { return }
+            if self.speaks, !speaks { stopTalking() }
+            if isLoud, !speaks, !rings { silence() }
+            (self.speaks, self.rings) = (speaks, rings)
             if isLoud, isOn { wake() }
         }
     }
@@ -77,48 +85,78 @@ final class Voice: @unchecked Sendable {
         number += 1
         live.stopSpeaking(at: .immediate)
         if speaker.engine != nil { speaker.stop() }
+        if bell.engine != nil { bell.stop() }
         engine.stop()
         isDucking = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     /// Stops talking in the middle of a line, for a skip or a pause.
-    func hush() {
-        queue.async { [self] in
-            guard isOn, isLoud else { return }
-            number += 1
-            live.stopSpeaking(at: .immediate)
-            if engine.isRunning { speaker.stop() }
-            music(back: true)
-        }
+    func hush() { queue.async { [self] in stopTalking() } }
+
+    private func stopTalking() {
+        guard isOn, speaks else { return }
+        number += 1
+        live.stopSpeaking(at: .immediate)
+        if engine.isRunning, speaker.engine != nil { speaker.stop() }
+        music(back: true)
     }
 
     /// Gets lines ready, in the order they will be needed.
     func prepare(_ texts: [String]) {
         queue.async { [self] in
-            guard isLoud else { return }
+            guard speaks else { return }
             for text in texts where asked.insert(text).inserted { write(text) }
         }
     }
 
-    /// - Parameter quiet: seconds until the next line. The music only comes back when it is worth it.
-    func say(_ text: String, isSentence: Bool, quiet: Double) {
+    /// The sound first, and the words once it is over.
+    /// - Parameter quiet: seconds until something is heard again. The music only comes back when it is worth it.
+    func play(_ sound: Sound?, _ text: String?, isSentence: Bool, quiet: Double) {
         queue.async { [self] in
             guard isOn, isLoud else { return }
-            number += 1
-            let this = number
-            if isSentence { music(back: false) }
-            var seconds = Coach.seconds(toSay: text)
-            if let line = lines[text], line.buffer.format == format, wakeEngine() {
-                seconds = line.seconds
-                speaker.scheduleBuffer(line.buffer, at: nil, options: .interrupts, completionHandler: nil)
-                if !speaker.isPlaying { speaker.play() }
-            } else {
-                live.speak(utterance(text))
+            // A new line takes the place of the one before it, also of one that is still waiting for its sound.
+            if text != nil { number += 1 }
+            let (this, start) = (number, starts)
+            let wait = sound.map { rings && ring($0) ? $0.seconds : 0 } ?? 0
+            guard let text, speaks else { return }
+            guard wait > 0 else { return say(text, isSentence: isSentence, quiet: quiet) }
+            queue.asyncAfter(deadline: .now() + wait) { [self] in
+                if number == this, starts == start, isOn, speaks { say(text, isSentence: isSentence, quiet: quiet - wait) }
             }
-            guard isDucking, quiet > seconds + 0.9 else { return }
-            queue.asyncAfter(deadline: .now() + seconds + 0.15) { [self] in if number == this, isOn { music(back: true) } }
         }
+    }
+
+    private func ring(_ sound: Sound) -> Bool {
+        guard let buffer = sounds[sound] ?? made(sound), wakeEngine() else { return false }
+        bell.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        if !bell.isPlaying { bell.play() }
+        return true
+    }
+
+    private func made(_ sound: Sound) -> AVAudioPCMBuffer? {
+        let samples = sound.samples
+        guard let bellFormat, let buffer = AVAudioPCMBuffer(pcmFormat: bellFormat, frameCapacity: AVAudioFrameCount(samples.count)), let channel = buffer.floatChannelData?[0]
+        else { return nil }
+        for index in samples.indices { channel[index] = samples[index] }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        sounds[sound] = buffer
+        return buffer
+    }
+
+    private func say(_ text: String, isSentence: Bool, quiet: Double) {
+        let this = number
+        if isSentence { music(back: false) }
+        var seconds = Coach.seconds(toSay: text)
+        if let line = lines[text], line.buffer.format == format, wakeEngine() {
+            seconds = line.seconds
+            speaker.scheduleBuffer(line.buffer, at: nil, options: .interrupts, completionHandler: nil)
+            if !speaker.isPlaying { speaker.play() }
+        } else {
+            live.speak(utterance(text))
+        }
+        guard isDucking, quiet > seconds + 0.9 else { return }
+        queue.asyncAfter(deadline: .now() + seconds + 0.15) { [self] in if number == this, isOn { music(back: true) } }
     }
 
     // MARK: The speaker
@@ -131,8 +169,14 @@ final class Voice: @unchecked Sendable {
     }
 
     private func wakeEngine() -> Bool {
-        guard let format else { return false }
-        if speaker.engine == nil {
+        // The voice says how its lines are written only with the first of them, so it joins later than the sounds.
+        let isVoiceNew = format != nil && speaker.engine == nil
+        if engine.isRunning, isVoiceNew { engine.pause() }
+        if bell.engine == nil, let bellFormat {
+            engine.attach(bell)
+            engine.connect(bell, to: engine.mainMixerNode, format: bellFormat)
+        }
+        if isVoiceNew {
             engine.attach(speaker)
             engine.connect(speaker, to: engine.mainMixerNode, format: format)
         }
@@ -146,7 +190,7 @@ final class Voice: @unchecked Sendable {
     /// Headphones came or went: the engine stops by itself then, and starts best as a new one.
     private func rebuild() {
         guard !engine.isRunning else { return }
-        (engine, speaker) = (AVAudioEngine(), AVAudioPlayerNode())
+        (engine, speaker, bell) = (AVAudioEngine(), AVAudioPlayerNode(), AVAudioPlayerNode())
         if isOn, isLoud { _ = wakeEngine() }
     }
 
@@ -193,7 +237,7 @@ final class Voice: @unchecked Sendable {
         buffer.frameLength = AVAudioFrameCount(count)
         format = made
         lines[text] = Line(buffer: buffer, seconds: Double(count) / rate)
-        if isOn, !engine.isRunning { wake() }
+        if isOn, !engine.isRunning || speaker.engine == nil { wake() }
     }
 
     /// The pieces of one line, in the order they come.

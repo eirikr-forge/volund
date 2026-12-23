@@ -51,11 +51,11 @@ private struct BodyFigureView: View {
             Canvas { context, size in
                 let rect = CGRect(origin: .zero, size: size)
                 let steel = GraphicsContext.Shading.linearGradient(
-                    Metal.cold.gradient, startPoint: CGPoint(x: size.width * 0.2, y: 0), endPoint: CGPoint(x: size.width * 0.8, y: size.height))
+                    Metal.cold.gradient(.dark), startPoint: CGPoint(x: size.width * 0.2, y: 0), endPoint: CGPoint(x: size.width * 0.8, y: size.height))
                 for plate in figure.plates {
                     let outline = Path(plate.outline, closed: true, from: BodyFigure.size, in: rect)
                     context.fill(outline, with: steel)
-                    context.stroke(outline, with: .color(ColorToken.ground.dark.color), lineWidth: 1.5)
+                    context.stroke(outline, with: .color(ColorToken.ground.darkColor), lineWidth: 1.5)
                     if !plate.ridge.isEmpty {
                         context.stroke(
                             Path(plate.ridge, closed: false, from: BodyFigure.size, in: rect), with: .color(Metal.shine.color.opacity(0.45)),
@@ -93,11 +93,11 @@ private struct Bearing: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(isHot ? ColorToken.caution.dark.color : ColorToken.ground.dark.color)
-            Circle().strokeBorder(ColorToken.steel.dark.color, lineWidth: 3)
-            Circle().fill(isHot ? Metal.shine.color : ColorToken.edge.dark.color).scaleEffect(0.4)
+            Circle().fill(isHot ? ColorToken.caution.darkColor : ColorToken.ground.darkColor)
+            Circle().strokeBorder(ColorToken.steel.darkColor, lineWidth: 3)
+            Circle().fill(isHot ? Metal.shine.color : ColorToken.edge.darkColor).scaleEffect(0.4)
         }
-        .shadow(color: isHot ? ColorToken.caution.dark.color : .clear, radius: Spacing.small)
+        .shadow(color: isHot ? ColorToken.caution.darkColor : .clear, radius: Spacing.small)
     }
 }
 
@@ -134,7 +134,7 @@ private struct InjurySheet: View {
                     Text("The limits for this joint are careful training defaults, not medical advice.").role(.small, .textQuiet)
                 }
             } footer: {
-                MainButton(title: "Protect it") { save() }.disabled(phase == nil)
+                MainButton(title: "Save") { save() }.disabled(phase == nil)
                 if model.draft.injury(at: joint) != nil {
                     QuietButton(title: "It no longer hurts") {
                         model.draft.removeInjury(at: joint)

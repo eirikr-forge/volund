@@ -55,7 +55,7 @@ extension SessionGenerator {
             why = "A quiet session has no jumps and no rope"
         } else if let heart = attempt.style?.heart, budget.plannedToday < config.rope.smallestSet,
             library.exercises.contains(where: { $0.track == heart && $0.hasLandings && availability.allows($0) }) {
-            why = "Your foot contacts for now are used up"
+            why = "Your landings for now are used up"
         } else {
             why = "Too little \(attempt.style?.phrase ?? "work")\(place) is allowed today with your equipment to fill the time"
         }

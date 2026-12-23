@@ -25,10 +25,10 @@ extension OnboardingDraft.Step {
         case .level: "How strong are you now?"
         case .injuries: "Does anything hurt?"
         case .days: "Which days will you train?"
-        case .reminder: "When should Völund call you?"
-        case .equipment: "What do you own?"
-        case .rope: "How much do you skip now?"
-        case .tests: "Where do you start?"
+        case .reminder: "When should Völund remind you?"
+        case .equipment: "What equipment do you have?"
+        case .rope: "How much do you skip rope now?"
+        case .tests: "Where are you starting from?"
         case .ready: "The iron is hot"
         }
     }
@@ -36,15 +36,15 @@ extension OnboardingDraft.Step {
     public var detail: String? {
         switch self {
         case .welcome, .notice: nil
-        case .goals: "Choose one or more. They come up more often; the rest of you still gets its work."
-        case .level: "It decides which exercises you begin with. Völund moves you up as you get stronger."
-        case .injuries: "Tap the joint. As in a mirror, your left is on the left. If nothing hurts, just go on."
+        case .goals: "Choose one or more. They come up more often, and your whole body still gets trained."
+        case .level: "This decides which exercises you begin with. Völund moves you up as you get stronger."
+        case .injuries: "Tap the joint. Like in a mirror, your left is on the left. If nothing hurts, just continue."
         case .days: "Each blade is a day. You can change this at any time."
         case .reminder: "One quiet reminder on each training day, and nothing else."
-        case .equipment: "Choose what is in your home now. With nothing at all, you still get full sessions."
-        case .rope: "Think of a usual week in the last month. Your landings start from there and rise slowly."
-        case .tests: "Every test is optional, and you can do them later. Do them warm, and stop if anything hurts."
-        case .ready: "This is what Völund will work with."
+        case .equipment: "Choose what you have at home. You get full sessions even without any of it."
+        case .rope: "Think of a normal week in the last month. Your landings start from there and build up slowly."
+        case .tests: "Every test is optional and can wait. Warm up first, and stop if anything hurts."
+        case .ready: "Check your answers. Tap one to change it."
         }
     }
 }
@@ -65,7 +65,7 @@ extension Track {
         switch self {
         case .knees: "Strong, calm knees through their whole range"
         case .bounce: "Jump higher and land softly"
-        case .coreBalance: "A steady middle and sure feet"
+        case .coreBalance: "A strong middle and steady feet"
         case .mobility: "Move further, with control"
         case .rope: "Skip longer and faster"
         case .strength: "Push, pull and carry more"
@@ -141,11 +141,11 @@ extension OnboardingDraft {
             case .goals: line(step, "Goals", list(Track.allCases.filter(goals.contains).map(\.title)))
             case .level: line(step, "Level", StartingLevel.all.first { $0.number == startingLevel }?.title ?? "\(startingLevel)")
             case .injuries:
-                line(step, "Protected", injuries.isEmpty ? "Nothing hurts" : list(injuries.map { "\($0.joint.title) (\($0.startingPhase.title.lowercased()))" }))
+                line(step, "Injuries", injuries.isEmpty ? "Nothing hurts" : list(injuries.map { "\($0.joint.title) (\($0.startingPhase.title.lowercased()))" }))
             case .days: line(step, "Days", days.count == 7 ? "Every day" : list(Weekday.allCases.filter(days.contains).map(\.short)))
-            case .reminder: line(step, "Reminder", reminder?.text ?? "None")
+            case .reminder: line(step, "Reminder", reminder?.text() ?? "None")
             case .equipment: line(step, "Tools", equipment.isEmpty ? "The floor and a wall" : list(OnboardingDraft.equipmentChoices.filter(equipment.contains).map(\.title)))
-            case .rope: line(step, "Skipping", OnboardingDraft.ropeWords(ropeMinutes))
+            case .rope: line(step, "Skipping rope", OnboardingDraft.ropeWords(ropeMinutes))
             case .tests: line(step, "Tests", tests.isEmpty ? "Later" : list(BaselineTest.all.map(\.kind).filter { kind in tests.contains { $0.kind == kind } }.map(\.title)))
             }
         }
@@ -163,11 +163,6 @@ extension OnboardingDraft {
         default: "\(minutes) minutes a week"
         }
     }
-}
-
-extension ReminderTime {
-    /// On the 24-hour clock, the same everywhere.
-    public var text: String { "\(hour < 10 ? "0" : "")\(hour):\(minute < 10 ? "0" : "")\(minute)" }
 }
 
 extension BaselineTest {

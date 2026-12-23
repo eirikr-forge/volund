@@ -35,12 +35,18 @@ public struct OpenCheckIn: Hashable, Sendable {
         return open.isEmpty ? nil : OpenCheckIn(moment: .nextMorning, sessions: open.map(\.id), day: last.day)
     }
 
-    /// The question, with the day only when it was not yesterday.
-    public func question(today: LocalDay) -> String {
-        switch moment {
-        case .after: "How do you feel now?"
-        case .nextMorning:
-            today - day == 1 ? "How did you wake up today?" : "How was the morning after \(day.weekday.title)’s session?"
+    /// The question, about the joints it asks for, and with the day only when it was not yesterday.
+    public func question(today: LocalDay, in record: TrainingRecord) -> String {
+        if moment == .after { return "How do you feel now?" }
+        let joints = CheckInForm(for: record, after: sessions).joints
+        let isToday = today - day == 1
+        let when = isToday ? "this morning" : "on \((day + 1).weekday.title) morning"
+        let (one, many) = isToday ? ("is", "are") : ("was", "were")
+        return switch joints.count {
+        case 0: isToday ? "How do you feel \(when)?" : "How did you feel \(when)?"
+        case 1: "How \(one) your \(joints[0].phrase) \(when)?"
+        case 2: "How \(many) your \(joints[0].phrase) and \(joints[1].phrase) \(when)?"
+        default: "How \(many) your joints \(when)?"
         }
     }
 }

@@ -1,4 +1,5 @@
 import Core
+import Foundation
 
 /// A time of day for the reminder.
 public struct ReminderTime: Codable, Hashable, Sendable {
@@ -8,6 +9,23 @@ public struct ReminderTime: Codable, Hashable, Sendable {
     public init(hour: Int, minute: Int) {
         self.hour = min(max(hour, 0), 23)
         self.minute = min(max(minute, 0), 59)
+    }
+
+    /// Offered first.
+    public static let usual = ReminderTime(hour: 18, minute: 0)
+
+    /// This time on one fixed day at Greenwich, for a control that can only choose a date.
+    public var date: Date { Date(timeIntervalSinceReferenceDate: Double(hour * 3_600 + minute * 60)) }
+
+    public init(_ date: Date) {
+        let day = 86_400.0, seconds = date.timeIntervalSinceReferenceDate
+        let minutes = Int((seconds - (seconds / day).rounded(.down) * day) / 60)
+        self.init(hour: minutes / 60, minute: minutes % 60)
+    }
+
+    /// The way the iPhone writes a time: "18:30" or "6:30 PM".
+    public func text(in locale: Locale = .current) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .gmt))
     }
 }
 

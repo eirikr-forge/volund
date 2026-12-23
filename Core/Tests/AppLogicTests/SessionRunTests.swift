@@ -428,3 +428,55 @@ extension Session {
             blocks: [Block(kind: .core, items: items)], preCheckIn: CheckIn(painByRegion: [:]))
     }
 }
+
+@Suite struct UndoTests {
+    /// Wherever it happens, the way back leads to the same moment with the same work done.
+    @Test func aSkipIsTakenBack() throws {
+        for (name, session) in Runs.all.prefix(4) {
+            var run = Runs.run(session)
+            while !run.isFinished {
+                run.advance(by: 3.7)
+                var after = run
+                after.skip()
+                guard !run.isFinished, !after.isFinished else { continue }
+                var undo = Undo(.skip, before: run)
+                after.advance(by: 4)
+                let isOpen = undo.wait(4)
+                #expect(isOpen && undo.left == 1)
+                let back = undo.back(at: Setup.now)
+                #expect(back.session == run.session && back.steps == run.steps && back.index == run.index && back.doneNow == run.doneNow, "\(name)")
+                #expect(back.state != .held && back.elapsed <= run.elapsed && back.remaining >= min(SessionRun.shortestRest, run.step.seconds) - 1e-6 || run.step.kind.isWork)
+                let isStillOpen = undo.wait(1.1)
+                #expect(!isStillOpen)
+            }
+        }
+    }
+
+    @Test func aSwapIsTakenBackFromThePause() throws {
+        let record = Runs.record()
+        var run = Runs.run(try #require(Runs.all.first).session)
+        Runs.go(&run) { $0.step.kind.isWork && $0.elapsed > 2 }
+        run.hold(.user, at: Setup.now)
+        let choice = try #require(Setup.engine.alternatives(to: run.item.exerciseID, in: run.session, for: record, now: Setup.now).first)
+        var other = run
+        #expect(other.swap(to: choice, for: record, engine: Setup.engine, now: Setup.now) && other.session != run.session)
+        let back = Undo(.swap, before: run).back(at: Setup.now + 6)
+        #expect(back.session == run.session && back.index == run.index && back.doneNow == run.doneNow && back.state != .held)
+    }
+
+    @Test func aRestGrowsByTwentySecondsAndNotForEver() throws {
+        var run = Runs.run(try #require(Runs.all.first { $0.name == "healthy standard" }).session)
+        #expect(!run.mayAddRest)
+        Runs.go(&run) { $0.step.kind == .rest }
+        let (left, all, work) = (run.remaining, run.secondsLeft, run.soFar)
+        run.addRest()
+        #expect(abs(run.remaining - left - 20) < 1e-6 && abs(run.secondsLeft - all - 20) < 1e-6 && run.soFar == work)
+        // Saved and read again, it still knows how much was added.
+        run = try JSONDecoder().decode(SessionRun.self, from: JSONEncoder().encode(run))
+        for _ in 0..<20 { run.addRest() }
+        #expect(abs(run.remaining - left - 180) < 1e-6 && !run.mayAddRest)
+        let index = run.index
+        Runs.go(&run) { $0.index > index && $0.step.kind == .rest }
+        #expect(run.mayAddRest)
+    }
+}

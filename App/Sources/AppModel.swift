@@ -9,6 +9,9 @@ final class AppModel {
     enum Screen: Hashable {
         case onboarding, home, start, player, finish, checkIn, setup, workshop, debugSession
         case failed(String)
+
+        /// Where the figure is on the screen.
+        var isSession: Bool { self == .player || self == .finish }
     }
 
     private(set) var screen: Screen = .onboarding
@@ -16,7 +19,7 @@ final class AppModel {
         didSet { if draft.step != oldValue.step { saveDraft() } }
     }
     /// Nil until onboarding is done.
-    private(set) var state: AppState?
+    private(set) var state: AppState? { didSet { dress() } }
     /// Rows on disk that could not be read. They stay there, and the workshop screen says so.
     private(set) var damaged: [StoredRow.ID] = []
     /// Set when the last write failed. The home screen shows it until a write works again.
@@ -30,10 +33,12 @@ final class AppModel {
     /// Nil only when the bundled data is broken, and then nothing but the failure screen shows.
     let engine: Engine?
     let reminders = ReminderCenter()
+    let backup = BackupKeeper()
     @ObservationIgnored private var store: Store?
     /// Questions about pain the user has put off. They wait on the home screen until the app is opened anew.
     private var later: Set<OpenCheckIn> = []
     @ObservationIgnored private var reminderTask: Task<Void, Never>?
+    @ObservationIgnored private var homeMade: (record: TrainingRecord, day: LocalDay, home: HomeToday)?
     /// Real time, except in tests.
     @ObservationIgnored private var speed = 1.0
 
@@ -107,8 +112,12 @@ final class AppModel {
     /// tried again with the next one.
     func update(_ change: (inout AppState) -> Void) {
         guard var next = state, let store else { return }
+        let before = next
         change(&next)
         state = next
+        // A session in progress is on this iPhone after every set. The copy is made once it is over, even when its end changes
+        // nothing more in the history.
+        if next.run == nil, before.run != nil || next.record != before.record { backup.write(next.record) }
         // The iPhone may put the app to sleep at any moment. This asks for the second it takes to finish writing.
         let task = UIApplication.shared.beginBackgroundTask(withName: "save")
         store.write(next) { [weak self] error in
@@ -213,7 +222,7 @@ final class AppModel {
     private func play(_ run: SessionRun, speed: Double? = nil) {
         guard let engine else { return }
         player = SessionPlayer(
-            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, speed: speed ?? self.speed,
+            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true, speed: speed ?? self.speed,
             keep: { [weak self] run in self?.update { $0.keep(run) } },
             done: { [weak self] run, frames in self?.ended(run, frames) })
         screen = .player
@@ -225,6 +234,7 @@ final class AppModel {
             FrameLogFile.write(frameLog)
         }
         guard run.hasWork else {
+            player?.close()
             screen = .home
             return
         }
@@ -233,17 +243,50 @@ final class AppModel {
     }
 
     func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
+    func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
+    func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
+    func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
+
+    /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little.
+    var style: UIUserInterfaceStyle {
+        if screen.isSession { return .dark }
+        return switch state?.settings.appearance ?? .automatic {
+        case .automatic: .unspecified
+        case .dark: .dark
+        case .light: .light
+        }
+    }
+
+    private func dress() {
+        let theme = state?.settings.theme ?? .midnight
+        guard theme != ThemeInUse.shared.theme else { return }
+        ThemeInUse.shared.theme = theme
+        FigureStage.renew()
+    }
 
     /// The app is in front again.
     func returned() {
         if screen == .player { player?.returned() }
         if screen == .home { askAboutTheMorning() }
+        if let state, state.run == nil { backup.catchUp(state.record) }
     }
 
     /// The app is no longer on the screen: the iPhone is locked, or another app is in front.
     func left() {
         saveDraft()
         if screen == .player { player?.hold(.away) }
+    }
+
+    // MARK: Home
+
+    /// Made again only when the day or the record is another one: it holds a whole session.
+    func home(now: Date) -> HomeToday? {
+        guard let record = state?.record, let engine else { return nil }
+        let day = LocalDay(now, in: .current)
+        if let made = homeMade, made.day == day, made.record == record { return made.home }
+        let home = HomeToday(record: record, now: now, timeZone: .current, engine: engine)
+        homeMade = (record, day, home)
+        return home
     }
 
     // MARK: How it feels
@@ -296,6 +339,8 @@ private enum FrameLogFile {
             draft.days = Set(Weekday.allCases)
             draft.reminder = nil
             finishOnboarding()
+            let words = ProcessInfo.processInfo.arguments
+            if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
             switch name {
             case "home": screen = .home
             case "start": screen = .start
@@ -303,7 +348,7 @@ private enum FrameLogFile {
             case "workshop": screen = .workshop
             case "debug": screen = .debugSession
             case "player-work", "player-rest", "player-interval", "player-held": stand(name, engine)
-            case "finish", "morning": end(name, engine)
+            case "finish", "morning", "home-done": end(name, engine)
             default: screen = .failed("There is no screen named \(name).")
             }
         }
@@ -338,8 +383,10 @@ private enum FrameLogFile {
             guard var run = SessionRun(made.session, clock: engine.clock, at: day) else { return }
             while !run.isFinished { run.advance(by: 1) }
             update { $0.keep(run) }
+            guard name == "finish" else { return screen = name == "morning" ? .checkIn : .home }
+            play(run, speed: 0)
             finished = run.session
-            screen = name == "morning" ? .checkIn : .finish
+            screen = .finish
         }
     }
 #endif

@@ -18,39 +18,60 @@ final class ScreenTests: XCTestCase {
     @MainActor func testTestSheet() throws { try check("tests", sheet: true) }
     @MainActor func testReady() throws { try check("ready") }
     @MainActor func testHome() throws { try check("home") }
+    @MainActor func testHomeAfterTheSession() throws { try check("home-done") }
     @MainActor func testStart() throws { try check("start") }
     @MainActor func testWork() throws { try check("player-work", isPlayer: true) }
     @MainActor func testRest() throws { try check("player-rest", isPlayer: true) }
     @MainActor func testInterval() throws { try check("player-interval", isPlayer: true) }
     @MainActor func testHeld() throws { try check("player-held", isPlayer: true) }
     @MainActor func testSwap() throws { try check("player-held", sheet: true, isPlayer: true) }
-    @MainActor func testFinish() throws { try check("finish") }
+    @MainActor func testFinish() throws { try check("finish", isAlwaysDark: true) }
     @MainActor func testMorning() throws { try check("morning") }
     @MainActor func testSetup() throws { try check("setup") }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testClosedRope() throws { try check("setup", topic: "rope") }
-    @MainActor func testWorkshop() throws { try check("workshop", pages: 6) }
+    @MainActor func testLook() throws { try check("setup", topic: "look") }
+    @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
+    @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug") }
 
-    @MainActor private func open(_ screen: String, sheet: Bool, topic: String?, largeText: Bool) -> XCUIApplication {
+    /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
+    @MainActor func testThemes() throws {
+        continueAfterFailure = true
+        let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
+        for theme in ["charcoal", "pine", "dusk"] {
+            for screen in ["home", "start", "player-work", "finish"] where look == "dark" || screen == "home" || screen == "start" {
+                let app = open(screen, sheet: false, topic: nil, more: ["-theme", theme], largeText: false)
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                Thread.sleep(forTimeInterval: screen == "player-work" || screen == "finish" ? 6 : 1.5)
+                keep(app.screenshot(), as: "theme-\(theme)-\(screen)-\(look)")
+            }
+        }
+    }
+
+    @MainActor private func open(_ screen: String, sheet: Bool, topic: String?, more: [String], largeText: Bool) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-screen", screen] + (sheet ? ["-sheet"] : []) + (topic.map { ["-topic", $0] } ?? [])
+        app.launchArguments = ["-still", "-screen", screen] + (sheet ? ["-sheet"] : []) + (topic.map { ["-topic", $0] } ?? []) + more
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
         return app
     }
 
-    /// - Parameter isPlayer: it draws the figure first, and a swipe would skip.
-    @MainActor private func check(_ screen: String, sheet: Bool = false, topic: String? = nil, isPlayer: Bool = false, pages: Int = 30) throws {
+    /// - Parameters:
+    ///   - isPlayer: it draws the figure first, and a swipe would skip. It is dark whatever the iPhone is set to.
+    ///   - isAlwaysDark: the same darkness, on a page that can be moved.
+    @MainActor private func check(
+        _ screen: String, sheet: Bool = false, topic: String? = nil, more: [String] = [], isPlayer: Bool = false, isAlwaysDark: Bool = false, pages: Int = 30
+    ) throws {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
         for largeText in [false, true] {
-            let app = open(screen, sheet: sheet, topic: topic, largeText: largeText)
+            let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
             if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
-            if isPlayer { Thread.sleep(forTimeInterval: 6) }
-            let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
+            if isPlayer || isAlwaysDark { Thread.sleep(forTimeInterval: 6) }
+            let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(more.joined())\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
             var last: Data?
             var (page, idleSwipes) = (0, 0)
             // Down to the end of the page: it is reached when two swipes change nothing below the clock. One can get lost.
@@ -64,7 +85,7 @@ final class ScreenTests: XCTestCase {
                 } else {
                     (last, idleSwipes, page) = (pixels, 0, page + 1)
                     keep(picture, as: "\(name)-\(page)")
-                    if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark", "\(name) is not \(look)") }
+                    if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark" || isPlayer || isAlwaysDark, "\(name) has the wrong ground") }
                     if page <= 2 { try audit(app, name) }
                 }
                 app.swipeUp()

@@ -132,17 +132,17 @@ extension Motions {
     }
 
     static let squats: [String: Motion] = [
-        "squat": Motion(.side) { squat($0) },
-        "box-squat-high": Motion(.side) { highSeat($0) },
-        "slant-board-squat": Motion(.side) { slantSquat($0) },
-        "goblet-squat": Motion(.side, fists: Both(true)) { squat($0, depth: 0.45, lean: 31) { stance, _ in stance.holdAtChest() } },
-        "jump-prep-squat": Motion(.side) { squat($0, depth: 0.76, lean: 28, half: 0.13, out: 8) { armsSwing(&$0, $1, up: 75) } },
-        "squat-to-reach": Motion(.side) {
+        "squat": Motion(.angled) { squat($0) },
+        "box-squat-high": Motion(.angled) { highSeat($0) },
+        "slant-board-squat": Motion(.angled) { slantSquat($0) },
+        "goblet-squat": Motion(.angled, fists: Both(true)) { squat($0, depth: 0.45, lean: 31) { stance, _ in stance.holdAtChest() } },
+        "jump-prep-squat": Motion(.angled) { squat($0, depth: 0.76, lean: 28, half: 0.13, out: 8) { armsSwing(&$0, $1, up: 75) } },
+        "squat-to-reach": Motion(.angled) {
             squat($0, depth: 0.64, lean: 28) { stance, down in
                 for side in Side.allCases { stance.hang(side, raise: 172.0.mix(70, down), out: 8, bend: 6.0.mix(30, down)) }
             }
         },
         "wall-sit": Motion(.side, free: false) { wallSit($0) },
-        "snap-down": Motion(.side) { snapDown($0) },
+        "snap-down": Motion(.angled) { snapDown($0) },
     ]
 }

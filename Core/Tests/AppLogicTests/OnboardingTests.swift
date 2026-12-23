@@ -240,7 +240,9 @@ enum Setup {
     }
 
     @Test func numbersReadWell() throws {
-        #expect(ReminderTime(hour: 7, minute: 5).text == "07:05" && ReminderTime(hour: 18, minute: 30).text == "18:30")
+        let (british, american) = (Locale(identifier: "en_GB"), Locale(identifier: "en_US"))
+        #expect(ReminderTime(hour: 7, minute: 5).text(in: british).hasSuffix("7:05") && ReminderTime(hour: 18, minute: 30).text(in: british) == "18:30")
+        #expect(ReminderTime(hour: 18, minute: 30).text(in: american).hasPrefix("6:30"))
         #expect(OnboardingDraft.ropeWords(0) == "Not yet" && OnboardingDraft.ropeWords(1) == "1 minute a week" && OnboardingDraft.ropeWords(25).hasSuffix("or more"))
         #expect(try #require(BaselineTest(.kneeToWall)).words(9.5) == "9.5 cm" && #require(BaselineTest(.splitSquatDepth)).words(3) == "3 of 5")
     }

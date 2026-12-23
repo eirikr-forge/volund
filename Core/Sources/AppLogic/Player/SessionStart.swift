@@ -40,7 +40,7 @@ public struct CheckInForm: Hashable, Sendable {
     /// The joints that have an answer. One without an answer is left out, never taken as free of pain.
     public var checkIn: CheckIn { CheckIn(painByRegion: pain, energy: energy) }
 
-    public static func word(forEnergy energy: Int) -> String { ["Empty", "Low", "Normal", "Good", "Full"][min(max(energy, 1), 5) - 1] }
+    public static func word(forEnergy energy: Int) -> String { ["Very low", "Low", "Normal", "Good", "Full"][min(max(energy, 1), 5) - 1] }
 }
 
 /// The five seconds before a session: what hurts, how much time there is, and then Start.
@@ -54,6 +54,19 @@ public struct SessionStart: Hashable, Sendable {
     public init(for record: TrainingRecord) {
         form = CheckInForm(for: record)
         length = record.sessions.max { $0.date < $1.date }?.length ?? .standard
+    }
+
+    /// "25 min · normal energy"
+    public var words: String { "\(length.minutes) min · \(CheckInForm.word(forEnergy: form.energy).lowercased()) energy" }
+
+    /// The same request on a day on which nothing hurts.
+    public var withoutPain: SessionStart {
+        var start = self
+        start.isGentle = false
+        for joint in start.form.joints {
+            if start.form.mayDrop(joint) { start.form.drop(joint) } else { start.form.answer(joint, 0) }
+        }
+        return start
     }
 
     /// The session as it would be now. Before the answers are in, it is a preview for a day without pain.
@@ -72,10 +85,17 @@ public struct SessionStart: Hashable, Sendable {
         return (main.isEmpty ? session.items : main).filter { known.insert($0.exerciseID).inserted }.prefix(4).compactMap { library[$0.exerciseID]?.name }
     }
 
-    /// What to put within reach. The floor needs no word.
+    /// What to put within reach. The floor and a wall are always there.
     public static func tools(for session: Session, library: ExerciseLibrary) -> [Equipment] {
         let used = Set(session.items.flatMap { library[$0.exerciseID]?.equipment ?? [] })
-        return (OnboardingDraft.equipmentChoices + [.wall]).filter(used.contains)
+        return OnboardingDraft.equipmentChoices.filter(used.contains)
+    }
+}
+
+extension Session {
+    /// The same exercises in the same order, in the same amount.
+    public func hasTheSameWork(as other: Session) -> Bool {
+        items.map(\.exerciseID) == other.items.map(\.exerciseID) && items.map(\.dose) == other.items.map(\.dose)
     }
 }
 
@@ -97,22 +117,21 @@ public struct SessionSummary: Hashable, Sendable {
     public var deed: String?
     public var minutes: Int
     public var sets: Int
-    public var exercises: Int
-    public var landings: Int
+
+    /// "25 min · 20 sets"
+    public var size: String { "\(minutes) min · " + (sets == 1 ? "1 set" : "\(sets) sets") }
 
     public init(_ session: Session, engine: Engine) {
         let done = session.items.filter { !$0.performed.isEmpty }
         minutes = Int((session.elapsedSeconds / 60).rounded())
         sets = done.reduce(0) { $0 + $1.performed.count }
-        exercises = Set(done.map(\.exerciseID)).count
-        landings = session.footContacts
         deed = SessionSummary.deed(in: session, library: engine.library)
         if session.completedFully {
             (title, detail) = ("Forged", "You did every set, from the first to the last.")
         } else if engine.countsTowardStreak(session) {
-            (title, detail) = ("The day counts", "You did not do everything, and it still counts in full for the week.")
+            (title, detail) = ("The day counts", "You stopped early, and the day still counts in full.")
         } else {
-            (title, detail) = ("Saved", "What you did is kept. Seven minutes make the day count.")
+            (title, detail) = ("Saved", "What you did is saved. Seven minutes are enough for the day to count.")
         }
     }
 

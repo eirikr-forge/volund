@@ -72,7 +72,7 @@ import Testing
     }
 
     @Test func theHandTellsThemApart() {
-        let known = [Cue.Feel.rep, .count, .workStarts, .setDone, .roundWork, .roundRest].map(\.pulses)
+        let known = [Cue.Feel.rep, .count, .workStarts, .sideDone, .setDone, .roundWork, .roundRest].map(\.pulses)
         #expect(Set(known).count == known.count)
         #expect(Cue.Feel.allCases.allSatisfy { !$0.pulses.isEmpty && $0.pulses.allSatisfy { (0...1).contains($0.strength) && (0...1).contains($0.sharpness) } })
     }

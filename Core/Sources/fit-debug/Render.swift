@@ -5,6 +5,8 @@ import Foundation
 
 /// Draws the figure on this computer, with the same body and the same poses as the app, to check every motion by eye.
 enum Render {
+    private static var theme: Theme { Art.theme }
+
     struct Picture {
         let width: Int
         let height: Int
@@ -34,13 +36,13 @@ enum Render {
     }
 
     static func color(_ zone: Zone, _ working: Set<Muscle>, _ helping: Set<Muscle>) -> SIMD3<Float> {
-        let plate = StageColor.plate.color
+        let plate = StageColor.plate.color(in: theme)
         return switch zone {
         case .plate: plate.linear
-        case .bearing: StageColor.bearing.color.linear
-        case .seam: StageColor.seam.color.linear
-        case .visor: StageColor.visor.color.linear
-        case .muscle(let muscle): plate.mixed(with: StageColor.hot.color, working.contains(muscle) ? 1 : helping.contains(muscle) ? 0.35 : 0).linear
+        case .bearing: StageColor.bearing.color(in: theme).linear
+        case .seam: StageColor.seam.color(in: theme).linear
+        case .visor: StageColor.visor.color(in: theme).linear
+        case .muscle(let muscle): plate.mixed(with: StageColor.hot.color(in: theme), working.contains(muscle) ? 1 : helping.contains(muscle) ? 0.35 : 0).linear
         }
     }
 
@@ -48,13 +50,11 @@ enum Render {
     static func draw(_ pose: Pose, fists: Both<Bool>, size: Int, angle: Double, centre: Vec, reach: Double, working: Set<Muscle>, helping: Set<Muscle>) -> Picture {
         let scale = 2
         let side = size * scale
-        var colors = Array(repeating: ColorToken.ground.dark.linear, count: side * side)
+        var colors = Array(repeating: ColorToken.ground.color(.dark, in: theme).linear, count: side * side)
         var depth = Array(repeating: Float.infinity, count: side * side)
-        let turn = angle * .pi / 180
-        let toEye = Vec(sin(turn), 0.10, cos(turn)).unit()
-        let right = Vec.up.cross(toEye).unit()
-        let above = toEye.cross(right)
-        let distance = reach * 5.2
+        let lens = Lens(angle: angle)
+        let (toEye, right, above) = (lens.toEye, lens.right, lens.above)
+        let distance = reach * Framing.distance
         let eye = centre + toEye * distance
         let zoom = Double(side) / 2 * distance / reach
         func project(_ p: Vec) -> SIMD3<Float> {
@@ -103,7 +103,7 @@ enum Render {
         for x in -8..<8 {
             for z in -8..<8 {
                 let (a, b) = (Double(x) * 0.25 + (centre.x * 4).rounded() / 4, Double(z) * 0.25 + (centre.z * 4).rounded() / 4)
-                let base: SIMD3<Float> = ((x + z + 100) % 2 == 0 ? ColorToken.floorLine : .floor).dark.linear
+                let base: SIMD3<Float> = ((x + z + 100) % 2 == 0 ? theme.floorLine : theme.floor).linear
                 quad(Vec(a, 0, b), Vec(a, 0, b + 0.25), Vec(a + 0.25, 0, b + 0.25), Vec(a + 0.25, 0, b), base)
             }
         }
@@ -121,7 +121,7 @@ enum Render {
         }
         for prop in pose.props {
             for (mesh, stuff) in PropMesh.all(prop) {
-                let base = StageColor.of(stuff).color.linear
+                let base = StageColor.of(stuff).color(in: theme).linear
                 let points = mesh.points.map { prop.frame(Vec($0)) }
                 let normals = mesh.normals.map { prop.frame.rotation(Vec($0)) }
                 for face in 0..<mesh.zones.count {
@@ -170,9 +170,9 @@ enum Render {
         let rep = Rhythm(exercise).seconds > 0 ? Rhythm(exercise).seconds : loop
         let times = times ?? (0..<moments).map { Double($0) / Double(moments) * rep }
         let poses = times.compactMap { Motions.stance(exercise.id, tempo: exercise.tempo, at: $0)?.solved() }
-        let framing = Framing(exercise.id, tempo: exercise.tempo)
         var sheet = Picture(size * times.count, size * angles.count, .zero)
         for (row, angle) in angles.enumerated() {
+            let framing = Framing(exercise.id, tempo: exercise.tempo, angle: angle)
             for (column, pose) in poses.enumerated() {
                 let picture = draw(
                     pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach,

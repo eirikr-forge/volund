@@ -180,7 +180,7 @@ extension SessionGenerator {
                     if contacts + exercise.contacts(perSetOf: bout) <= budget.plannedToday {
                         contacts += exercise.contacts(perSetOf: bout)
                     } else if let spare = station.spare {
-                        reasons.append(Reason(.budget, "In place of \(exercise.name): today's foot contacts are used up"))
+                        reasons.append(Reason(.budget, "In place of \(exercise.name): today's landings are used up"))
                         exercise = spare
                         ranOut = true
                     }
@@ -191,7 +191,7 @@ extension SessionGenerator {
                 format: format, round: number + 1, rounds: rounds.count, workSeconds: pace.work, restSeconds: pace.rest,
                 restAfter: number + 1 < rounds.count ? pace.restAfter ?? 0 : 0))
         }
-        return (made, ranOut ? [Reason(.budget, "Later rounds go on without landings, because today's foot contacts are used up")] : [])
+        return (made, ranOut ? [Reason(.budget, "Later rounds go on without landings, because today's landings are used up")] : [])
     }
 
     /// Sprints: two exercises in turn, eight times, then a full minute of rest. Never anything that lands: these are the
@@ -247,7 +247,7 @@ extension SessionGenerator {
         }
         var (made, notes) = blocks(.ropeRounds, pace: pace, rounds: rounds)
         if skips < bouts {
-            notes.append(Reason(.budget, "\(skipped) of \(bouts) rounds are skipping, so your foot contacts stay within today's limit"))
+            notes.append(Reason(.budget, "\(skipped) of \(bouts) rounds are skipping, so your landings stay within today's limit"))
         }
         return (made, notes)
     }

@@ -62,7 +62,7 @@ public struct BaselineTest: Hashable, Identifiable, Sendable {
         let blockers = engine.limits(for: record, now: now).blockers(for: exercise)
         guard let first = blockers.first else { return nil }
         // An injury is the reason to show: passing the readiness tests would not open the jump then.
-        guard first == .readiness else { return "Waits for now: \(first.phrase)" }
+        guard first == .readiness else { return "Not yet: \(first.phrase)" }
         return "Opens after 25 calf raises and 30 s of balance with eyes closed, on each side"
     }
 }

@@ -133,7 +133,7 @@ struct SessionGenerator {
         let main = programItems(secondsLeft: left * RopeEndurance.shareOfSession)
         main.forEach { used.insert($0.exerciseID) }
         if program?.ropeExercise != nil, main.isEmpty {
-            notes.append(Reason(.budget, "No skipping today: this week's foot contacts are used up. The rest of the work supports it"))
+            notes.append(Reason(.budget, "No skipping today: this week's landings are used up. The rest of the work supports it"))
         }
         left -= main.reduce(0) { $0 + clock.seconds($1) + transition }
         var contacts = main.reduce(0) { $0 + $1.plannedContacts }

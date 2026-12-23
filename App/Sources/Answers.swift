@@ -36,17 +36,16 @@ struct ReminderPicker: View {
     let set: (ReminderTime?) -> Void
 
     var body: some View {
-        ForgedRow(symbol: "bell.fill", title: "Remind me", isOn: time != nil) { set(time == nil ? ReminderTime(hour: 18, minute: 0) : nil) }
+        SwitchRow(symbol: "bell.fill", title: "Remind me", isOn: time != nil) { set($0 ? .usual : nil) }
         if let time {
-            Card {
-                Text(time.text).role(.number).monospacedDigit().frame(maxWidth: .infinity).accessibilityHidden(true)
-                NumberStepper(
-                    label: "Hour", words: "\(time.hour) h",
-                    value: Binding { Double(time.hour) } set: { set(ReminderTime(hour: Int($0), minute: time.minute)) }, range: 0...23, step: 1)
-                NumberStepper(
-                    label: "Minutes", words: "\(time.minute) min",
-                    value: Binding { Double(time.minute) } set: { set(ReminderTime(hour: time.hour, minute: Int($0))) }, range: 0...55, step: 5)
-            }
+            DatePicker("Reminder time", selection: Binding { time.date } set: { set(ReminderTime($0)) }, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                // The time of day alone, the same in every time zone and on every day of the year.
+                .environment(\.timeZone, .gmt)
+                .frame(maxWidth: .infinity)
+                .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.card))
+                .transition(.opacity)
         }
     }
 }

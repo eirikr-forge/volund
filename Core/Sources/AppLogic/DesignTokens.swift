@@ -3,15 +3,95 @@ import Foundation
 
 // The look of the app, defined once. Plain values, so contrast is tested without a screen.
 //
-// The world is a forge. Steel is cold until the user acts, then it glows. Four colours have one meaning each: `action` is
-// what can be pressed or is chosen, `effort` is work being done and work that is finished, `caution` is pain or a warning,
-// and `gold` is the story (the name, the verse, the maker). No state is told by its colour alone.
+// The world is a forge. Steel is cold until the user acts, then it glows. Four colours have one meaning each, in every theme:
+// `action` is what can be pressed or is chosen, `effort` is work being done and work that is finished, `caution` is pain or a
+// warning, and `gold` is the story (the name, the verse, the maker). No state is told by its colour alone.
 //
-// Every colour of the app is in this file, also those of the 3D figure, its lights and its floor. A new palette is a change
-// here and in the pictures: the icon, the emblem and the launch ground.
+// Every colour of the app is in this file, also those of the 3D figure, its lights and its floor. A theme is one entry here. The
+// icon, the emblem and the launch ground are pictures and follow the first theme.
 
-/// The two ways the iPhone can be set.
+/// The two ways a screen can be drawn.
 public enum Look: CaseIterable, Hashable, Sendable { case dark, light }
+
+/// What the user chose: as the iPhone is set, or always the same.
+public enum Appearance: String, CaseIterable, Codable, Hashable, Sendable {
+    case automatic, dark, light
+
+    public var title: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .dark: "Dark"
+        case .light: "Light"
+        }
+    }
+}
+
+/// A theme changes the ground, the colour of what can be pressed and the tint of the metal. It never changes what a colour means.
+public enum Theme: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case midnight, charcoal, pine, dusk
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .midnight: "Midnight"
+        case .charcoal: "Charcoal"
+        case .pine: "Pine"
+        case .dusk: "Dusk"
+        }
+    }
+
+    /// In the order of `ColorToken`, without the two that are the same everywhere.
+    fileprivate func values(_ look: Look) -> [UInt32] {
+        switch (self, look) {
+        case (.midnight, .dark):
+            [0x0A1428, 0x14284D, 0x152340, 0x1E3054, 0x2E4269, 0x7C93BD, 0xF4F8FF,
+                0xB9C8E2, 0x3D9BFF, 0x04101F, 0x86C1FF, 0xEBCB85, 0xA9BAD6, 0xFF9A8A]
+        case (.midnight, .light):
+            [0xF3F7FC, 0xFFFFFF, 0xFFFFFF, 0xE8F0FA, 0xCFDBEA, 0x64789A, 0x0D1B33,
+                0x465976, 0x1560D4, 0xFFFFFF, 0x1152B8, 0x6F5310, 0x4A5D7C, 0xB3261E]
+        case (.charcoal, .dark):
+            [0x111214, 0x24272B, 0x1C1E21, 0x2A2D31, 0x3E4248, 0x8D929B, 0xF7F7F5,
+                0xC3C6CB, 0xE6EAF0, 0x111214, 0xE6EAF0, 0xEBCB85, 0xB4BAC4, 0xFF9A8A]
+        case (.charcoal, .light):
+            [0xF5F5F4, 0xFFFFFF, 0xFFFFFF, 0xEBEBEA, 0xD6D6D4, 0x6E7178, 0x17181A,
+                0x4F5257, 0x25282D, 0xFFFFFF, 0x25282D, 0x6F5310, 0x565A62, 0xB3261E]
+        case (.pine, .dark):
+            [0x0A1C16, 0x143A2D, 0x142B23, 0x1D3C31, 0x2D5344, 0x7BA391, 0xF3FBF7,
+                0xB7D0C5, 0x35D39C, 0x03150E, 0x74E6BE, 0xEBCB85, 0xA9C2B8, 0xFF9A8A]
+        case (.pine, .light):
+            [0xF3F9F6, 0xFFFFFF, 0xFFFFFF, 0xE6F2EC, 0xCADFD5, 0x5C7D6F, 0x0C231A,
+                0x41594F, 0x0B7550, 0xFFFFFF, 0x0A6646, 0x6F5310, 0x476156, 0xB3261E]
+        case (.dusk, .dark):
+            [0x140F26, 0x2C2150, 0x211A3A, 0x2F2650, 0x453A6C, 0x9185B8, 0xF7F4FF,
+                0xC7BEE0, 0xA98BFF, 0x120733, 0xC9B6FF, 0xEBCB85, 0xB9B1D2, 0xFF9A8A]
+        case (.dusk, .light):
+            [0xF7F5FC, 0xFFFFFF, 0xFFFFFF, 0xEEEAF8, 0xDAD3EC, 0x75699A, 0x1D1538,
+                0x554B73, 0x6A3FD0, 0xFFFFFF, 0x5C35B8, 0x6F5310, 0x5B5278, 0xB3261E]
+        }
+    }
+
+    /// Under the 3D figure: the tiles, the lines between them, and its shadow. It always stands in the dark.
+    public var floor: RGB {
+        switch self {
+        case .midnight: RGB(0x0E1A33)
+        case .charcoal: RGB(0x191B1E)
+        case .pine: RGB(0x0F261E)
+        case .dusk: RGB(0x1B1532)
+        }
+    }
+
+    public var floorLine: RGB {
+        switch self {
+        case .midnight: RGB(0x24375F)
+        case .charcoal: RGB(0x34373C)
+        case .pine: RGB(0x25493B)
+        case .dusk: RGB(0x382E5E)
+        }
+    }
+
+    public var shadow: RGB { ColorToken.ground.color(.dark, in: self).mixed(with: Metal.groove, 0.8) }
+}
 
 /// One colour as red, green and blue, 0...1.
 public struct RGB: Hashable, Sendable {
@@ -48,7 +128,7 @@ public struct RGB: Hashable, Sendable {
     }
 }
 
-public enum ColorToken: String, CaseIterable, Sendable {
+public enum ColorToken: Int, CaseIterable, Sendable {
     /// Behind everything, and the top of its soft fall-off.
     case ground, groundTop
     /// A card, and something raised on a card.
@@ -60,69 +140,24 @@ public enum ColorToken: String, CaseIterable, Sendable {
     case action, onAction
     /// Small words that act or point.
     case actionText
-    /// Work being done and work that is finished, and the words on it. A fill only, always with an edge round it: on a light
-    /// ground it is too pale to stand alone.
-    case effort, onEffort
     /// The story only.
     case gold
     /// Locked or at rest.
     case steel
     /// Pain, and what to look at before going on. Never effort, and never a set that was left out.
     case caution
-    /// Under the 3D figure: the tiles, the lines between them, and its shadow.
-    case floor, floorLine, shadow
+    /// Work being done and work that is finished, and the words on it. A fill only, always with an edge round it: on a light
+    /// ground it is too pale to stand alone. The same in every theme.
+    case effort, onEffort
 
-    public func color(_ look: Look) -> RGB { look == .dark ? dark : light }
-
-    public var dark: RGB {
+    public func color(_ look: Look, in theme: Theme) -> RGB {
         switch self {
-        case .ground: RGB(0x0A1428)
-        case .groundTop: RGB(0x14284D)
-        case .surface: RGB(0x152340)
-        case .raised: RGB(0x1E3054)
-        case .line: RGB(0x2E4269)
-        case .edge: RGB(0x7C93BD)
-        case .text: RGB(0xF4F8FF)
-        case .textQuiet: RGB(0xB9C8E2)
-        case .action: RGB(0x3D9BFF)
-        case .onAction: RGB(0x04101F)
-        case .actionText: RGB(0x86C1FF)
         case .effort: RGB(0xFFB52E)
         case .onEffort: RGB(0x1F1200)
-        case .gold: RGB(0xEBCB85)
-        case .steel: RGB(0xA9BAD6)
-        case .caution: RGB(0xFF9A8A)
-        case .floor: RGB(0x0E1A33)
-        case .floorLine: RGB(0x24375F)
-        case .shadow: RGB(0x03060D)
+        default: RGB(theme.values(look)[rawValue])
         }
     }
 
-    public var light: RGB {
-        switch self {
-        case .ground: RGB(0xF3F7FC)
-        case .groundTop: RGB(0xFFFFFF)
-        case .surface: RGB(0xFFFFFF)
-        case .raised: RGB(0xE8F0FA)
-        case .line: RGB(0xCFDBEA)
-        case .edge: RGB(0x64789A)
-        case .text: RGB(0x0D1B33)
-        case .textQuiet: RGB(0x465976)
-        case .action: RGB(0x1560D4)
-        case .onAction: RGB(0xFFFFFF)
-        case .actionText: RGB(0x1152B8)
-        case .effort: RGB(0xFFB52E)
-        case .onEffort: RGB(0x1F1200)
-        case .gold: RGB(0x6F5310)
-        case .steel: RGB(0x4A5D7C)
-        case .caution: RGB(0xB3261E)
-        case .floor: RGB(0xE3EBF5)
-        case .floorLine: RGB(0xC6D4E6)
-        case .shadow: RGB(0x5B6E8E)
-        }
-    }
-
-    /// Words and the places they may stand. Small text needs 4.5 (WCAG AA); the edge of a control needs 3.
     static let textPairs: [(ColorToken, [ColorToken])] = [
         (.text, [.ground, .groundTop, .surface, .raised]),
         (.textQuiet, [.ground, .groundTop, .surface, .raised]),
@@ -139,7 +174,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
     ]
 }
 
-/// Forged metal, from the root to the tip. The same in dark and light, as real metal is.
+/// Forged metal, from the root to the tip.
 public struct GradientStop: Hashable, Sendable {
     public let place: Double
     public let color: RGB
@@ -148,8 +183,11 @@ public struct GradientStop: Hashable, Sendable {
 public enum Metal: CaseIterable, Sendable {
     /// Cold steel, for what rests or is not chosen.
     case cold
-    /// Steel in the fire, blue-hot: today, or something chosen.
+    /// Something chosen, in the colour of the theme.
     case blazing
+    /// Today: white-hot at the root, through orange and red to steel that is still cold at the tip. The same fire in every theme.
+    /// It is the picture of a fire, so its red is no warning, and nothing else in the app burns.
+    case burning
     /// Work that is done.
     case finished
 
@@ -158,25 +196,30 @@ public enum Metal: CaseIterable, Sendable {
     public static let groove = RGB(0x000000)
 
     /// What it throws on the ground around it. Nil for cold steel.
-    public var glow: ColorToken? {
+    public func glow(_ look: Look, in theme: Theme) -> RGB? {
         switch self {
         case .cold: nil
-        case .blazing: .action
-        case .finished: .effort
+        case .blazing: ColorToken.action.color(look, in: theme)
+        case .burning: RGB(0xF4622A)
+        case .finished: ColorToken.effort.color(look, in: theme)
         }
     }
 
-    public var stops: [GradientStop] {
-        let list: [(Double, UInt32)] = switch self {
-        case .blazing: [(0.28, 0xFFFFFF), (0.50, 0xC4E3FF), (0.75, 0x5FB0FF), (1, 0x2F8CF5)]
-        case .finished: [(0.28, 0xFFF3D6), (0.62, 0xFFCF6E), (1, 0xFFB52E)]
-        case .cold: [(0, 0x4A5F85), (0.5, 0x7F94B8), (1, 0xB4C4DE)]
+    public func stops(_ look: Look, in theme: Theme) -> [GradientStop] {
+        let hot = ColorToken.action.color(look, in: theme), edge = ColorToken.edge.color(.dark, in: theme)
+        let stops: [(Double, RGB)] = switch self {
+        case .cold: [(0, edge.mixed(with: ColorToken.line.color(.dark, in: theme), 0.65)), (0.5, edge), (1, ColorToken.steel.color(.dark, in: theme))]
+        case .blazing: [(0.28, Metal.shine), (0.5, Metal.shine.mixed(with: hot, 0.3)), (0.75, Metal.shine.mixed(with: hot, 0.75)), (1, hot)]
+        case .burning:
+            [(0.27, RGB(0xFFF6CF)), (0.36, RGB(0xFFC04A)), (0.48, RGB(0xF4622A)), (0.6, RGB(0xB52A2C)), (0.72, RGB(0x7A4A5C)), (0.85, RGB(0xAAB4C5)), (1, RGB(0xF1F5FA))]
+        case .finished: [(0.28, RGB(0xFFF3D6)), (0.62, RGB(0xFFCF6E)), (1, RGB(0xFFB52E))]
         }
-        return list.map { GradientStop(place: $0.0, color: RGB($0.1)) }
+        return stops.map { GradientStop(place: $0.0, color: $0.1) }
     }
 }
 
-/// The 3D figure and the forge it stands in. The same in dark and light, as real metal is.
+/// The 3D figure and the forge it stands in. Its steel and its fire have the tint of the theme; the heat of a working muscle is
+/// the colour of effort in all of them.
 public enum StageColor: CaseIterable, Sendable {
     /// Its armour, its joints and the gaps between the plates.
     case plate, bearing, seam
@@ -191,30 +234,28 @@ public enum StageColor: CaseIterable, Sendable {
     /// What the steel mirrors, from the floor up to the roof, and the bright places in it.
     case mirrorFloor, mirrorLow, mirrorHigh, mirrorRoof, mirrorLamp, mirrorFire, mirrorWindow, mirrorDoor
 
-    public var color: RGB {
-        switch self {
-        case .plate: RGB(0xA9B7CE)
-        case .bearing: RGB(0x3A4660)
-        case .seam: RGB(0x2C3750)
-        case .visor: RGB(0x9AD0FF)
-        case .visorGlow: RGB(0x5FB0FF)
-        case .hot: RGB(0xFFB52E)
+    public func color(in theme: Theme) -> RGB {
+        func of(_ token: ColorToken) -> RGB { token.color(.dark, in: theme) }
+        return switch self {
+        case .plate: of(.steel)
+        case .bearing: of(.line).mixed(with: of(.edge), 0.1)
+        case .seam: of(.line)
+        case .visor: of(.actionText)
+        case .visorGlow, .rubber: of(.action)
+        case .hot: of(.effort)
         case .hotGlow: RGB(0xFF9A1F)
-        case .wood: RGB(0x64728E)
-        case .iron: RGB(0x8994A8)
-        case .rubber: RGB(0x4DA3FF)
-        case .stone: RGB(0x4A5A78)
-        case .glass: RGB(0xB4C2DA)
+        case .wood: of(.edge).mixed(with: of(.line), 0.4)
+        case .iron: of(.steel).mixed(with: of(.line), 0.4)
+        case .stone: of(.edge).mixed(with: of(.line), 0.7)
+        case .glass: of(.textQuiet)
         case .roofLight: RGB(0xF2F7FF)
-        case .fireLight: RGB(0x6FB4FF)
-        case .windowLight: RGB(0xC9DAFF)
-        case .mirrorFloor: RGB(0x0B1326)
-        case .mirrorLow: RGB(0x24304A)
-        case .mirrorHigh: RGB(0x46536E)
-        case .mirrorRoof: RGB(0x95A0B5)
-        case .mirrorLamp: RGB(0xFFFFFF)
-        case .mirrorFire: RGB(0x6FB4FF)
-        case .mirrorWindow: RGB(0xC8DAFF)
+        case .fireLight, .mirrorFire: of(.action).mixed(with: Metal.shine, 0.25)
+        case .windowLight, .mirrorWindow: RGB(0xC9DAFF)
+        case .mirrorFloor: of(.ground)
+        case .mirrorLow: of(.raised)
+        case .mirrorHigh: of(.edge).mixed(with: of(.line), 0.7)
+        case .mirrorRoof: of(.steel).mixed(with: of(.line), 0.3)
+        case .mirrorLamp: Metal.shine
         case .mirrorDoor: RGB(0xDCEBFF)
         }
     }
@@ -277,9 +318,12 @@ public enum TypeRole: CaseIterable, Sendable {
         case storyRegular = "CormorantGaramond-Medium"
         case storyStrong = "CormorantGaramond-SemiBold"
         case storyItalic = "CormorantGaramond-MediumItalic"
-        case plain = "Poppins-Regular"
-        case plainMedium = "Poppins-Medium"
-        case plainStrong = "Poppins-SemiBold"
+        case plain = "BricolageGrotesque-Regular"
+        case plainMedium = "BricolageGrotesque-Medium"
+        case plainStrong = "BricolageGrotesque-SemiBold"
+        /// Narrow and heavy, so it can stand twice as large in the same width. Its digits are all equally wide in our copy, and only
+        /// the 1 a little narrower: a number that counts does not shake.
+        case far = "BigShouldersDisplay-ExtraBold"
 
         public var isStory: Bool { rawValue.hasPrefix("Cormorant") }
     }
@@ -294,7 +338,8 @@ public enum TypeRole: CaseIterable, Sendable {
         case .verse: .storyItalic
         case .body, .small: .plain
         case .bodyStrong, .label: .plainMedium
-        case .action, .number, .statement, .farTitle, .far: .plainStrong
+        case .action, .statement: .plainStrong
+        case .number, .farTitle, .far: .far
         }
     }
 
@@ -304,15 +349,23 @@ public enum TypeRole: CaseIterable, Sendable {
         case .wordmark: 58
         case .title: 36
         case .heading: 25
-        case .body, .bodyStrong: 16
-        case .action: 17
-        case .small: 14
+        case .body, .bodyStrong: 17
+        case .action: 18
+        case .small: 15
         case .label: 12
         case .verse: 23
-        case .number: 34
+        case .number: 42
         case .statement: 24
-        case .farTitle: 40
-        case .far: 32
+        case .farTitle: 50
+        case .far: 40
+        }
+    }
+
+    /// Room added between two lines, in points. The faces for words and for the distance stand closer than is good for a paragraph.
+    public var leading: Double {
+        switch self {
+        case .body, .bodyStrong, .small: 3
+        default: 0
         }
     }
 
@@ -350,6 +403,10 @@ public enum MotionCurve: CaseIterable, Sendable {
     case settle
     /// Metal heating or cooling.
     case glow
+    /// Fire that turns into finished work.
+    case cool
+    /// The slow breath of a fire that burns on. It stands still when the user asked for less motion.
+    case breath
 
     /// The two control points of the curve.
     public var points: (x1: Double, y1: Double, x2: Double, y2: Double) {
@@ -357,6 +414,8 @@ public enum MotionCurve: CaseIterable, Sendable {
         case .strike: (0.2, 0.9, 0.25, 1)
         case .settle: (0.3, 0, 0.1, 1)
         case .glow: (0.4, 0, 0.6, 1)
+        case .cool: (0.5, 0, 0.3, 1)
+        case .breath: (0.45, 0, 0.55, 1)
         }
     }
 
@@ -365,6 +424,8 @@ public enum MotionCurve: CaseIterable, Sendable {
         case .strike: 0.18
         case .settle: 0.38
         case .glow: 0.7
+        case .cool: 2
+        case .breath: 3.6
         }
     }
 

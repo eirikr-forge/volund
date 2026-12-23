@@ -46,10 +46,10 @@ import Testing
                 let speed = shot.pose.moved(by: -shot.ground + last.ground).distance(to: last.pose) / step
                 fastest = max(fastest, speed)
                 #expect(speed < 5 + 1.15 * PlayerTests.ownSpeed(run.item), "\(name): \(run.item.exerciseID) at \(run.elapsed) of \(run.step.kind) moves at \(speed) m/s")
-                #expect(abs(shot.angle - last.angle) < 14 && shot.centre.distance(to: last.centre) < 0.12 && abs(shot.reach - last.reach) < 0.12)
+                #expect(abs(shot.angle - last.angle) < 14 && shot.centre.distance(to: last.centre) < 0.12 && abs(shot.width - last.width) < 0.12 && abs(shot.height - last.height) < 0.12)
             }
             #expect(shot.pose.lowest > -0.012, "\(name): \(run.item.exerciseID) at \(run.elapsed) of \(run.step.kind) is \(shot.pose.lowest) under the floor")
-            #expect(shot.heat.values.allSatisfy { (0...1).contains($0) } && shot.props.allSatisfy { (0...1).contains($0.opacity) } && shot.reach > 0.2)
+            #expect(shot.heat.values.allSatisfy { (0...1).contains($0) } && shot.props.allSatisfy { (0...1).contains($0.opacity) } && shot.width > 0.1 && shot.height > 0.1)
             last = shot
         }
         #expect(pictures > 100 && fastest > 0.5)
@@ -124,10 +124,10 @@ import Testing
         run.hold(.user, at: Setup.now)
         #expect(PlayerWords(run, engine: engine).label == "Paused")
         run.hold(.headphones, at: Setup.now)
-        #expect(PlayerWords(run, engine: engine).label == "Headphones gone")
+        #expect(PlayerWords(run, engine: engine).label == "Headphones disconnected")
         run.hold(.call, at: Setup.now)
         let words = PlayerWords(run, engine: engine)
-        #expect(words.mode == .held && words.label == "Another app needs the sound" && TempoLight(run) == nil)
+        #expect(words.mode == .held && words.label == "Another app is using the sound" && TempoLight(run) == nil)
         run.goOnNow(at: Setup.now)
         let counting = PlayerWords(run, engine: engine)
         #expect(counting.mode == .countingIn && counting.number == 5 && counting.isLastSeconds && !counting.spoken.isEmpty)
@@ -167,15 +167,32 @@ import Testing
         #expect(done.isWorthSaving(since: run) && !done.isWorthSaving(since: done))
         state.keep(done)
         let summary = SessionSummary(done.session, engine: engine)
-        #expect(summary.title == "Forged" && (13...16).contains(summary.minutes) && summary.sets > 5 && summary.exercises > 3)
+        #expect(summary.title == "Forged" && (13...16).contains(summary.minutes) && summary.sets > 5 && summary.size == "\(summary.minutes) min · \(summary.sets) sets")
         #expect(SessionStart(for: state.record).length == .short, "it offers what was used last")
         // Afterwards it asks again about everything that hurt before.
         #expect(CheckInForm(for: state.record, after: [done.session.id]).joints == [.leftAnkle, .rightKnee].sorted())
-        #expect((1...5).map(CheckInForm.word(forEnergy:)) == ["Empty", "Low", "Normal", "Good", "Full"])
+        #expect((1...5).map(CheckInForm.word(forEnergy:)) == ["Very low", "Low", "Normal", "Good", "Full"])
         var short = run
         Runs.go(&short) { $0.activeSeconds > 60 }
         short.finishHere()
         #expect(SessionSummary(short.session, engine: engine).title == "Saved")
+    }
+
+    /// The last picture: it stands still, the whole of it is in the frame, and only what worked today glows.
+    @Test func theFigureStillGlowsAtTheEnd() throws {
+        let items = [WorkItem.example("squat", engine: engine, dose: Dose(sets: 3, amount: 6, unit: .reps)), .example("push-up", engine: engine, dose: Dose(sets: 1, amount: 6, unit: .reps))]
+        var run = Runs.run(Session.example(items))
+        var director = FigureDirector(library: engine.library)
+        Runs.go(&run)
+        #expect(run.isFinished)
+        var shot = director.shot(of: run, after: 0)
+        for _ in 0..<200 { shot = director.shot(of: run, after: 0.05) }
+        let (squat, push) = try (#require(engine.library["squat"]).muscles, #require(engine.library["push-up"]).muscles)
+        let known = Set(squat.primary + squat.secondary + push.primary + push.secondary)
+        #expect(shot.heat.allSatisfy { ($0.value > 0.2) == known.contains($0.key) })
+        let (legs, arms) = try (#require(squat.primary.compactMap { shot.heat[$0] }.max()), #require(push.primary.compactMap { shot.heat[$0] }.max()))
+        #expect(legs > arms && legs > 0.85 && shot.props.isEmpty)
+        #expect((0.9...1.05).contains(shot.height) && shot.width < 0.45 && shot.pose.lowest > -0.012)
     }
 
     /// One true sentence about what was done, for every session, and none when nothing was.

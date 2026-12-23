@@ -92,8 +92,8 @@ public struct PlayerWords: Hashable, Sendable {
 
     /// Why it stands still, the strongest reason first.
     static func why(_ holds: Set<SessionRun.Hold>) -> String {
-        if holds.contains(.call) { return "Another app needs the sound" }
-        if holds.contains(.headphones) { return "Headphones gone" }
+        if holds.contains(.call) { return "Another app is using the sound" }
+        if holds.contains(.headphones) { return "Headphones disconnected" }
         return "Paused"
     }
 

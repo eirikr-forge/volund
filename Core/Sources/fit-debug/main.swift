@@ -15,7 +15,7 @@ let usage = """
       fit-debug export json|tests|sets [options]  The same, printed as a file.
       fit-debug validate              Check the bundled data and list what each phase allows.
       fit-debug locks [options]       Print every locked exercise and what unlocks it.
-      fit-debug art week|body         One of the app's drawings, as an SVG file. Add --light.
+      fit-debug art week|body         One of the app's drawings, as an SVG file. Add --light or --theme pine.
       fit-debug figure ids folder     The figure in each exercise (ids with commas between, or all), as a picture for each.
 
     Options:
@@ -49,7 +49,6 @@ struct Options {
     var style = SessionStyle.full
     var subject: String?
     var usual: Int?
-    var isLight = false
     var isReady = false
     var choices = WorkoutChoices()
     var hasWarmUp = true
@@ -66,7 +65,7 @@ struct Options {
             if name == "--help" { print(usage); exit(0) }
             if name == "--mobility" { style = .mobilityOnly; continue }
             if name == "--quiet" { choices.isQuiet = true; continue }
-            if name == "--light" { isLight = true; continue }
+            if name == "--light" { Art.look = .light; continue }
             if name == "--ready" { isReady = true; continue }
             if name == "--no-warmup" { hasWarmUp = false; continue }
             guard let value = rest.popFirst() else { fail("\(name) needs a value") }
@@ -75,6 +74,7 @@ struct Options {
                 value.split(separator: ",").map { parsed(T(rawValue: String($0))) }
             }
             switch name {
+            case "--theme": Art.theme = parsed(Theme(rawValue: value))
             case "--minutes": minutes = parsed(Int(value).flatMap(SessionLength.init(rawValue:)))
             case "--joint": joint = value == "none" ? nil : parsed(Joint(rawValue: value))
             case "--phase": phase = parsed(Phase(rawValue: value))
@@ -229,7 +229,7 @@ func describe(_ goal: ProgramGoal) -> String {
 switch options.command {
 case "art":
     let joints = Set([options.joint].compactMap { $0 })
-    guard let drawing = Art.svg(options.subject, days: [.monday, .wednesday, .friday], joints: joints, isDark: !options.isLight) else {
+    guard let drawing = Art.svg(options.subject, days: [.monday, .wednesday, .friday], joints: joints) else {
         fail("Choose a drawing: week or body")
     }
     print(drawing)
@@ -300,7 +300,7 @@ case "history":
     let today = request(options.sessions).day
     for day in engine.history(for: record, timeZone: timeZone).prefix(10) {
         for session in day.sessions {
-            print("\(day.day)  \(session.length.minutes) min, \(session.items.count) exercises, \(session.footContacts) foot contacts")
+            print("\(day.day)  \(session.length.minutes) min, \(session.items.count) exercises, \(session.footContacts) landings")
         }
     }
     print("\nRecords")

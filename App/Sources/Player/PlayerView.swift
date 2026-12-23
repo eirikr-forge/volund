@@ -19,8 +19,9 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 0) {
                     PlayerHead(face: face)
-                    stage
-                    PlayerWordsView(words: face.words, isVoiceOff: player.isVoiceOff).stopsAndGoesOn(player)
+                    stage.overlay(alignment: .bottom) { if let undo = face.undo { UndoButton(title: undo) { player.takeBack() } } }
+                        .animated(.settle, value: face.undo)
+                    PlayerWordsView(face: face, isVoiceOff: player.isVoiceOff, addRest: { player.addRest() }).stopsAndGoesOn(player)
                     PlayerButtons(isWork: face.isWork, swap: { swap() }, pause: { player.pause() }, skip: { player.skip() })
                 }
                 .transition(.opacity)
@@ -50,7 +51,8 @@ struct PlayerView: View {
                 // The view behind it is as large as the screen, so the bar at the top counts as well.
                 space.frame(in: .global)
             } action: { player.window = $0 }
-            .overlay(alignment: .trailing) { TempoRod(rod: player.rod).padding(.trailing, Spacing.regular) }
+            // High up, where nothing of a body that lies on the floor can be behind it.
+            .overlay(alignment: .topTrailing) { TempoRod(rod: player.rod).padding(.trailing, Spacing.regular) }
             .accessibilityElement()
             .accessibilityLabel("Figure")
             .accessibilityValue(player.isTurned ? "Turned" : "")
@@ -135,23 +137,33 @@ private struct Shade: View {
 
 /// The number of the moment on its plate, as large as it can be. In a round of intervals it is read from across the room.
 private struct PlayerWordsView: View {
-    let words: PlayerWords
+    let face: PlayerFace
     let isVoiceOff: Bool
+    let addRest: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    private var words: PlayerWords { face.words }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             if words.isInterval {
                 VStack(spacing: Spacing.small) {
                     // In a round only the number stands there: everybody knows it is seconds.
-                    if words.mode != .work { Text(words.beside).role(.far).lineLimit(1).minimumScaleFactor(0.6) }
-                    NumberPlate(words: words, size: 208)
+                    if words.mode != .work {
+                        HStack(spacing: Spacing.regular) {
+                            beside
+                            moreRest
+                        }
+                    }
+                    NumberPlate(words: words, size: 208).spoken(words)
                 }
                 .frame(maxWidth: .infinity)
             } else {
                 HStack(spacing: Spacing.regular) {
-                    NumberPlate(words: words, size: 128)
-                    Text(words.beside).role(.far).lineLimit(2).minimumScaleFactor(0.6)
+                    NumberPlate(words: words, size: 132).spoken(words)
+                    VStack(alignment: .leading, spacing: Spacing.small) {
+                        beside
+                        moreRest
+                    }
                 }
             }
             if let line {
@@ -160,6 +172,7 @@ private struct PlayerWordsView: View {
                     .transition(.opacity)
                     .frame(maxWidth: .infinity, alignment: words.isInterval ? .center : .leading)
                     .multilineTextAlignment(words.isInterval ? .center : .leading)
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,11 +180,27 @@ private struct PlayerWordsView: View {
         .padding(.top, Spacing.regular)
         .background { Shade(isTop: false) }
         .animated(.settle, value: line)
-        // One sentence for all of it, with the exercise from the top of the screen.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words.spoken)
-        .accessibilityAddTraits([.isHeader, .updatesFrequently])
-        .accessibilityIdentifier("now")
+    }
+
+    private var beside: some View { Text(words.beside).role(.far).lineLimit(2).minimumScaleFactor(0.6).accessibilityHidden(true) }
+
+    /// Hit from the floor, by someone who is out of breath.
+    @ViewBuilder private var moreRest: some View {
+        if face.mayAddRest, words.mode == .rest {
+            Button(action: addRest) {
+                Text("+20 s")
+                    .role(.action, .actionText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, Spacing.large)
+                    .frame(minHeight: 56)
+                    .background(ColorToken.surface.color, in: .capsule)
+                    .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(PressedStyle())
+            .accessibilityLabel("20 seconds more rest")
+        }
     }
 
     /// During the work the voice says how. It is written only when the voice is off.
@@ -188,19 +217,18 @@ private struct NumberPlate: View {
         let look = look
         // The size is part of the drawing: it is far larger than any text size, and must not push the figure off the screen.
         Text("\(words.number)")
-            // Three digits are smaller, so the plate stays as wide and leaves room for the words beside it.
-            .font(.custom(TypeRole.Face.plainStrong.rawValue, fixedSize: words.number > 99 ? size * 0.7 : size))
-            .monospacedDigit()
+            // Three digits are smaller, which leaves room for the words beside the plate.
+            .font(.custom(TypeRole.Face.far.rawValue, fixedSize: words.number > 99 ? size * 0.8 : size))
             .foregroundStyle(look.front.color)
             .contentTransition(.numericText(countsDown: words.mode != .work || words.isInterval))
             .animated(.strike, value: words.number)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .fixedSize()
             // The face has much room above and below its digits.
-            .frame(height: size * 0.78)
+            .frame(height: size * 0.84)
             .padding(.vertical, Spacing.small)
             .padding(.horizontal, Spacing.regular)
-            .frame(minWidth: size * 1.1)
+            // Wide enough for any two digits, so the plate stands still from 9 to 10.
+            .frame(minWidth: size * 0.97 + 2 * Spacing.regular)
             .background(look.fill.color, in: .rect(cornerRadius: Radius.card))
             .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorToken.edge.color, lineWidth: 2) }
             .animated(.settle, value: look.fill)
@@ -209,6 +237,39 @@ private struct NumberPlate: View {
     private var look: (fill: ColorToken, front: ColorToken) {
         if words.isLastSeconds && words.mode != .work { return (.action, .onAction) }
         return words.mode == .work ? (.effort, .onEffort) : (.surface, .text)
+    }
+}
+
+extension View {
+    /// One sentence for the whole moment, with the exercise from the top of the screen.
+    fileprivate func spoken(_ words: PlayerWords) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityLabel(words.spoken)
+            .accessibilityAddTraits([.isHeader, .updatesFrequently])
+            .accessibilityIdentifier("now")
+    }
+}
+
+/// Stands over the floor of the figure for a few seconds after a skip or a swap.
+private struct UndoButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: "arrow.uturn.backward")
+                .role(.action, .actionText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, Spacing.large)
+                .frame(minHeight: 56)
+                .background(ColorToken.raised.color, in: .capsule)
+                .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressedStyle())
+        .padding(.horizontal, Spacing.regular)
+        .transition(.opacity)
     }
 }
 
@@ -258,7 +319,7 @@ private struct PlayerButtons: View {
 /// A bead that glides along a rod in step with the rep: down on the way down, up on the way up. Its arrow says which way.
 private struct TempoRod: View {
     let rod: SessionPlayer.Rod
-    private static let length = 184.0, bead = 40.0
+    private static let length = 168.0, bead = 40.0
 
     var body: some View {
         if let light = rod.light {
@@ -329,12 +390,16 @@ private struct HeldView: View {
                         if player.face.isCold {
                             MainButton(title: "Finish here") { player.finishHere() }
                         } else {
-                            MainButton(title: "Go on") { player.goOn() }.stopsAndGoesOn(player)
+                            MainButton(title: "Resume") { player.goOn() }.stopsAndGoesOn(player)
                             ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap)
-                            ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { player.skipExercise() }
-                            ForgedRow(symbol: player.isVoiceOff ? "speaker.slash.fill" : "speaker.wave.2.fill", title: "Voice", detail: player.isVoiceOff ? "Off" : "On", isOn: !player.isVoiceOff) {
-                                player.setVoice(isOff: !player.isVoiceOff)
-                                model.setVoice(isOff: player.isVoiceOff)
+                            ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { if player.isLastExercise { isEnding = true } else { player.skipExercise() } }
+                            SwitchRow(symbol: "waveform", title: "Voice", isOn: !player.isVoiceOff) {
+                                player.setVoice(isOff: !$0)
+                                model.setVoice(isOff: !$0)
+                            }
+                            SwitchRow(symbol: "speaker.wave.2.fill", title: "Sounds", isOn: !player.isSoundOff) {
+                                player.setSounds(isOff: !$0)
+                                model.setSounds(isOff: !$0)
                             }
                             QuietButton(title: "Finish here") { isEnding = true }
                         }
@@ -348,9 +413,9 @@ private struct HeldView: View {
         .accessibilityAddTraits(.isModal)
         .confirmationDialog("Finish here?", isPresented: $isEnding, titleVisibility: .visible) {
             Button("Finish the session") { player.finishHere() }
-            Button("Not yet", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("What you did is kept.")
+            Text("What you did is saved.")
         }
     }
 
@@ -380,7 +445,7 @@ private struct SwapSheet: View {
                     }
                 }
             } footer: {
-                QuietButton(title: "Keep it") {
+                QuietButton(title: "Keep this one") {
                     dismiss()
                     player.goOn()
                 }

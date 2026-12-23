@@ -54,7 +54,7 @@ struct OnboardingView: View {
         case .injuries where model.draft.injuries.isEmpty: "Nothing hurts"
         case .tests where model.draft.tests.isEmpty: "Later"
         case .ready: "Begin training"
-        default: "Go on"
+        default: "Continue"
         }
     }
 }

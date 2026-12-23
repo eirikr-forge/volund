@@ -11,8 +11,15 @@ import SwiftUI
 /// session runs on.
 @MainActor
 final class FigureStage {
-    static let shared = FigureStage()
+    private(set) static var shared = FigureStage()
 
+    /// A new theme is a new forge. Themes change in the setup, where no session is open and nobody looks at the figure.
+    static func renew() {
+        Steel.forget()
+        shared = FigureStage()
+    }
+
+    private let theme = ThemeInUse.shared.theme
     let root = Entity()
     /// How steadily the 3D view draws. It has a rhythm of its own, apart from the rest of the screen.
     private(set) var frames = FrameMonitor()
@@ -38,18 +45,8 @@ final class FigureStage {
     private let floor = Entity()
     /// Turns with the camera, so the figure is lit the same from every side.
     private let rig = Entity()
-    /// The pictures round the figure, for each of the two looks of the iPhone.
-    private struct Scenery {
-        var curtain, floor, fade: UnlitMaterial?
-        /// From no shadow to the darkest one.
-        var shadows: [UnlitMaterial] = []
-    }
-
-    private var scenery: [Look: Scenery] = [:]
-    private var look = Look.dark
-    private var curtain: ModelEntity?
-    private var tiles: ModelEntity?
-    private var fade: ModelEntity?
+    /// From no shadow to the darkest one.
+    private var shadowSteps: [UnlitMaterial] = []
     private var frame: CGRect?
     private var shownAngle = 0.0
     private var building: Task<Void, Never>?
@@ -108,7 +105,7 @@ final class FigureStage {
     private func lights() {
         func light(_ color: StageColor, _ intensity: Float, from place: SIMD3<Float>) {
             let entity = Entity()
-            entity.components.set(DirectionalLightComponent(color: color.color.uiColor, intensity: intensity))
+            entity.components.set(DirectionalLightComponent(color: color.color(in: theme).uiColor, intensity: intensity))
             entity.look(at: .zero, from: place, relativeTo: nil)
             rig.addChild(entity)
         }
@@ -123,38 +120,32 @@ final class FigureStage {
     }
 
     private func room() async {
-        if let picture = Pictures.surroundings, let resource = try? await EnvironmentResource(equirectangular: picture, withName: "forge") {
+        if let picture = Pictures.surroundings(theme), let resource = try? await EnvironmentResource(equirectangular: picture, withName: "forge") {
             var component = ImageBasedLightComponent(source: .single(resource), intensityExponent: 0.6)
             component.inheritsRotation = true
             rig.components.set(component)
         }
-        for look in Look.allCases {
-            var one = Scenery()
-            one.curtain = texture(Pictures.curtain(look), "curtain \(look)").map { Self.flat($0) }
-            one.floor = texture(Pictures.tile(look), "tile \(look)").map { Self.flat($0) }
-            one.fade = texture(Pictures.fade(look), "fade \(look)").map { Self.flat($0, opacity: 1) }
-            if let blob = texture(Pictures.blob(look), "blob \(look)") {
-                one.shadows = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
-            }
-            scenery[look] = one
-        }
         let order = ModelSortGroup(depthPass: nil)
         // The curtain is the ground of every screen, a little lighter at the top. It hangs behind everything the camera sees.
-        let curtain = ModelEntity(mesh: .generatePlane(width: 60, height: 60))
-        curtain.position.z = -26
-        camera.addChild(curtain)
+        if let curtain = texture(Pictures.curtain(theme), "curtain") {
+            let entity = ModelEntity(mesh: .generatePlane(width: 60, height: 60), materials: [Self.flat(curtain)])
+            entity.position.z = -26
+            camera.addChild(entity)
+        }
         // The floor is made of tiles, so it is easy to see when the figure walks and when a foot stands.
-        if let mesh = Self.floorMesh() {
-            let entity = ModelEntity(mesh: mesh)
-            floor.addChild(entity)
-            tiles = entity
+        if let tile = texture(Pictures.tile(theme), "tile"), let mesh = Self.floorMesh() {
+            floor.addChild(ModelEntity(mesh: mesh, materials: [Self.flat(tile)]))
         }
         floor.position.y = -0.006
         // It ends in the colour of the ground.
-        let fade = ModelEntity(mesh: .generatePlane(width: 7.2, depth: 7.2))
-        fade.position.y = -0.005
-        fade.components.set(ModelSortGroupComponent(group: order, order: 0))
-        root.addChild(fade)
+        if let fade = texture(Pictures.fade(theme), "fade") {
+            let entity = ModelEntity(mesh: .generatePlane(width: 7.2, depth: 7.2), materials: [Self.flat(fade, opacity: 1)])
+            entity.position.y = -0.005
+            entity.components.set(ModelSortGroupComponent(group: order, order: 0))
+            root.addChild(entity)
+        }
+        guard let blob = texture(Pictures.blob(theme), "blob") else { return }
+        shadowSteps = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
         let mesh = MeshResource.generatePlane(width: 2, depth: 2)
         func shadow() -> ModelEntity {
             let entity = ModelEntity(mesh: mesh)
@@ -166,30 +157,9 @@ final class FigureStage {
         }
         for part in Part.all where part != .neck && part != .waist { shadows[part] = shadow() }
         propShadows = [shadow(), shadow()]
-        (self.curtain, self.fade) = (curtain, fade)
-        hang()
     }
 
     private static let shadowLevels = 40
-
-    /// Follows the iPhone from dark to light and back.
-    func dress(_ look: Look) {
-        guard look != self.look else { return }
-        self.look = look
-        hang()
-    }
-
-    /// Hangs up the pictures of the look. A picture that could not be made leaves its place empty.
-    private func hang() {
-        guard let now = scenery[look] else { return }
-        for (entity, material) in [(curtain, now.curtain), (tiles, now.floor), (fade, now.fade)] {
-            guard let entity else { continue }
-            entity.isEnabled = material != nil
-            if let material { entity.model?.materials = [material] }
-        }
-        // Every shadow takes its new picture the next time it is put down.
-        for entity in Array(shadows.values) + propShadows { entity.name = "" }
-    }
 
     private func texture(_ picture: CGImage?, _ name: String) -> TextureResource? {
         guard let picture else { return nil }
@@ -286,9 +256,6 @@ final class FigureStage {
         }
     }
 
-    /// The eye stands as far away as in the pictures the motions were checked with.
-    private static let distance = 5.2
-
     private func look(at shot: FigureShot, in window: CGRect, after seconds: Double) {
         guard size.width > 1, size.height > 1 else { return }
         // Before the player has been on the screen, for example when a session comes back from the disk and waits.
@@ -300,24 +267,22 @@ final class FigureStage {
             x: glide(now.minX, window.minX), y: glide(now.minY, window.minY), width: glide(now.width, window.width), height: glide(now.height, window.height))
         frame = next
 
-        let turn = shot.angle * .pi / 180
-        let toEye = Vec(sin(turn), 0.10, cos(turn)).unit()
-        let right = Vec.up.cross(toEye).unit()
-        let above = toEye.cross(right)
-        let half = Double(min(next.width, next.height)) / 2
-        let metres = shot.reach / half
-        let aside = right * (Double(size.width / 2 - next.midX) * metres) + above * (Double(next.midY - size.height / 2) * metres)
-        let eye = shot.centre + toEye * (shot.reach * Self.distance) + aside
+        let lens = Lens(angle: shot.angle)
+        // As large as the window allows, in its width or in its height.
+        let metres = max(shot.width / Double(next.width / 2), shot.height / Double(next.height / 2))
+        let far = max(shot.width, shot.height) * Framing.distance
+        let aside = lens.right * (Double(size.width / 2 - next.midX) * metres) + lens.above * (Double(next.midY - size.height / 2) * metres)
+        let eye = shot.centre + lens.toEye * far + aside
         camera.transform = Transform(
-            rotation: simd_quatf(simd_float3x3(SIMD3<Float>(right), SIMD3<Float>(above), SIMD3<Float>(toEye))), translation: SIMD3<Float>(eye))
-        let view = Float(2 * atan(Double(size.height) / 2 / half / Self.distance) * 180 / .pi)
+            rotation: simd_quatf(simd_float3x3(SIMD3<Float>(lens.right), SIMD3<Float>(lens.above), SIMD3<Float>(lens.toEye))), translation: SIMD3<Float>(eye))
+        let view = Float(2 * atan(Double(size.height) / 2 * metres / far) * 180 / .pi)
         if var lens = camera.components[PerspectiveCameraComponent.self], abs(lens.fieldOfViewInDegrees - view) > 0.01 {
             lens.fieldOfViewInDegrees = view
             camera.components.set(lens)
         }
         if abs(shownAngle - shot.angle) > 0.05 {
             shownAngle = shot.angle
-            rig.orientation = simd_quatf(angle: Float(turn), axis: SIMD3(0, 1, 0))
+            rig.orientation = simd_quatf(angle: Float(shot.angle * .pi / 180), axis: SIMD3(0, 1, 0))
         }
     }
 
@@ -357,7 +322,7 @@ final class FigureStage {
     }
 
     private func put(_ entity: ModelEntity, _ place: Vec, _ width: Double, _ length: Double, turn: Double, strength: Double) {
-        guard let steps = scenery[look]?.shadows, !steps.isEmpty else { return }
+        guard !shadowSteps.isEmpty else { return }
         let level = Int((min(max(strength, 0), 1) * Double(Self.shadowLevels)).rounded())
         if entity.isEnabled != (level > 0) { entity.isEnabled = level > 0 }
         guard level > 0 else { return }
@@ -366,7 +331,7 @@ final class FigureStage {
             translation: SIMD3(Float(place.x), -0.004, Float(place.z)))
         if entity.name != "\(level)" {
             entity.name = "\(level)"
-            entity.model?.materials = [steps[level]]
+            entity.model?.materials = [shadowSteps[level]]
         }
     }
 
@@ -424,7 +389,6 @@ final class FigureStage {
 /// The view the figure is seen in. It fills the screen, and there is only ever one of it.
 struct FigureView: View {
     let stage: FigureStage
-    @Environment(\.colorScheme) private var scheme
     @State private var watch: EventSubscription?
 
     var body: some View {
@@ -438,7 +402,6 @@ struct FigureView: View {
             watch = content.subscribe(to: SceneEvents.Update.self) { _ in stage.rendered() }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
-        .onChange(of: scheme, initial: true) { stage.dress(Look(scheme)) }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
@@ -449,6 +412,8 @@ struct FigureView: View {
 private enum Steel {
     static let levels = 40
     private static var made: [String: PhysicallyBasedMaterial] = [:]
+
+    static func forget() { made = [:] }
 
     static func material(_ zone: Zone, level: Int) -> PhysicallyBasedMaterial {
         let key = switch zone {
@@ -463,7 +428,7 @@ private enum Steel {
         case .muscle:
             // Steel in the fire: brighter with every set.
             let heat = Float(level) / Float(levels)
-            let warm = StageColor.plate.color.mixed(with: StageColor.hot.color, Double(heat)).uiColor
+            let warm = StageColor.plate.color(in: theme).mixed(with: StageColor.hot.color(in: theme), Double(heat)).uiColor
             (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm), .init(floatLiteral: 0.75 - 0.45 * heat), 0.42)
             material.emissiveColor = .init(color: color(.hotGlow))
             material.emissiveIntensity = 1.1 * heat * heat
@@ -485,14 +450,15 @@ private enum Steel {
     }
 
     /// A wall one can see the figure through.
-    static let glass: PhysicallyBasedMaterial = {
+    static var glass: PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
         (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.glass)), 0.0, 0.9)
         material.blending = .transparent(opacity: 0.16)
         return material
-    }()
+    }
 
-    private static func color(_ color: StageColor) -> UIColor { color.color.uiColor }
+    private static var theme: Theme { ThemeInUse.shared.theme }
+    private static func color(_ color: StageColor) -> UIColor { color.color(in: theme).uiColor }
 }
 
 /// The few pictures the stage needs, drawn here.
@@ -514,27 +480,27 @@ private enum Pictures {
     }
 
     /// Light from above, as on every screen, and flat from the middle down.
-    static func curtain(_ look: Look) -> CGImage? {
-        let (ground, top) = (color(ColorToken.ground.color(look)), color(ColorToken.groundTop.color(look)))
+    static func curtain(_ theme: Theme) -> CGImage? {
+        let (ground, top) = (color(ColorToken.ground.color(.dark, in: theme)), color(ColorToken.groundTop.color(.dark, in: theme)))
         return draw(16, 1_024) { context in
             context.drawLinearGradient(
                 gradient([(0, ground), (0.56, ground), (0.80, top), (1, top)]), start: .zero, end: CGPoint(x: 0, y: 1_024), options: [])
         }
     }
 
-    static func tile(_ look: Look) -> CGImage? {
+    static func tile(_ theme: Theme) -> CGImage? {
         draw(256, 256) { context in
-            context.setFillColor(color(ColorToken.floor.color(look)))
+            context.setFillColor(color(theme.floor))
             context.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
-            context.setStrokeColor(color(ColorToken.floorLine.color(look)))
+            context.setStrokeColor(color(theme.floorLine))
             context.setLineWidth(4)
             context.stroke(CGRect(x: 0, y: 0, width: 256, height: 256))
         }
     }
 
     /// Clear in the middle, the colour of the ground towards the edge.
-    static func fade(_ look: Look) -> CGImage? {
-        let ground = ColorToken.ground.color(look)
+    static func fade(_ theme: Theme) -> CGImage? {
+        let ground = ColorToken.ground.color(.dark, in: theme)
         return draw(512, 512) { context in
             let middle = CGPoint(x: 256, y: 256)
             context.drawRadialGradient(
@@ -543,8 +509,8 @@ private enum Pictures {
         }
     }
 
-    static func blob(_ look: Look) -> CGImage? {
-        let shadow = ColorToken.shadow.color(look)
+    static func blob(_ theme: Theme) -> CGImage? {
+        let shadow = theme.shadow
         return draw(128, 128) { context in
             let middle = CGPoint(x: 64, y: 64)
             context.drawRadialGradient(
@@ -555,13 +521,13 @@ private enum Pictures {
 
     /// All round the figure, for what the steel mirrors: a dark forge, a wide lamp above, the fire on one side and a cold window
     /// on the other.
-    static var surroundings: CGImage? {
+    static func surroundings(_ theme: Theme) -> CGImage? {
         draw(1_024, 512) { context in
             context.drawLinearGradient(
-                gradient([(0, color(StageColor.mirrorFloor.color)), (0.45, color(StageColor.mirrorLow.color)), (0.55, color(StageColor.mirrorHigh.color)), (1, color(StageColor.mirrorRoof.color))]), start: .zero,
+                gradient([(0, color(StageColor.mirrorFloor.color(in: theme))), (0.45, color(StageColor.mirrorLow.color(in: theme))), (0.55, color(StageColor.mirrorHigh.color(in: theme))), (1, color(StageColor.mirrorRoof.color(in: theme)))]), start: .zero,
                 end: CGPoint(x: 0, y: 512), options: [])
             func lamp(_ x: Double, _ y: Double, _ radius: Double, _ stretch: Double, _ place: StageColor) {
-                let tint = place.color
+                let tint = place.color(in: theme)
                 // Drawn three times, so it runs on over the seam of the picture.
                 for turn in [-1_024.0, 0, 1_024] {
                     context.saveGState()

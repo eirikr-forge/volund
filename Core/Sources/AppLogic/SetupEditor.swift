@@ -5,29 +5,31 @@ import Foundation
 /// limit that a gate or a test is meant to open.
 public struct SetupEditor: Sendable {
     public enum Topic: String, CaseIterable, Hashable, Identifiable, Sendable {
-        case injuries, equipment, goals, days, reminder, rope
+        case injuries, equipment, goals, days, reminder, rope, look
 
         public var id: String { rawValue }
 
         public var title: String {
             switch self {
-            case .injuries: "What hurts"
+            case .injuries: "Injuries"
             case .equipment: "Tools"
             case .goals: "Goals"
             case .days: "Training days"
             case .reminder: "Reminder"
-            case .rope: "Skipping"
+            case .rope: "Skipping rope"
+            case .look: "Theme"
             }
         }
 
         public var detail: String {
             switch self {
-            case .injuries: "A new injury, or a step back, counts from your next session. The way up is passing the tests."
-            case .equipment: "What is in your home now."
-            case .goals: "They come up more often. At least one stays."
+            case .injuries: "A change counts from your next session. To move up a phase, pass its tests."
+            case .equipment: "What you have at home."
+            case .goals: "They come up more often. Keep at least one."
             case .days: "New days count from today. Your past days stay as they were."
             case .reminder: "One quiet reminder on each training day, and nothing else."
-            case .rope: "How much you skipped in a usual week before you began here."
+            case .rope: "How much you skipped in a normal week before you started with Völund."
+            case .look: "Colours change. Their meaning stays: amber is work, red is pain."
             }
         }
     }
@@ -55,8 +57,15 @@ public struct SetupEditor: Sendable {
         case .days:
             let days = SetupEditor.days(of: profile)
             return days.count == 7 ? "Every day" : Weekday.allCases.filter(days.contains).map(\.short).joined(separator: ", ")
-        case .reminder: return state.settings.reminder?.text ?? "None"
+        case .reminder: return state.settings.reminder?.text() ?? "None"
         case .rope: return mayChangeRope(state) ? OnboardingDraft.ropeWords(profile.usualRopeWeek?.minutes ?? 0) : "Follows what you do"
+        case .look:
+            let theme = (state.settings.theme ?? .midnight).title
+            return switch state.settings.appearance ?? .automatic {
+            case .automatic: theme
+            case .dark: "\(theme), dark"
+            case .light: "\(theme), light"
+            }
         }
     }
 
@@ -102,8 +111,8 @@ public struct SetupEditor: Sendable {
         if mayChangeRope(state) { return nil }
         if !state.record.profile.equipment.contains(.rope) { return "Add a skipping rope to your tools first." }
         return state.record.profile.injuries.legs.changes.isEmpty
-            ? "You have started to jump here. From now on your landings grow from what you really do."
-            : "After a leg injury, landings start low and grow from what you really do."
+            ? "You have already jumped with Völund. From now on your landings build on what you really do."
+            : "After a leg injury, landings start low and build on what you really do."
     }
 
     @discardableResult

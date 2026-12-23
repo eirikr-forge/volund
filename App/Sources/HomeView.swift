@@ -9,21 +9,24 @@ struct HomeView: View {
     @State private var now = Date.now
 
     var body: some View {
-        if let state = model.state, let engine = model.engine {
-            let home = HomeToday(record: state.record, today: LocalDay(now, in: .current), engine: engine)
-            StepScreen(label: now.formatted(.dateTime.weekday(.wide).day().month(.wide)), title: home.headline, detail: home.detail) {
+        if let state = model.state, let home = model.home(now: now) {
+            StepScreen(label: now.formatted(.dateTime.weekday(.wide).day().month(.wide)), title: home.headline, detail: home.detail, corner: ("gearshape.fill", "Setup", { model.show(.setup) })) {
                 SignatureBanner(now: now)
                 if let problem = model.saveProblem { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Not saved", text: problem) }
                 if model.reminders.isBlocked {
                     NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
                 }
-                if let open = model.openCheckIn {
-                    ForgedRow(symbol: "heart.fill", title: open.question(today: LocalDay(now, in: .current)), detail: "Still open", isOn: false) { model.show(.checkIn) }
+                if let status = model.backup.status, status.hasFailed {
+                    NoteCard(symbol: "externaldrive.fill", tint: .steel, title: "No backup right now", text: status.problem)
                 }
-                WeekWingPicture(home: home).padding(.top, Spacing.large)
+                if let open = model.openCheckIn {
+                    ForgedRow(symbol: "heart.fill", title: open.question(today: LocalDay(now, in: .current), in: state.record), detail: "Tap to answer") { model.show(.checkIn) }
+                }
+                WeekWingPicture(home: home).padding(.top, Spacing.regular)
+                if let preview = home.preview { SessionCard(preview: preview, label: home.previewLabel) }
+                if model.backup.status == nil, !model.backup.isDeclined, !state.record.sessions.isEmpty { BackupOffer() }
             } footer: {
                 MainButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
-                QuietButton(title: "Setup") { model.show(.setup) }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }
             .task { model.syncReminders() }
@@ -31,10 +34,13 @@ struct HomeView: View {
     }
 }
 
-/// The same wing as in the setup, as a picture of this week: done days are finished work, today is in the fire, the rest is cold.
-private struct WeekWingPicture: View {
+/// The same wing as in the setup, as a picture of this week: today burns, a finished day is amber with a mark, a day to come is cold
+/// steel, and a rest day is fainter. A day that was missed stays plain steel.
+struct WeekWingPicture: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let home: HomeToday
+    /// The day whose session has just ended.
+    var cooling: Weekday?
     private let wing = WeekWing()
 
     var body: some View {
@@ -43,8 +49,12 @@ private struct WeekWingPicture: View {
         ZStack {
             ForEach(wing.blades, id: \.day) { entry in
                 let state = home.week[entry.day] ?? .rest
-                BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state),
-                          metalOpacity: state == .rest ? 0.55 : 1, showsName: namesFit)
+                if entry.day == cooling, state == .done {
+                    CoolingBlade(blade: entry.blade, label: entry.label, day: entry.day, showsName: namesFit)
+                } else {
+                    BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state),
+                              metalOpacity: state == .rest ? 0.55 : 1, showsName: namesFit)
+                }
             }
             WingHub(count: home.sessionsThisWeek)
         }
@@ -57,18 +67,82 @@ private struct WeekWingPicture: View {
                 .accessibilityLabel("This week")
                 .accessibilityValue(home.spokenWeek)
         }
-        Text(namesFit ? home.weekInWords : home.spokenWeek)
-            .role(.body, .textQuiet)
-            .frame(maxWidth: .infinity, alignment: namesFit ? .center : .leading)
-            .accessibilityHidden(true)
+        if cooling == nil {
+            Text(namesFit ? home.weekInWords : home.spokenWeek)
+                .role(.body, .textQuiet)
+                .frame(maxWidth: .infinity, alignment: namesFit ? .center : .leading)
+                .accessibilityHidden(true)
+        }
     }
 
     private func metal(_ state: HomeToday.BladeState) -> Metal {
         switch state {
         case .rest, .planned: .cold
-        case .today: .blazing
+        case .today: .burning
         case .done: .finished
         }
+    }
+}
+
+/// The session itself: how long, what carries it, and what to have ready. A tap shows every exercise.
+private struct SessionCard: View {
+    let preview: HomeToday.Preview
+    /// Nil when it is today's: then the headline of the screen has already said what it is for.
+    let label: String?
+    @State private var isOpen = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button {
+            HapticPlayer.shared.play(.tap)
+            isOpen = true
+        } label: {
+            Card {
+                if let label {
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        Text(label).role(.small, .textQuiet)
+                        Text(preview.title).role(.heading)
+                    }
+                }
+                HStack(spacing: Spacing.medium) {
+                    Text(preview.size).role(.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
+                    if !typeSize.isAccessibilitySize { ForEach(preview.tools, id: \.self) { ToolMark(tool: $0) } }
+                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(ColorToken.actionText.color)
+                }
+                VStack(alignment: .leading, spacing: Spacing.tight) { ForEach(preview.main, id: \.self) { Text($0).role(.body) } }
+                Text(preview.toolWords).role(.small, .textQuiet)
+            }
+            .multilineTextAlignment(.leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressedStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows every exercise")
+        .accessibilityIdentifier("session")
+        .sheet(isPresented: $isOpen) {
+            ZStack {
+                ForgeGround()
+                StepScreen(label: label ?? "Today", title: preview.title, detail: "\(preview.size). It adapts to how you feel when you start.") {
+                    OutlineView(outline: preview.outline, showsLoads: false)
+                } footer: {
+                    QuietButton(title: "Close") { isOpen = false }
+                }
+                .sheetEdge()
+            }
+        }
+    }
+}
+
+private struct ToolMark: View {
+    let tool: Equipment
+
+    var body: some View {
+        Group {
+            if tool == .pullUpBar { PullUpMark() } else { Image(systemName: tool.symbol).resizable().scaledToFit() }
+        }
+        .foregroundStyle(ColorToken.steel.color)
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
     }
 }
 

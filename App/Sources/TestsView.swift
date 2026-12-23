@@ -61,7 +61,7 @@ private struct TestSheet: View {
     @Environment(\.dismiss) private var dismiss
     let test: BaselineTest
     @State private var values: [Side?: Double] = [:]
-    @State private var pains: [Side?: Double] = [:]
+    @State private var pains: [Side?: Int] = [:]
 
     var body: some View {
         ZStack {
@@ -72,11 +72,15 @@ private struct TestSheet: View {
                     Card {
                         if let side { Text(side.rawValue.capitalized).role(.heading).accessibilityAddTraits(.isHeader) }
                         NumberStepper(label: name("Result", side), words: words(side), value: value(side), range: notDone...test.range.upperBound, step: test.step)
-                        NumberStepper(label: name("Pain", side), words: "Pain \(Int(pains[side] ?? 0)) of 10", value: pain(side), range: 0...10, step: 1)
+                        if values[side] != nil {
+                            LevelPad(kind: .pain, title: "Pain during the test", words: pains[side].map(PainQuestion.word) ?? "10 is the worst", value: pains[side]) {
+                                pains[side] = $0
+                            }
+                        }
                     }
                 }
             } footer: {
-                MainButton(title: "Save") { save() }
+                MainButton(title: "Save") { save() }.disabled(test.sides.contains { values[$0] != nil && pains[$0] == nil })
                 QuietButton(title: "Cancel") { dismiss() }
             }
             .sheetEdge()
@@ -85,7 +89,7 @@ private struct TestSheet: View {
             for side in test.sides {
                 guard let known = model.draft.test(test.kind, side) else { continue }
                 values[side] = known.value
-                pains[side] = Double(known.pain)
+                pains[side] = known.pain
             }
         }
     }
@@ -99,16 +103,14 @@ private struct TestSheet: View {
 
     private func value(_ side: Side?) -> Binding<Double> { Binding { values[side] ?? notDone } set: { values[side] = $0 < test.range.lowerBound ? nil : $0 } }
 
-    private func pain(_ side: Side?) -> Binding<Double> { Binding { pains[side] ?? 0 } set: { pains[side] = $0 } }
-
     private func save() {
         guard let engine = model.engine else { return }
         for side in test.sides {
-            guard let value = values[side] else {
+            guard let value = values[side], let pain = pains[side] else {
                 model.draft.removeTest(test.kind, side: side, engine: engine)
                 continue
             }
-            model.draft.record(test.kind, side: side, value: value, pain: Int(pains[side] ?? 0), on: .now, engine: engine)
+            model.draft.record(test.kind, side: side, value: value, pain: pain, on: .now, engine: engine)
         }
         dismiss()
     }

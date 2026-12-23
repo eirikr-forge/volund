@@ -10,15 +10,15 @@ final class SetupTests: XCTestCase {
         press("I have read this", in: app)
 
         XCTAssertTrue(app.buttons["Bounce"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Go on"].isEnabled, "a goal has to be chosen")
+        XCTAssertFalse(app.buttons["Continue"].isEnabled, "a goal has to be chosen")
         press("Bounce", in: app)
-        press("Go on", in: app)
+        press("Continue", in: app)
         press("Some training", in: app)
-        press("Go on", in: app)
+        press("Continue", in: app)
 
         press("Left ankle", in: app)
-        XCTAssertTrue(app.buttons["Protect it"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Protect it"].isEnabled)
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
         press("Rebuild", in: app)
         // The Done key puts the keyboard away and adds no line.
         let words = app.descendants(matching: .any)["own-words"].firstMatch
@@ -28,30 +28,31 @@ final class SetupTests: XCTestCase {
         words.typeText("Rolled it\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
         XCTAssertEqual(words.value as? String, "Rolled it")
-        press("Protect it", in: app)
+        press("Save", in: app)
         XCTAssertTrue(app.buttons["Left ankle"].firstMatch.waitForExistence(timeout: 10))
-        press("Go on", in: app)
+        press("Continue", in: app)
 
         let monday = app.buttons["Monday"]
         XCTAssertTrue(monday.waitForExistence(timeout: 10) && monday.isSelected)
         for day in ["Monday", "Wednesday", "Friday"] { app.buttons[day].tap() }
         XCTAssertFalse(monday.isSelected)
-        XCTAssertFalse(app.buttons["Go on"].isEnabled, "a day has to be chosen")
+        XCTAssertFalse(app.buttons["Continue"].isEnabled, "a day has to be chosen")
         press("Sunday", in: app)
-        press("Go on", in: app)
+        press("Continue", in: app)
 
         // Closed in the middle: every answer so far is still there.
-        XCTAssertTrue(app.buttons["Remind me"].waitForExistence(timeout: 10))
+        let reminder = app.descendants(matching: .any)["Remind me"].firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: 10))
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["Remind me"].waitForExistence(timeout: 20), "the setup goes on where it stopped")
-        XCTAssertTrue(app.buttons["Remind me"].isSelected)
-        press("Go on", in: app)
+        XCTAssertTrue(reminder.waitForExistence(timeout: 20), "the setup goes on where it stopped")
+        XCTAssertEqual(reminder.value as? String, "On")
+        press("Continue", in: app)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { allow.tap() }
         press("Dumbbell", in: app)
-        press("Go on", in: app)
-        XCTAssertTrue(app.staticTexts["Where do you start?"].waitForExistence(timeout: 10), "a hurt ankle skips the rope question")
+        press("Continue", in: app)
+        XCTAssertTrue(app.staticTexts["Where are you starting from?"].waitForExistence(timeout: 10), "a hurt ankle skips the rope question")
         press("Later", in: app)
         XCTAssertTrue(app.staticTexts["The iron is hot"].waitForExistence(timeout: 10))
         press("Begin training", in: app)
@@ -59,38 +60,51 @@ final class SetupTests: XCTestCase {
 
         // The setup never comes back. A whole session, twenty times as fast: after Start, nobody touches the screen.
         app.terminate()
-        app.launchArguments = ["-speed", "20"]
+        app.launchArguments = ["-still", "-speed", "20"]
         app.launch()
         press("train", in: app)
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Start"].isEnabled, "pain has to be answered")
         answerNoPain(in: app)
+        press("Time and energy", in: app)
         press("7 minutes", in: app)
         press("Start", in: app)
         XCTAssertTrue(app.staticTexts["Forged"].waitForExistence(timeout: 180), "the session does not reach its end by itself")
+        press("Continue", in: app)
         answerNoPain(in: app)
         press("Save", in: app)
         XCTAssertTrue(app.staticTexts["Today’s work is done"].waitForExistence(timeout: 10))
+
+        // Now there is something to lose, so it asks once about a folder for the copies.
+        for _ in 0..<3 where !app.buttons["Choose a folder"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["Choose a folder"].exists, "the backup is not offered")
+        press("Not now", in: app)
+        XCTAssertTrue(app.buttons["Choose a folder"].waitForNonExistence(timeout: 10))
 
         // Another one. Away for a moment, it goes on by itself.
         press("train", in: app)
         answerNoPain(in: app)
         press("Start", in: app)
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
-        Thread.sleep(forTimeInterval: 6)
+        // A swipe skips, and one tap takes it back.
+        app.descendants(matching: .any)["figure"].firstMatch.swipeLeft()
+        press("Undo skip", in: app)
+        XCTAssertTrue(app.buttons["Undo skip"].waitForNonExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
         app.activate()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["Go on"].exists, "a short absence needs no tap")
+        XCTAssertFalse(app.buttons["Resume"].exists, "a short absence needs no tap")
 
         // Closed in the middle: it waits where it was, and what was done is kept.
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["Go on"].waitForExistence(timeout: 20), "the session is lost")
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 20), "the session is lost")
         press("Finish here", in: app)
         press("Finish the session", in: app)
         XCTAssertTrue(app.staticTexts["Session over"].waitForExistence(timeout: 20))
+        press("Continue", in: app)
         press("Not now", in: app)
         XCTAssertTrue(app.buttons["How do you feel now?"].waitForExistence(timeout: 10), "the question waits on the home screen")
 
@@ -101,11 +115,16 @@ final class SetupTests: XCTestCase {
         press("Resistance band", in: app)
         XCTAssertTrue(app.buttons["Resistance band"].isSelected)
         press("Done", in: app)
-        press("What hurts", in: app)
+        press("Injuries", in: app)
         press("Right knee", in: app)
-        XCTAssertFalse(app.buttons["Protect it"].isEnabled)
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
         press("Rebuild", in: app)
-        press("Protect it", in: app)
+        press("Save", in: app)
+        press("Done", in: app)
+        // The whole app changes its colours at once.
+        press("Theme", in: app)
+        press("Pine", in: app)
+        XCTAssertTrue(app.buttons["Pine"].isSelected)
         press("Done", in: app)
         // Kept, and asked about before the next session.
         app.terminate()
@@ -115,6 +134,7 @@ final class SetupTests: XCTestCase {
         press("Back", in: app)
         press("Setup", in: app)
         XCTAssertEqual(app.buttons["Tools"].value as? String, "Dumbbell, Resistance band")
+        XCTAssertTrue((app.buttons["Theme"].value as? String)?.contains("Pine") == true, "the theme is lost")
     }
 
     /// Nothing is answered before the user does it.
@@ -122,8 +142,8 @@ final class SetupTests: XCTestCase {
         let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
         XCTAssertEqual(bar.value as? String, "Not answered")
-        // The wide cell at the start of the bar.
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.75)).tap()
+        // "No pain" is the wide cell at the top.
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
     }
 

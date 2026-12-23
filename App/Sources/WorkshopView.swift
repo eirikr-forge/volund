@@ -10,7 +10,7 @@ struct WorkshopView: View {
     @State private var frames = FrameWatch()
 
     var body: some View {
-        StepScreen(label: "Workshop", title: "How Völund runs", detail: "Scroll up and down for a while, then read the first card.") {
+        StepScreen(label: "Technical details", title: "How Völund runs", detail: "Scroll up and down for a while, then read the first card.") {
             Card {
                 Text("Frames").role(.heading).accessibilityAddTraits(.isHeader)
                 fact("Screen", "\(frames.rate) a second")

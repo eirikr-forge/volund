@@ -52,7 +52,7 @@ extension Dose.Unit {
         switch self {
         case .reps: "reps"
         case .seconds: "seconds"
-        case .footContacts: "foot contacts"
+        case .footContacts: "landings"
         }
     }
 }
@@ -86,10 +86,10 @@ extension SessionGenerator {
 
             if exercise.hasLandings {
                 if let fitted = fittedToBudget(dose, of: exercise, contactsAlreadyPlanned: contacts) {
-                    if fitted != dose { reasons.append(Reason(.budget, "Cut today, so your foot contacts stay within the limit")) }
+                    if fitted != dose { reasons.append(Reason(.budget, "Cut today, so your landings stay within the limit")) }
                     dose = fitted
                 } else {
-                    let why = "today's foot contacts are used up"
+                    let why = "today's landings are used up"
                     guard let grounded = library.chainDown(from: exercise).first(where: {
                         !$0.hasLandings && availability.allows($0) && !taken.contains($0.id)
                     }) else {

@@ -1,7 +1,7 @@
 import AppLogic
 import SwiftUI
 
-/// One choice, as a bar of steel. Chosen, its mark heats up. The shape changes too, never only the colour.
+/// One choice, as a bar of steel. Chosen, it has a check mark and a strong edge: never only another colour.
 struct ForgedRow: View {
     var symbol: String?
     let title: String
@@ -66,7 +66,7 @@ struct ForgedRow: View {
 
     @ViewBuilder private var stateMark: some View {
         if isOn != nil {
-            Image(systemName: isLit ? "flame.fill" : "circle")
+            Image(systemName: isLit ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: min(state, 24)))
                 .foregroundStyle((isLit ? ColorToken.actionText : .edge).color)
         }
@@ -110,6 +110,60 @@ struct PullUpMark: Shape {
     }
 }
 
+/// Something that is on or off, with a switch like the iPhone's own. It is drawn here, because the knob of Apple's is always white
+/// and cannot be seen on a pale colour.
+struct SwitchRow: View {
+    let symbol: String
+    let title: String
+    var detail: String?
+    let isOn: Bool
+    let set: (Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button {
+            HapticPlayer.shared.play(.tap)
+            set(!isOn)
+        } label: {
+            HStack(spacing: Spacing.medium) {
+                // Large words need the room more than the picture does.
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: symbol).resizable().scaledToFit().foregroundStyle((isOn ? ColorToken.actionText : .steel).color)
+                        .frame(width: 26, height: 26).frame(width: 26 + Spacing.small)
+                }
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    Text(title).role(.bodyStrong)
+                    if let detail { Text(detail).role(.small, .textQuiet) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                track
+            }
+            .padding(.horizontal, Spacing.regular)
+            .padding(.vertical, Spacing.medium)
+            .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget + Spacing.small)
+            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressedStyle())
+        .animated(.strike, value: isOn)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits([.isButton, .isToggle])
+    }
+
+    private var track: some View {
+        Capsule()
+            .fill((isOn ? ColorToken.action : .raised).color)
+            .overlay { Capsule().strokeBorder((isOn ? ColorToken.action : .edge).color, lineWidth: 1.5) }
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle().fill((isOn ? ColorToken.onAction : .textQuiet).color).padding(4)
+            }
+            .frame(width: 52, height: 32)
+    }
+}
+
 struct ChoiceList<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -149,7 +203,7 @@ struct HeatBar: View {
     }
 }
 
-/// A number with a clear button on each side. The buttons keep their size under large text.
+/// A number with a clear button on each side. The buttons keep their size under large text, and speed up while they are held.
 struct NumberStepper: View {
     let label: String
     let words: String
@@ -159,14 +213,14 @@ struct NumberStepper: View {
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
-            button("minus", by: -step)
+            button("minus", up: false)
             // The story face has old-style figures: its 1 reads as an I. Numbers always use the plain face.
             Text(words)
                 .role(.action)
                 .multilineTextAlignment(.center)
                 .contentTransition(.numericText())
                 .frame(maxWidth: .infinity)
-            button("plus", by: step)
+            button("plus", up: true)
         }
         .animated(.strike, value: value)
         .accessibilityElement(children: .ignore)
@@ -174,15 +228,16 @@ struct NumberStepper: View {
         .accessibilityValue(words)
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: move(step)
-            case .decrement: move(-step)
+            case .increment: move(up: true)
+            case .decrement: move(up: false)
             @unknown default: break
             }
         }
     }
 
-    private func button(_ symbol: String, by amount: Double) -> some View {
-        Button { move(amount) } label: {
+    private func button(_ symbol: String, up: Bool) -> some View {
+        let isOpen = up ? value < range.upperBound : value > range.lowerBound
+        return HoldButton { move(up: up, repeats: $0) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(ColorToken.actionText.color)
@@ -190,15 +245,48 @@ struct NumberStepper: View {
                 .background(ColorToken.raised.color, in: .circle)
                 .contentShape(.circle)
         }
-        .buttonStyle(PressedStyle())
-        .buttonRepeatBehavior(.enabled)
-        .disabled(!range.contains(value + amount))
-        .opacity(range.contains(value + amount) ? 1 : 0.35)
+        .disabled(!isOpen)
+        .opacity(isOpen ? 1 : 0.35)
     }
 
-    private func move(_ amount: Double) {
-        let next = min(max(value + amount, range.lowerBound), range.upperBound)
-        HapticPlayer.shared.play(next == value ? .blocked : .tap)
+    private func move(up: Bool, repeats: Int = 0) {
+        let next = Stepping.next(after: value, up: up, step: step, in: range, repeats: repeats)
+        if next != value || repeats == 0 { HapticPlayer.shared.play(next == value ? .blocked : .tap) }
         value = next
+    }
+}
+
+/// A button that goes on by itself while it is held.
+private struct HoldButton<Label: View>: View {
+    /// Told how many steps it has already made by itself since the finger came down.
+    let step: (_ repeats: Int) -> Void
+    @ViewBuilder var label: Label
+    @State private var ticks = 0
+
+    var body: some View {
+        // Letting go of a button that was held is not one more step.
+        Button { if ticks == 0 { step(0) } } label: { label }
+            .buttonStyle(HoldStyle(ticks: $ticks))
+            // From here, and not from the clock below: here `step` knows the newest value.
+            .onChange(of: ticks) { if ticks > 0 { step(ticks) } }
+    }
+}
+
+private struct HoldStyle: ButtonStyle {
+    @Binding var ticks: Int
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animated(.strike, value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { if configuration.isPressed { ticks = 0 } }
+            .task(id: configuration.isPressed) {
+                guard configuration.isPressed else { return }
+                try? await Task.sleep(for: .seconds(Stepping.wait))
+                while !Task.isCancelled {
+                    ticks += 1
+                    try? await Task.sleep(for: .seconds(Stepping.pause))
+                }
+            }
     }
 }

@@ -2,50 +2,31 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// A row of steel cells, answered with one tap or one stroke of the finger. The first cell of a pain bar is wide: "nothing" is
-/// the most common answer, and it has to be easy to hit.
-struct LevelBar: View {
+/// One answer out of a few numbers, on cells that are easy to hit. A question about pain has "No pain" over the whole width, the
+/// most common answer, and 1 to 10 in two rows under it. Nothing is chosen beforehand.
+struct LevelPad: View {
+    enum Kind { case pain, energy }
+
+    let kind: Kind
     let title: String
-    let range: ClosedRange<Int>
-    let tint: ColorToken
     /// What the value means, in words.
     let words: String
     let value: Int?
     let set: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var width = 1.0
 
-    private static let gap = 3.0
-    private var firstIsNothing: Bool { range.lowerBound == 0 }
-    /// How many cells fit in the row. The wide one counts twice.
-    private var units: Double { Double(range.count + (firstIsNothing ? 1 : 0)) }
-    private var unit: Double { max(1, (width - Self.gap * Double(range.count - 1)) / units) }
+    private var range: ClosedRange<Int> { kind == .pain ? 0...10 : 1...5 }
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         VStack(alignment: .leading, spacing: Spacing.small) {
             layout {
                 Text(title).role(.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
-                Text(words).role(.small, value == nil ? .textQuiet : tint).contentTransition(.opacity)
+                Text(words).role(.small, kind == .pain && (value ?? 0) > 0 ? .caution : .textQuiet).contentTransition(.opacity)
             }
-            HStack(spacing: Self.gap) {
-                ForEach(Array(range), id: \.self) { cell in
-                    Text("\(cell)")
-                        .font(.custom(TypeRole.Face.plainMedium.rawValue, fixedSize: 14))
-                        .foregroundStyle(isLit(cell) ? ColorToken.ground.color : ColorToken.textQuiet.color)
-                        .frame(width: wide(cell), height: Spacing.tapTarget)
-                        .background(isLit(cell) ? color(cell) : ColorToken.raised.color, in: .rect(cornerRadius: Radius.small))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
-            .contentShape(.rect)
-            .onTapGesture { choose(at: $0.x) }
-            // Together with the page's own movement: a finger that goes up or down still scrolls.
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 12).onChanged { drag in
-                    if abs(drag.translation.width) > abs(drag.translation.height) { choose(at: drag.location.x) }
-                })
+            if kind == .pain { cell(0, "0 · No pain") }
+            row(1...5)
+            if kind == .pain { row(6...10) }
         }
         .animated(.strike, value: value)
         .accessibilityElement(children: .ignore)
@@ -61,24 +42,28 @@ struct LevelBar: View {
         }
     }
 
-    private func isLit(_ cell: Int) -> Bool {
-        guard let value else { return false }
-        return firstIsNothing && value == 0 ? cell == 0 : cell <= value && !(firstIsNothing && cell == 0)
+    private func row(_ numbers: ClosedRange<Int>) -> some View {
+        HStack(spacing: Spacing.small) { ForEach(Array(numbers), id: \.self) { cell($0, "\($0)") } }
     }
 
-    private func color(_ cell: Int) -> Color { (firstIsNothing && cell == 0 ? ColorToken.steel : tint).color }
-
-    private func wide(_ cell: Int) -> Double { firstIsNothing && cell == 0 ? unit * 2 : unit }
-
-    private func choose(at x: CGFloat) {
-        let step = unit + Self.gap
-        // Counted in cells; the wide one is two of them.
-        let place = Int((Double(x) / step).rounded(.down))
-        choose(range.lowerBound + (firstIsNothing ? max(0, place - 1) : place))
+    private func cell(_ number: Int, _ text: String) -> some View {
+        let isOn = value == number
+        // Pain is red. No pain is a choice like any other.
+        let (fill, ink): (ColorToken, ColorToken) = !isOn ? (.raised, .text) : kind == .pain && number > 0 ? (.caution, .ground) : (.action, .onAction)
+        return Button { choose(number) } label: {
+            // The numbers keep their size, because their cells do. The words beside the title grow.
+            Text(text)
+                .font(.custom(TypeRole.Face.plainMedium.rawValue, fixedSize: 18))
+                .foregroundStyle(ink.color)
+                .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
+                .background(fill.color, in: .rect(cornerRadius: Radius.small))
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressedStyle())
     }
 
-    private func choose(_ cell: Int) {
-        let next = min(max(cell, range.lowerBound), range.upperBound)
+    private func choose(_ number: Int) {
+        let next = min(max(number, range.lowerBound), range.upperBound)
         guard next != value else { return }
         HapticPlayer.shared.play(.tap)
         set(next)
@@ -94,10 +79,10 @@ struct PainQuestions: View {
         if !form.joints.isEmpty {
             Card {
                 ForEach(form.joints, id: \.self) { joint in
-                    LevelBar(
-                        title: joint.title, range: 0...10, tint: .caution, words: form.pain[joint].map(PainQuestion.word) ?? "0 is no pain", value: form.pain[joint]
-                    ) { form.answer(joint, $0) }
-                    if form.mayDrop(joint) { QuietButton(title: "Take the \(joint.phrase) off") { form.drop(joint) } }
+                    LevelPad(kind: .pain, title: joint.title, words: form.pain[joint].map(PainQuestion.word) ?? "10 is the worst", value: form.pain[joint]) {
+                        form.answer(joint, $0)
+                    }
+                    if form.mayDrop(joint) { QuietButton(title: "Remove \(joint.phrase)") { form.drop(joint) } }
                 }
             }
         }
@@ -119,27 +104,26 @@ struct PainQuestions: View {
     }
 }
 
-/// The few seconds before a session: how the body is, how much time there is, and what is coming.
+/// The few seconds before a session: how the body is, one line to change time and energy, and Start. All of it fits one screen. What
+/// is coming stands on the home screen.
 struct StartView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var start: SessionStart?
     @State private var made: GeneratedSession?
-    @State private var showsAll = false
+    /// The session as the home screen shows it, on a day without pain.
+    @State private var planned: GeneratedSession?
+    @State private var isChanging = false
 
     var body: some View {
-        // It stands above the questions and not at the foot, where large text would leave no room for them.
-        StepScreen(label: "Before you start", title: "How are you today?", detail: start?.form.joints.isEmpty == false ? "Tap how much it hurts now. Then you can start." : nil) {
+        StepScreen(
+            label: "Before you start", title: "How are you today?",
+            detail: start?.form.joints.isEmpty == false ? "Tap how much it hurts now." : "If nothing hurts, just start."
+        ) {
             if let binding = Binding($start) {
                 PainQuestions(form: binding.form)
-                Card {
-                    LevelBar(
-                        title: "Energy", range: 1...5, tint: .actionText, words: CheckInForm.word(forEnergy: binding.wrappedValue.form.energy),
-                        value: binding.wrappedValue.form.energy
-                    ) { binding.wrappedValue.form.energy = $0 }
-                }
-                lengths(binding)
-                if let made { coming(made, binding) }
+                if let made { answer(to: made, binding) }
+                setting(binding)
             }
         } footer: {
             let isAnswered = start?.form.isAnswered == true
@@ -147,144 +131,178 @@ struct StartView: View {
             QuietButton(title: "Back") { model.show(.home) }
         }
         .onAppear { if start == nil, let record = model.state?.record { start = SessionStart(for: record) } }
-        .onChange(of: start, initial: true) { made = make() }
+        .onChange(of: start, initial: true) {
+            made = make(start)
+            planned = make(start.map(\.withoutPain))
+        }
         // The figure gets ready while the user answers, so the session begins at once.
         .task(id: made?.session.id) { if let made, let engine = model.engine { await FigureStage.shared.wait(for: made.session, engine: engine) } }
     }
 
-    private func make() -> GeneratedSession? {
+    private func make(_ start: SessionStart?) -> GeneratedSession? {
         guard let start, let engine = model.engine, let record = model.state?.record else { return nil }
         return start.make(for: record, engine: engine, now: .now, timeZone: .current)
     }
 
     /// Made once more at this moment, in case the screen was open past midnight. On the same day it is the same session.
-    private func begin() { if let made = make() { model.begin(made) } }
+    private func begin() { if let made = make(start) { model.begin(made) } }
+
+    /// What the answers change.
+    @ViewBuilder private func answer(to made: GeneratedSession, _ start: Binding<SessionStart>) -> some View {
+        if made.advice != nil || start.wrappedValue.isGentle {
+            if let advice = made.advice { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Go easy today", text: advice.text) }
+            ForgedRow(symbol: Track.mobility.symbol, title: "Mobility only", detail: "Gentle, and the day still counts in full.", isOn: start.wrappedValue.isGentle) {
+                start.wrappedValue.isGentle.toggle()
+            }
+        } else if let planned, start.wrappedValue.form.isAnswered, !made.session.hasTheSameWork(as: planned.session) {
+            NoteCard(symbol: "arrow.triangle.2.circlepath", tint: .steel, title: "Adjusted for today", text: "Your session changed to suit how you feel.")
+        }
+    }
+
+    /// "25 min · normal energy". A tap opens it to change both.
+    @ViewBuilder private func setting(_ start: Binding<SessionStart>) -> some View {
+        Button {
+            HapticPlayer.shared.play(.tap)
+            isChanging.toggle()
+        } label: {
+            HStack(spacing: Spacing.medium) {
+                Text(start.wrappedValue.words).role(.bodyStrong).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.down").font(.system(size: 16, weight: .semibold)).foregroundStyle(ColorToken.actionText.color)
+                    .rotationEffect(.degrees(isChanging ? 180 : 0))
+            }
+            .padding(.horizontal, Spacing.regular)
+            .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget + Spacing.small)
+            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressedStyle())
+        .accessibilityLabel("Time and energy")
+        .accessibilityValue(start.wrappedValue.words)
+        .animated(.strike, value: isChanging)
+        if isChanging {
+            lengths(start)
+            Card {
+                let energy = start.wrappedValue.form.energy
+                LevelPad(kind: .energy, title: "Energy", words: CheckInForm.word(forEnergy: energy), value: energy) { start.wrappedValue.form.energy = $0 }
+            }
+        }
+    }
 
     private func lengths(_ start: Binding<SessionStart>) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Text("How long").role(.bodyStrong).accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: Spacing.small) {
-                ForEach(SessionLength.allCases, id: \.self) { length in
-                    let isOn = start.wrappedValue.length == length
-                    Button {
-                        HapticPlayer.shared.play(.tap)
-                        start.wrappedValue.length = length
-                    } label: {
-                        VStack(spacing: 0) {
-                            Text("\(length.minutes)").role(.action, isOn ? .onAction : .text)
-                            Text("min").role(.small, isOn ? .onAction : .textQuiet)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 60)
-                        .background((isOn ? ColorToken.action : .surface).color, in: .rect(cornerRadius: Radius.control))
-                        .contentShape(.rect)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: Spacing.small) {
+            ForEach(SessionLength.allCases, id: \.self) { length in
+                let isOn = start.wrappedValue.length == length
+                Button {
+                    HapticPlayer.shared.play(.tap)
+                    start.wrappedValue.length = length
+                } label: {
+                    VStack(spacing: 0) {
+                        Text("\(length.minutes)").role(.action, isOn ? .onAction : .text)
+                        Text("min").role(.small, isOn ? .onAction : .textQuiet)
                     }
-                    .buttonStyle(PressedStyle())
-                    .accessibilityLabel("\(length.minutes) minutes")
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .background((isOn ? ColorToken.action : .surface).color, in: .rect(cornerRadius: Radius.control))
+                    .contentShape(.rect)
                 }
+                .buttonStyle(PressedStyle())
+                .accessibilityLabel("\(length.minutes) minutes")
+                .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
         .animated(.strike, value: start.wrappedValue.length)
     }
-
-    @ViewBuilder private func coming(_ made: GeneratedSession, _ start: Binding<SessionStart>) -> some View {
-        if let engine = model.engine {
-            if made.advice != nil || start.wrappedValue.isGentle {
-                if let advice = made.advice { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Go easy today", text: advice.text) }
-                ForgedRow(symbol: Track.mobility.symbol, title: "Mobility only", detail: "Gentle, and it counts in full.", isOn: start.wrappedValue.isGentle) {
-                    start.wrappedValue.isGentle.toggle()
-                }
-            }
-            let tools = SessionStart.tools(for: made.session, library: engine.library)
-            Card {
-                Text("What is coming").role(.heading).accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: Spacing.tight) {
-                    ForEach(SessionStart.highlights(of: made.session, library: engine.library), id: \.self) { Text($0).role(.body) }
-                }
-                Text(tools.isEmpty ? "You need only the floor." : "Have ready: " + tools.map { $0.title.lowercased() }.joined(separator: ", ") + ".")
-                    .role(.small, .textQuiet)
-            }
-            QuietButton(title: "See every exercise") { showsAll = true }
-                .sheet(isPresented: $showsAll) {
-                    ZStack {
-                        ForgeGround()
-                        StepScreen(label: "Today", title: "Every exercise") {
-                            OutlineView(outline: SessionOutline(made, engine: engine), showsLoads: false)
-                        } footer: {
-                            QuietButton(title: "Close") { showsAll = false }
-                        }
-                        .sheetEdge()
-                    }
-                }
-        }
-    }
 }
 
-/// The end of a session: what was done, and how it feels.
+/// The end of a session, in two steps: what was done, as a moment to enjoy, and then how it feels.
 struct FinishView: View {
     @Environment(AppModel.self) private var model
     let session: Session
     @State private var form: CheckInForm?
+    @State private var isAsking = false
 
     var body: some View {
         if let engine = model.engine {
-            let summary = SessionSummary(session, engine: engine)
-            StepScreen(label: "Session over", title: summary.title, detail: summary.detail) {
-                if let deed = summary.deed { DeedPlate(deed: deed) }
-                Figures(summary: summary)
-                if let binding = Binding($form) {
-                    Text("How do you feel now?").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
-                    PainQuestions(form: binding)
+            ZStack {
+                if isAsking {
+                    question.background(ForgeGround()).transition(.opacity)
+                } else {
+                    Moment(summary: SessionSummary(session, engine: engine), session: session) {
+                        // Without an injury there is nothing to rate, so the answer is one tap away.
+                        if form?.joints.isEmpty == true {
+                            MainButton(title: "Nothing hurts") { save() }
+                            QuietButton(title: "Something hurts") { isAsking = true }
+                        } else {
+                            MainButton(title: "Continue") { isAsking = true }
+                        }
+                    }
+                    .transition(.opacity)
                 }
-            } footer: {
-                let isAnswered = form?.isAnswered == true
-                MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let form { model.answer(.after(session), with: form) } }
-                    .disabled(!isAnswered)
-                QuietButton(title: "Not now") { model.putOff(.after(session)) }
             }
-            .onAppear { if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) } }
+            .animated(.settle, value: isAsking)
+            .onAppear {
+                model.player?.afterglow()
+                if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) }
+            }
+            .onDisappear { model.player?.close() }
         }
     }
-}
 
-/// The one thing to remember of this session, on a plate that is still hot.
-private struct DeedPlate: View {
-    let deed: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-            Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true)
-            Text(deed).role(.statement, .onEffort).frame(maxWidth: .infinity, alignment: .leading)
+    private var question: some View {
+        StepScreen(label: "Session over", title: "How do you feel now?", detail: "Your next session depends on your answer.") {
+            if let binding = Binding($form) { PainQuestions(form: binding) }
+        } footer: {
+            MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { save() }.disabled(form?.isAnswered != true)
+            QuietButton(title: "Not now") { model.putOff(.after(session)) }
         }
-        .foregroundStyle(ColorToken.onEffort.color)
-        .padding(Spacing.regular)
-        .background(ColorToken.effort.color, in: .rect(cornerRadius: Radius.card))
-        .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorToken.edge.color, lineWidth: 1) }
-        .accessibilityElement(children: .combine)
     }
+
+    private func save() { if let form { model.answer(.after(session), with: form) } }
 }
 
-/// Minutes, sets, exercises and landings, large.
-private struct Figures: View {
-    let summary: SessionSummary
+/// The week with today's blade, the one thing to remember, and the figure with what worked still glowing.
+private struct Moment<Footer: View>: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    let summary: SessionSummary
+    let session: Session
+    @ViewBuilder let footer: Footer
 
     var body: some View {
-        let list = [(summary.minutes, "Minutes"), (summary.sets, "Sets"), (summary.exercises, "Exercises"), (summary.landings, "Landings")]
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Spacing.small) {
-            ForEach(list, id: \.1) { (value, name) in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(value)").role(.number).monospacedDigit()
-                    Text(name).role(.small, .textQuiet)
+        // Large text needs the whole width, and then the figure has no place of its own.
+        let hasRoom = !typeSize.isAccessibilitySize
+        GeometryReader { space in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.regular) {
+                    VStack(alignment: .leading, spacing: Spacing.small) {
+                        Text("SESSION OVER").role(.label, .actionText).accessibilityLabel("Session over")
+                        Text(summary.title).role(.title).accessibilityAddTraits(.isHeader)
+                        Text(summary.detail).role(.body, .textQuiet)
+                    }
+                    if let home = model.home(now: .now) { WeekWingPicture(home: home, cooling: session.day.weekday) }
+                    HStack(alignment: .top, spacing: Spacing.medium) {
+                        VStack(alignment: .leading, spacing: Spacing.medium) {
+                            if let deed = summary.deed { Text(deed).role(.statement, .effort) }
+                            Text(summary.size).role(.bodyStrong, .textQuiet)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        if hasRoom {
+                            Color.clear
+                                .frame(minWidth: 128, maxWidth: 128, minHeight: 200, maxHeight: .infinity)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.player?.window = $0 }
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Spacing.regular)
-                .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.card))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(name)
-                .accessibilityValue("\(value)")
+                .padding(.horizontal, Spacing.regular)
+                .padding(.vertical, Spacing.large)
+                .frame(maxWidth: .infinity, minHeight: space.size.height, alignment: .topLeading)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .safeAreaInset(edge: .bottom) { Foot { footer } }
+        .background { if !hasRoom { ForgeGround() } }
     }
 }
 
@@ -293,12 +311,13 @@ struct CheckInView: View {
     @Environment(AppModel.self) private var model
     /// Kept while the screen fades away, when the question is no longer open.
     @State private var open: OpenCheckIn?
+    @State private var question = "How do you feel?"
     @State private var form: CheckInForm?
 
     var body: some View {
         StepScreen(
-            label: "Check-in", title: open?.question(today: LocalDay(.now, in: .current)) ?? "How do you feel?",
-            detail: "What you may do next depends on it."
+            label: "Check-in", title: question,
+            detail: "Your next session depends on your answer."
         ) {
             if let binding = Binding($form) { PainQuestions(form: binding) }
         } footer: {
@@ -310,6 +329,7 @@ struct CheckInView: View {
         .onAppear {
             guard open == nil, let record = model.state?.record, let found = model.openCheckIn else { return }
             (open, form) = (found, CheckInForm(for: record, after: found.sessions))
+            question = found.question(today: LocalDay(.now, in: .current), in: record)
         }
     }
 }
