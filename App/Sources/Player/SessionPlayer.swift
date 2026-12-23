@@ -159,8 +159,9 @@ final class SessionPlayer: NSObject {
             if let feel = played.cue.feel, speed == 1 { HapticPlayer.shared.play(feel.pulses) }
             voice.play(played.cue.sound(isVoiceOn: !isVoiceOff), played.cue.say, isSentence: played.cue.isSentence, quiet: played.quiet)
         }
-        // Someone who listens to the screen needs longer to find the button.
-        if undo?.wait(UIAccessibility.isVoiceOverRunning ? seconds / 3 : seconds) == false { undo = nil }
+        // The hand needs as long in a fast test as in real time, and someone who listens to the screen needs longer to find the button.
+        let real = speed > 0 ? seconds / speed : 0
+        if undo?.wait(UIAccessibility.isVoiceOverRunning ? real / 3 : real) == false { undo = nil }
         // A test picture shows how it looks once everything has settled, such as the heat in the steel.
         stage.show(director.shot(of: run, after: speed == 0 ? 1 : seconds, isTurned: isTurned), in: window, after: seconds)
         refresh()

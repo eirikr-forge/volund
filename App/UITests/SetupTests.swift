@@ -81,9 +81,11 @@ final class SetupTests: XCTestCase {
         press("Not now", in: app)
         XCTAssertTrue(app.buttons["Choose a folder"].waitForNonExistence(timeout: 10))
 
-        // Another one. Away for a moment, it goes on by itself.
+        // Another one, long enough for all that follows. Away for a moment, it goes on by itself.
         press("train", in: app)
         answerNoPain(in: app)
+        press("Time and energy", in: app)
+        press("25 minutes", in: app)
         press("Start", in: app)
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
         // A swipe skips, and one tap takes it back.
