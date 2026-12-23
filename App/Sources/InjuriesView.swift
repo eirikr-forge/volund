@@ -130,6 +130,9 @@ private struct InjurySheet: View {
                         }
                         // It also keeps its old height when the text size changes, so it is made anew.
                         .id(typeSize)
+                        // VoiceOver would read only "Optional": with a prompt, the field's own title is not its name.
+                        .accessibilityLabel("Your own words")
+                        .accessibilityIdentifier("own-words")
                         .padding(Spacing.regular)
                         .frame(minHeight: Spacing.tapTarget)
                         .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))

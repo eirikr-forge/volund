@@ -21,8 +21,9 @@ final class SetupTests: XCTestCase {
         XCTAssertFalse(app.buttons["Protect it"].isEnabled)
         press("Rebuild", in: app)
         // The Done key puts the keyboard away and adds no line.
-        let words = app.descendants(matching: .any)["Your own words"].firstMatch
-        XCTAssertTrue(words.waitForExistence(timeout: 10))
+        let words = app.descendants(matching: .any)["own-words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "the text box is missing")
+        XCTAssertEqual(words.label, "Your own words")
         words.tap()
         words.typeText("Rolled it\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
