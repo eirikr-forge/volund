@@ -44,7 +44,7 @@ struct ForgedRow: View {
             .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.control)
-                    .strokeBorder((isLit ? ColorToken.ember : .line).color, lineWidth: isLit ? 2 : Spacing.hairline)
+                    .strokeBorder((isLit ? ColorToken.action : .line).color, lineWidth: isLit ? 2 : Spacing.hairline)
             }
             .contentShape(.rect)
         }
@@ -68,7 +68,7 @@ struct ForgedRow: View {
         if isOn != nil {
             Image(systemName: isLit ? "flame.fill" : "circle")
                 .font(.system(size: min(state, 24)))
-                .foregroundStyle((isLit ? ColorToken.emberText : .edge).color)
+                .foregroundStyle((isLit ? ColorToken.actionText : .edge).color)
         }
     }
 
@@ -76,10 +76,10 @@ struct ForgedRow: View {
         Group {
             if symbol == PullUpMark.name { PullUpMark() } else { Image(systemName: symbol).resizable().scaledToFit() }
         }
-        .foregroundStyle((isLit ? ColorToken.emberText : .steel).color)
+        .foregroundStyle((isLit ? ColorToken.actionText : .steel).color)
         .frame(width: min(mark, 52), height: min(mark, 52))
         .frame(width: min(mark, 52) + Spacing.small)
-        .shadow(color: isLit ? ColorToken.ember.color.opacity(0.6) : .clear, radius: Spacing.small)
+        .shadow(color: isLit ? ColorToken.action.color.opacity(0.6) : .clear, radius: Spacing.small)
     }
 }
 
@@ -141,9 +141,9 @@ struct HeatBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(ColorToken.line.color)
                 Capsule()
-                    .fill(LinearGradient(colors: [ColorToken.emberText.color, ColorToken.ember.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [ColorToken.actionText.color, ColorToken.action.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(space.size.height, space.size.width * min(max(progress, 0), 1)))
-                    .shadow(color: ColorToken.ember.color.opacity(0.7), radius: Spacing.tight)
+                    .shadow(color: ColorToken.action.color.opacity(0.7), radius: Spacing.tight)
             }
         }
     }
@@ -185,7 +185,7 @@ struct NumberStepper: View {
         Button { move(amount) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(ColorToken.emberText.color)
+                .foregroundStyle(ColorToken.actionText.color)
                 .frame(width: Spacing.tapTarget, height: Spacing.tapTarget)
                 .background(ColorToken.raised.color, in: .circle)
                 .contentShape(.circle)

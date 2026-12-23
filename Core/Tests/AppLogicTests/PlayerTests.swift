@@ -100,6 +100,7 @@ import Testing
             var changes = 0
             while !run.isFinished {
                 let words = PlayerWords(run, engine: engine)
+                #expect(!words.beside.isEmpty && (words.mode == .work) == words.beside.hasPrefix(words.unit), "\(name): \(words.beside)")
                 if words != last { changes += 1 }
                 #expect(!words.title.isEmpty && !words.label.isEmpty && !words.timeLeft.isEmpty, "\(name)")
                 #expect(words.isInterval == (run.session.blocks[run.step.place.block].interval != nil))
@@ -175,6 +176,32 @@ import Testing
         Runs.go(&short) { $0.activeSeconds > 60 }
         short.finishHere()
         #expect(SessionSummary(short.session, engine: engine).title == "Saved")
+    }
+
+    /// One true sentence about what was done, for every session, and none when nothing was.
+    @Test func theEndNamesTheWorkThatWasDone() throws {
+        func item(_ id: String, _ dose: Dose, done: [Int]) -> WorkItem {
+            var item = WorkItem.example(id, engine: engine, dose: dose)
+            item.performed = done.map { SetResult(amount: $0, atTempo: true) }
+            return item
+        }
+        func deed(_ items: [WorkItem]) -> String? { SessionSummary(Session.example(items), engine: engine).deed }
+        let raise = Dose(sets: 3, amount: 10, unit: .reps), hold = Dose(sets: 3, amount: 45, unit: .seconds)
+        let calf = item("single-leg-calf-raise", raise, done: [10, 10, 8])
+        let name = try #require(engine.library["single-leg-calf-raise"]).name
+        #expect(calf.sides == 2 && deed([calf]) == "28 reps of \(PlayerWords.parts(of: name).title) on each side")
+        let floor = try #require(engine.library.exercises.first { $0.sides == 1 })
+        #expect(deed([item(floor.id, hold, done: [45, 45, 45]), item(calf.exerciseID, raise, done: [1])]) == "2 minutes 15 seconds of \(PlayerWords.parts(of: floor.name).title)")
+        #expect(deed([item(floor.id, hold, done: [60, 60])])?.hasPrefix("2 minutes of ") == true && deed([item(floor.id, hold, done: [1])])?.hasPrefix("1 second of ") == true)
+        #expect(deed([item(floor.id, hold, done: []), item(calf.exerciseID, raise, done: [0])]) == nil)
+        for (name, session) in Runs.all {
+            var run = Runs.run(session)
+            #expect(SessionSummary(run.session, engine: engine).deed == nil)
+            Runs.go(&run)
+            #expect(SessionSummary(run.session, engine: engine).deed != nil, "\(name)")
+        }
+        #expect(PlayerWords.parts(of: "Single-Leg Balance (Eyes Closed)") == ("Single-Leg Balance", "Eyes Closed"))
+        #expect(PlayerWords.parts(of: "Push-Up") == ("Push-Up", nil))
     }
 
     /// Saved often enough that a crash costs seconds, and never at every picture.

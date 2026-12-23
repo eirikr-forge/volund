@@ -38,6 +38,18 @@ final class FigureStage {
     private let floor = Entity()
     /// Turns with the camera, so the figure is lit the same from every side.
     private let rig = Entity()
+    /// The pictures round the figure, for each of the two looks of the iPhone.
+    private struct Scenery {
+        var curtain, floor, fade: UnlitMaterial?
+        /// From no shadow to the darkest one.
+        var shadows: [UnlitMaterial] = []
+    }
+
+    private var scenery: [Look: Scenery] = [:]
+    private var look = Look.dark
+    private var curtain: ModelEntity?
+    private var tiles: ModelEntity?
+    private var fade: ModelEntity?
     private var frame: CGRect?
     private var shownAngle = 0.0
     private var building: Task<Void, Never>?
@@ -66,6 +78,8 @@ final class FigureStage {
             fists[side] = await piece(mesh, "fist \(side)")
             fists[side]?.entity.isEnabled = false
         }
+        // What was warm before its piece was there is warmed again.
+        levels = [:]
     }
 
     private func piece(_ mesh: Mesh, _ name: String) async -> Piece? {
@@ -92,15 +106,15 @@ final class FigureStage {
 
     /// A strong light from the forge's roof, a warm one from the fire behind, and the glow of the room in the steel.
     private func lights() {
-        func light(_ color: UIColor, _ intensity: Float, from place: SIMD3<Float>) {
+        func light(_ color: StageColor, _ intensity: Float, from place: SIMD3<Float>) {
             let entity = Entity()
-            entity.components.set(DirectionalLightComponent(color: color, intensity: intensity))
+            entity.components.set(DirectionalLightComponent(color: color.color.uiColor, intensity: intensity))
             entity.look(at: .zero, from: place, relativeTo: nil)
             rig.addChild(entity)
         }
-        light(UIColor(red: 1, green: 0.96, blue: 0.92, alpha: 1), 2_600, from: SIMD3(1.0, 1.7, 1.4))
-        light(UIColor(red: 1, green: 0.55, blue: 0.30, alpha: 1), 2_200, from: SIMD3(-1.8, 1.1, -1.0))
-        light(UIColor(red: 0.72, green: 0.80, blue: 1, alpha: 1), 900, from: SIMD3(1.6, 0.5, -1.4))
+        light(.roofLight, 2_600, from: SIMD3(1.0, 1.7, 1.4))
+        light(.fireLight, 2_200, from: SIMD3(-1.8, 1.1, -1.0))
+        light(.windowLight, 900, from: SIMD3(1.6, 0.5, -1.4))
     }
 
     private func light(_ entity: Entity) {
@@ -114,45 +128,72 @@ final class FigureStage {
             component.inheritsRotation = true
             rig.components.set(component)
         }
-        let order = ModelSortGroup(depthPass: nil)
-        // The curtain: dark like every screen of the app, a little lighter at the top. It hangs behind everything the camera sees.
-        if let curtain = plane(width: 60, height: 60, Pictures.curtain, "curtain") {
-            curtain.position.z = -26
-            camera.addChild(curtain)
+        for look in Look.allCases {
+            var one = Scenery()
+            one.curtain = texture(Pictures.curtain(look), "curtain \(look)").map { Self.flat($0) }
+            one.floor = texture(Pictures.tile(look), "tile \(look)").map { Self.flat($0) }
+            one.fade = texture(Pictures.fade(look), "fade \(look)").map { Self.flat($0, opacity: 1) }
+            if let blob = texture(Pictures.blob(look), "blob \(look)") {
+                one.shadows = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
+            }
+            scenery[look] = one
         }
+        let order = ModelSortGroup(depthPass: nil)
+        // The curtain is the ground of every screen, a little lighter at the top. It hangs behind everything the camera sees.
+        let curtain = ModelEntity(mesh: .generatePlane(width: 60, height: 60))
+        curtain.position.z = -26
+        camera.addChild(curtain)
         // The floor is made of tiles, so it is easy to see when the figure walks and when a foot stands.
-        if let tiles = Pictures.tile.flatMap({ texture($0, "tile") }), let mesh = Self.floorMesh() {
-            let entity = ModelEntity(mesh: mesh, materials: [Self.flat(tiles)])
+        if let mesh = Self.floorMesh() {
+            let entity = ModelEntity(mesh: mesh)
             floor.addChild(entity)
+            tiles = entity
         }
         floor.position.y = -0.006
-        // It ends in the dark.
-        if let fade = Pictures.fade.flatMap({ texture($0, "fade") }) {
-            let entity = ModelEntity(mesh: .generatePlane(width: 7.2, depth: 7.2), materials: [Self.flat(fade, opacity: 1)])
-            entity.position.y = -0.005
-            entity.components.set(ModelSortGroupComponent(group: order, order: 0))
+        // It ends in the colour of the ground.
+        let fade = ModelEntity(mesh: .generatePlane(width: 7.2, depth: 7.2))
+        fade.position.y = -0.005
+        fade.components.set(ModelSortGroupComponent(group: order, order: 0))
+        root.addChild(fade)
+        let mesh = MeshResource.generatePlane(width: 2, depth: 2)
+        func shadow() -> ModelEntity {
+            let entity = ModelEntity(mesh: mesh)
+            entity.position.y = -0.004
+            entity.isEnabled = false
+            entity.components.set(ModelSortGroupComponent(group: order, order: 1))
             root.addChild(entity)
+            return entity
         }
-        if let blob = Pictures.blob.flatMap({ texture($0, "blob") }) {
-            shadowSteps = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
-            let mesh = MeshResource.generatePlane(width: 2, depth: 2)
-            func shadow() -> ModelEntity {
-                let entity = ModelEntity(mesh: mesh, materials: [shadowSteps[0]])
-                entity.position.y = -0.004
-                entity.components.set(ModelSortGroupComponent(group: order, order: 1))
-                root.addChild(entity)
-                return entity
-            }
-            for part in Part.all where part != .neck && part != .waist { shadows[part] = shadow() }
-            propShadows = [shadow(), shadow()]
-        }
+        for part in Part.all where part != .neck && part != .waist { shadows[part] = shadow() }
+        propShadows = [shadow(), shadow()]
+        (self.curtain, self.fade) = (curtain, fade)
+        hang()
     }
 
     private static let shadowLevels = 40
-    private var shadowSteps: [UnlitMaterial] = []
 
-    private func texture(_ picture: CGImage, _ name: String) -> TextureResource? {
-        try? TextureResource(image: picture, withName: name, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
+    /// Follows the iPhone from dark to light and back.
+    func dress(_ look: Look) {
+        guard look != self.look else { return }
+        self.look = look
+        hang()
+    }
+
+    /// Hangs up the pictures of the look. A picture that could not be made leaves its place empty.
+    private func hang() {
+        guard let now = scenery[look] else { return }
+        for (entity, material) in [(curtain, now.curtain), (tiles, now.floor), (fade, now.fade)] {
+            guard let entity else { continue }
+            entity.isEnabled = material != nil
+            if let material { entity.model?.materials = [material] }
+        }
+        // Every shadow takes its new picture the next time it is put down.
+        for entity in Array(shadows.values) + propShadows { entity.name = "" }
+    }
+
+    private func texture(_ picture: CGImage?, _ name: String) -> TextureResource? {
+        guard let picture else { return nil }
+        return try? TextureResource(image: picture, withName: name, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
     }
 
     /// Shows a picture in its own colours, whatever the light does.
@@ -161,11 +202,6 @@ final class FigureStage {
         material.color = .init(tint: .white, texture: .init(texture))
         if let opacity { material.blending = .transparent(opacity: .init(scale: opacity, texture: .init(texture))) }
         return material
-    }
-
-    private func plane(width: Float, height: Float, _ picture: CGImage?, _ name: String) -> ModelEntity? {
-        guard let texture = picture.flatMap({ texture($0, name) }) else { return nil }
-        return ModelEntity(mesh: .generatePlane(width: width, height: height), materials: [Self.flat(texture)])
     }
 
     /// Half-metre tiles, each with the whole picture on it.
@@ -321,7 +357,7 @@ final class FigureStage {
     }
 
     private func put(_ entity: ModelEntity, _ place: Vec, _ width: Double, _ length: Double, turn: Double, strength: Double) {
-        guard !shadowSteps.isEmpty else { return }
+        guard let steps = scenery[look]?.shadows, !steps.isEmpty else { return }
         let level = Int((min(max(strength, 0), 1) * Double(Self.shadowLevels)).rounded())
         if entity.isEnabled != (level > 0) { entity.isEnabled = level > 0 }
         guard level > 0 else { return }
@@ -330,7 +366,7 @@ final class FigureStage {
             translation: SIMD3(Float(place.x), -0.004, Float(place.z)))
         if entity.name != "\(level)" {
             entity.name = "\(level)"
-            entity.model?.materials = [shadowSteps[level]]
+            entity.model?.materials = [steps[level]]
         }
     }
 
@@ -370,9 +406,9 @@ final class FigureStage {
 
     private func models(of prop: Prop) -> [ModelComponent] {
         if let known = shapes[prop.kind] { return known }
-        let made = PropMesh.all(prop.unstretched).compactMap { mesh, color -> ModelComponent? in
+        let made = PropMesh.all(prop.unstretched).compactMap { mesh, stuff -> ModelComponent? in
             guard let resource = try? MeshResource.generate(from: [descriptor(mesh, prop.kind)]) else { return nil }
-            return ModelComponent(mesh: resource, materials: [prop.shape == .wall ? Steel.glass : Steel.tool(color)])
+            return ModelComponent(mesh: resource, materials: [prop.shape == .wall ? Steel.glass : Steel.tool(stuff)])
         }
         shapes[prop.kind] = made
         return made
@@ -388,6 +424,7 @@ final class FigureStage {
 /// The view the figure is seen in. It fills the screen, and there is only ever one of it.
 struct FigureView: View {
     let stage: FigureStage
+    @Environment(\.colorScheme) private var scheme
     @State private var watch: EventSubscription?
 
     var body: some View {
@@ -401,12 +438,13 @@ struct FigureView: View {
             watch = content.subscribe(to: SceneEvents.Update.self) { _ in stage.rendered() }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
+        .onChange(of: scheme, initial: true) { stage.dress(Look(scheme)) }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 }
 
-/// What the figure and its tools are made of. The colours are those the motions were checked with, given there in linear light.
+/// What the figure and its tools are made of. The colours are design tokens, the same the motions were checked with.
 @MainActor
 private enum Steel {
     static let levels = 40
@@ -421,50 +459,44 @@ private enum Steel {
         var material = PhysicallyBasedMaterial()
         switch zone {
         case .plate:
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(plate)), 0.75, 0.42)
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.plate)), 0.75, 0.42)
         case .muscle:
-            // Steel in the fire: first dull red, then orange, brighter with every set.
+            // Steel in the fire: brighter with every set.
             let heat = Float(level) / Float(levels)
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(plate + (hot - plate) * heat)), .init(floatLiteral: 0.75 - 0.45 * heat), 0.42)
-            material.emissiveColor = .init(color: color(SIMD3(1, 0.20 + 0.12 * heat, 0.03)))
+            let warm = StageColor.plate.color.mixed(with: StageColor.hot.color, Double(heat)).uiColor
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm), .init(floatLiteral: 0.75 - 0.45 * heat), 0.42)
+            material.emissiveColor = .init(color: color(.hotGlow))
             material.emissiveIntensity = 1.1 * heat * heat
-        case .bearing: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(SIMD3(0.07, 0.05, 0.06))), 0.3, 0.5)
-        case .seam: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(SIMD3(0.05, 0.03, 0.04))), 0.1, 0.8)
+        case .bearing: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.bearing)), 0.3, 0.5)
+        case .seam: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.seam)), 0.1, 0.8)
         case .visor:
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(SIMD3(1, 0.55, 0.2))), 0.0, 0.4)
-            material.emissiveColor = .init(color: color(SIMD3(1, 0.42, 0.10)))
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.visor)), 0.0, 0.4)
+            material.emissiveColor = .init(color: color(.visorGlow))
             material.emissiveIntensity = 1.6
         }
         made[key] = material
         return material
     }
 
-    static func tool(_ base: SIMD3<Float>) -> PhysicallyBasedMaterial {
+    static func tool(_ stuff: Stuff) -> PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
-        (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(base * 1.6)), 0.15, 0.6)
+        (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.of(stuff))), 0.15, 0.6)
         return material
     }
 
     /// A wall one can see the figure through.
     static let glass: PhysicallyBasedMaterial = {
         var material = PhysicallyBasedMaterial()
-        (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(SIMD3(0.5, 0.42, 0.44))), 0.0, 0.9)
+        (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.glass)), 0.0, 0.9)
         material.blending = .transparent(opacity: 0.16)
         return material
     }()
 
-    private static let plate = SIMD3<Float>(0.42, 0.46, 0.53)
-    private static let hot = SIMD3<Float>(0.95, 0.24, 0.05)
-
-    private static func color(_ linear: SIMD3<Float>) -> UIColor {
-        func value(_ light: Float) -> CGFloat { CGFloat(pow(min(max(light, 0), 1), 1 / 2.2)) }
-        return UIColor(red: value(linear.x), green: value(linear.y), blue: value(linear.z), alpha: 1)
-    }
+    private static func color(_ color: StageColor) -> UIColor { color.color.uiColor }
 }
 
 /// The few pictures the stage needs, drawn here.
 private enum Pictures {
-    private static let ground = ColorToken.ground.dark
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
     private static func draw(_ width: Int, _ height: Int, _ paint: (CGContext) -> Void) -> CGImage? {
@@ -482,27 +514,28 @@ private enum Pictures {
     }
 
     /// Light from above, as on every screen, and flat from the middle down.
-    static var curtain: CGImage? {
-        draw(16, 1_024) { context in
+    static func curtain(_ look: Look) -> CGImage? {
+        let (ground, top) = (color(ColorToken.ground.color(look)), color(ColorToken.groundTop.color(look)))
+        return draw(16, 1_024) { context in
             context.drawLinearGradient(
-                gradient([(0, color(ground)), (0.56, color(ground)), (0.80, color(ColorToken.groundTop.dark)), (1, color(ColorToken.groundTop.dark))]), start: .zero,
-                end: CGPoint(x: 0, y: 1_024), options: [])
+                gradient([(0, ground), (0.56, ground), (0.80, top), (1, top)]), start: .zero, end: CGPoint(x: 0, y: 1_024), options: [])
         }
     }
 
-    static var tile: CGImage? {
+    static func tile(_ look: Look) -> CGImage? {
         draw(256, 256) { context in
-            context.setFillColor(color(RGB(0x1C0D13)))
+            context.setFillColor(color(ColorToken.floor.color(look)))
             context.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
-            context.setStrokeColor(color(RGB(0x3A2029)))
+            context.setStrokeColor(color(ColorToken.floorLine.color(look)))
             context.setLineWidth(4)
             context.stroke(CGRect(x: 0, y: 0, width: 256, height: 256))
         }
     }
 
     /// Clear in the middle, the colour of the ground towards the edge.
-    static var fade: CGImage? {
-        draw(512, 512) { context in
+    static func fade(_ look: Look) -> CGImage? {
+        let ground = ColorToken.ground.color(look)
+        return draw(512, 512) { context in
             let middle = CGPoint(x: 256, y: 256)
             context.drawRadialGradient(
                 gradient([(0, color(ground, 0)), (0.18, color(ground, 0.05)), (0.45, color(ground, 0.72)), (0.70, color(ground)), (1, color(ground))]),
@@ -510,12 +543,12 @@ private enum Pictures {
         }
     }
 
-    static var blob: CGImage? {
-        draw(128, 128) { context in
+    static func blob(_ look: Look) -> CGImage? {
+        let shadow = ColorToken.shadow.color(look)
+        return draw(128, 128) { context in
             let middle = CGPoint(x: 64, y: 64)
-            let black = RGB(0x050102)
             context.drawRadialGradient(
-                gradient([(0, color(black, 0.95)), (0.35, color(black, 0.72)), (0.7, color(black, 0.2)), (1, color(black, 0))]), startCenter: middle, startRadius: 0,
+                gradient([(0, color(shadow, 0.95)), (0.35, color(shadow, 0.72)), (0.7, color(shadow, 0.2)), (1, color(shadow, 0))]), startCenter: middle, startRadius: 0,
                 endCenter: middle, endRadius: 64, options: [])
         }
     }
@@ -525,9 +558,10 @@ private enum Pictures {
     static var surroundings: CGImage? {
         draw(1_024, 512) { context in
             context.drawLinearGradient(
-                gradient([(0, color(RGB(0x1A0B0D))), (0.45, color(RGB(0x3A2A2E))), (0.55, color(RGB(0x55494F))), (1, color(RGB(0x9A95A0)))]), start: .zero,
+                gradient([(0, color(StageColor.mirrorFloor.color)), (0.45, color(StageColor.mirrorLow.color)), (0.55, color(StageColor.mirrorHigh.color)), (1, color(StageColor.mirrorRoof.color))]), start: .zero,
                 end: CGPoint(x: 0, y: 512), options: [])
-            func lamp(_ x: Double, _ y: Double, _ radius: Double, _ stretch: Double, _ tint: RGB) {
+            func lamp(_ x: Double, _ y: Double, _ radius: Double, _ stretch: Double, _ place: StageColor) {
+                let tint = place.color
                 // Drawn three times, so it runs on over the seam of the picture.
                 for turn in [-1_024.0, 0, 1_024] {
                     context.saveGState()
@@ -539,10 +573,10 @@ private enum Pictures {
                     context.restoreGState()
                 }
             }
-            lamp(512, 420, 80, 2.6, RGB(0xFFFFFF))
-            lamp(190, 270, 90, 0.7, RGB(0xFF8A45))
-            lamp(850, 290, 110, 0.45, RGB(0xC8DAFF))
-            lamp(30, 330, 60, 1.2, RGB(0xFFE0C8))
+            lamp(512, 420, 80, 2.6, .mirrorLamp)
+            lamp(190, 270, 90, 0.7, .mirrorFire)
+            lamp(850, 290, 110, 0.45, .mirrorWindow)
+            lamp(30, 330, 60, 1.2, .mirrorDoor)
         }
     }
 }

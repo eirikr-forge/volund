@@ -15,7 +15,7 @@ struct StepScreen<Content: View, Footer: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.regular) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
-                    Text(label.uppercased()).role(.label, .emberText).accessibilityLabel(label)
+                    Text(label.uppercased()).role(.label, .actionText).accessibilityLabel(label)
                     Text(title).role(.title).accessibilityAddTraits(.isHeader)
                     if let detail { Text(detail).role(.body, .textQuiet) }
                 }
@@ -35,7 +35,7 @@ struct StepScreen<Content: View, Footer: View>: View {
                         // The size stays: a larger arrow would only take room from the question.
                         Image(systemName: "chevron.backward")
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(ColorToken.emberText.color)
+                            .foregroundStyle(ColorToken.actionText.color)
                             .frame(width: Spacing.tapTarget, height: Spacing.tapTarget)
                             .contentShape(.rect)
                     }
@@ -95,7 +95,7 @@ extension View {
 /// The one thing to do next.
 ///
 /// While it is closed it is cold iron, and its word can still be read.
-struct EmberButton: View {
+struct MainButton: View {
     let title: String
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
@@ -106,11 +106,11 @@ struct EmberButton: View {
             action()
         } label: {
             Text(title)
-                .role(.action, isEnabled ? .onEmber : .textQuiet)
+                .role(.action, isEnabled ? .onAction : .textQuiet)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
                 .padding(.horizontal, Spacing.regular)
-                .background((isEnabled ? ColorToken.ember : .raised).color, in: .rect(cornerRadius: Radius.control))
+                .background((isEnabled ? ColorToken.action : .raised).color, in: .rect(cornerRadius: Radius.control))
         }
         .buttonStyle(PressedStyle())
         .animated(.glow, value: isEnabled)
@@ -128,7 +128,7 @@ struct QuietButton: View {
             action()
         } label: {
             Text(title)
-                .role(.action, .emberText)
+                .role(.action, .actionText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
         }

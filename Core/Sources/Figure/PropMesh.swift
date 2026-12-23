@@ -1,22 +1,20 @@
 import Foundation
 
-/// The things the figure uses, in the prop's own frame. Each comes with its colour.
-public enum PropMesh {
-    public static let wood = SIMD3<Float>(0.13, 0.09, 0.085)
-    public static let iron = SIMD3<Float>(0.16, 0.17, 0.20)
-    public static let rubber = SIMD3<Float>(0.75, 0.52, 0.22)
-    public static let stone = SIMD3<Float>(0.085, 0.045, 0.055)
+/// What a tool is made of. How that looks is decided with all other colours, in the design tokens.
+public enum Stuff: CaseIterable, Sendable { case wood, iron, rubber, stone }
 
-    public static func all(_ prop: Prop) -> [(Mesh, SIMD3<Float>)] {
+/// The things the figure uses, in the prop's own frame. Each comes with what it is made of.
+public enum PropMesh {
+    public static func all(_ prop: Prop) -> [(Mesh, Stuff)] {
         switch prop.shape {
-        case .box(let size): [(Mesh(box(size)), wood)]
-        case .cushion(let size): [(Mesh(pillow(size)), wood)]
-        case .wedge(let width, let depth, let height): [(Mesh(wedge(width, depth, height)), wood)]
-        case .wall: [(Mesh(box(Vec(1.5, 2.2, 0.04)).moved { $0 - Vec(0, 0, 0.02) }), stone)]
-        case .dumbbell: [(Mesh(dumbbell), iron)]
-        case .bar(let length): [(Mesh(tube([Vec(-length / 2, 0, 0), Vec(length / 2, 0, 0)], radius: 0.014)), iron)]
-        case .band(let length): [(Mesh(tube([.zero, Vec(0, 0, length)], radius: 0.007)), rubber)]
-        case .rope(let width, let depth): [(Mesh(tube(rope(width: width, depth: depth), radius: 0.005)), rubber)]
+        case .box(let size): [(Mesh(box(size)), .wood)]
+        case .cushion(let size): [(Mesh(pillow(size)), .wood)]
+        case .wedge(let width, let depth, let height): [(Mesh(wedge(width, depth, height)), .wood)]
+        case .wall: [(Mesh(box(Vec(1.5, 2.2, 0.04)).moved { $0 - Vec(0, 0, 0.02) }), .stone)]
+        case .dumbbell: [(Mesh(dumbbell), .iron)]
+        case .bar(let length): [(Mesh(tube([Vec(-length / 2, 0, 0), Vec(length / 2, 0, 0)], radius: 0.014)), .iron)]
+        case .band(let length): [(Mesh(tube([.zero, Vec(0, 0, length)], radius: 0.007)), .rubber)]
+        case .rope(let width, let depth): [(Mesh(tube(rope(width: width, depth: depth), radius: 0.005)), .rubber)]
         }
     }
 

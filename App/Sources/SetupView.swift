@@ -14,7 +14,7 @@ struct SetupView: View {
                     StepScreen(label: "Setup", title: topic.title, detail: topic.detail) {
                         TopicView(topic: topic, state: state, editor: editor)
                     } footer: {
-                        EmberButton(title: "Done") { self.topic = nil }
+                        MainButton(title: "Done") { self.topic = nil }
                     }
                     .id(topic)
                     .transition(.opacity)
@@ -74,7 +74,7 @@ private struct TopicView: View {
             ReminderPicker(time: state.settings.reminder) { model.setReminder($0) }
         case .rope:
             if let lock = editor.ropeLock(in: state) {
-                NoteCard(symbol: "lock.fill", title: "Closed", text: lock)
+                NoteCard(symbol: "lock.fill", tint: .steel, title: "Closed", text: lock)
             } else {
                 RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
             }
@@ -118,7 +118,7 @@ private struct NewInjurySheet: View {
                 StartingPhaseList(chosen: $phase)
                 OwnWordsField(text: $label)
             } footer: {
-                EmberButton(title: "Protect it") {
+                MainButton(title: "Protect it") {
                     guard let phase else { return }
                     model.edit { $0.add(joint, phase, label: label, in: &$1) }
                     dismiss()
@@ -170,7 +170,7 @@ private struct KnownInjurySheet: View {
                         Text("It can go from this list once every test up to return to sport is passed.").role(.small, .textQuiet)
                     }
                 } footer: {
-                    EmberButton(title: "Save") { save(region) }
+                    MainButton(title: "Save") { save(region) }
                     QuietButton(title: "Cancel") { dismiss() }
                 }
                 .sheetEdge()
@@ -195,7 +195,7 @@ private struct AskRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
             Image(systemName: ask.isMet ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle((ask.isMet ? ColorToken.emberText : .edge).color)
+                .foregroundStyle((ask.isMet ? ColorToken.actionText : .edge).color)
                 .accessibilityLabel(ask.isMet ? "Done" : "Open")
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 Text(ask.task).role(.body)

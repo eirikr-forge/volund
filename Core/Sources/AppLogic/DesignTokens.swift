@@ -1,9 +1,17 @@
+import Figure
 import Foundation
 
 // The look of the app, defined once. Plain values, so contrast is tested without a screen.
 //
-// The world is a forge. Heat means work: steel is cold until the user acts, then it glows. Gold belongs to the story
-// (the name, the verse, the maker) and to nothing else.
+// The world is a forge. Steel is cold until the user acts, then it glows. Four colours have one meaning each: `action` is
+// what can be pressed or is chosen, `effort` is work being done and work that is finished, `caution` is pain or a warning,
+// and `gold` is the story (the name, the verse, the maker). No state is told by its colour alone.
+//
+// Every colour of the app is in this file, also those of the 3D figure, its lights and its floor. A new palette is a change
+// here and in the pictures: the icon, the emblem and the launch ground.
+
+/// The two ways the iPhone can be set.
+public enum Look: CaseIterable, Hashable, Sendable { case dark, light }
 
 /// One colour as red, green and blue, 0...1.
 public struct RGB: Hashable, Sendable {
@@ -14,6 +22,18 @@ public struct RGB: Hashable, Sendable {
         green = Double(hex >> 8 & 0xFF) / 255
         blue = Double(hex & 0xFF) / 255
     }
+
+    /// From the amount of light, as a renderer counts it.
+    public init(linear: SIMD3<Float>) {
+        func value(_ light: Float) -> Double { pow(Double(min(max(light, 0), 1)), 1 / 2.2) }
+        (red, green, blue) = (value(linear.x), value(linear.y), value(linear.z))
+    }
+
+    /// The amount of light, as a renderer counts it.
+    public var linear: SIMD3<Float> { SIMD3(Float(pow(red, 2.2)), Float(pow(green, 2.2)), Float(pow(blue, 2.2))) }
+
+    /// On the way to another colour: 0 is this one, 1 the other.
+    public func mixed(with other: RGB, _ share: Double) -> RGB { RGB(linear: linear + (other.linear - linear) * Float(share)) }
 
     /// As WCAG 2 defines it.
     var luminance: Double {
@@ -36,52 +56,69 @@ public enum ColorToken: String, CaseIterable, Sendable {
     /// Thin lines that only decorate, and the edges of controls, which have to be seen.
     case line, edge
     case text, textQuiet
-    /// The main button and the words on it.
-    case ember, onEmber
+    /// What can be pressed or is chosen, and the words on it.
+    case action, onAction
     /// Small words that act or point.
-    case emberText
+    case actionText
+    /// Work being done and work that is finished, and the words on it. A fill only, always with an edge round it: on a light
+    /// ground it is too pale to stand alone.
+    case effort, onEffort
     /// The story only.
     case gold
     /// Locked or at rest.
     case steel
-    /// Something to look at before going on.
+    /// Pain, and what to look at before going on. Never effort, and never a set that was left out.
     case caution
+    /// Under the 3D figure: the tiles, the lines between them, and its shadow.
+    case floor, floorLine, shadow
+
+    public func color(_ look: Look) -> RGB { look == .dark ? dark : light }
 
     public var dark: RGB {
         switch self {
-        case .ground: RGB(0x12060A)
-        case .groundTop: RGB(0x351019)
-        case .surface: RGB(0x24121A)
-        case .raised: RGB(0x331C25)
-        case .line: RGB(0x4A2D37)
-        case .edge: RGB(0x9A7580)
-        case .text: RGB(0xFBF3EE)
-        case .textQuiet: RGB(0xCDB9B7)
-        case .ember: RGB(0xF4622A)
-        case .onEmber: RGB(0x1A0508)
-        case .emberText: RGB(0xFFA066)
-        case .gold: RGB(0xE8C77E)
-        case .steel: RGB(0xAAB4C5)
-        case .caution: RGB(0xFFC04A)
+        case .ground: RGB(0x0A1428)
+        case .groundTop: RGB(0x14284D)
+        case .surface: RGB(0x152340)
+        case .raised: RGB(0x1E3054)
+        case .line: RGB(0x2E4269)
+        case .edge: RGB(0x7C93BD)
+        case .text: RGB(0xF4F8FF)
+        case .textQuiet: RGB(0xB9C8E2)
+        case .action: RGB(0x3D9BFF)
+        case .onAction: RGB(0x04101F)
+        case .actionText: RGB(0x86C1FF)
+        case .effort: RGB(0xFFB52E)
+        case .onEffort: RGB(0x1F1200)
+        case .gold: RGB(0xEBCB85)
+        case .steel: RGB(0xA9BAD6)
+        case .caution: RGB(0xFF9A8A)
+        case .floor: RGB(0x0E1A33)
+        case .floorLine: RGB(0x24375F)
+        case .shadow: RGB(0x03060D)
         }
     }
 
     public var light: RGB {
         switch self {
-        case .ground: RGB(0xF4F1EE)
+        case .ground: RGB(0xF3F7FC)
         case .groundTop: RGB(0xFFFFFF)
         case .surface: RGB(0xFFFFFF)
-        case .raised: RGB(0xF1EAE6)
-        case .line: RGB(0xDDD2CC)
-        case .edge: RGB(0x8C7378)
-        case .text: RGB(0x1A0B10)
-        case .textQuiet: RGB(0x5F484D)
-        case .ember: RGB(0xB5341A)
-        case .onEmber: RGB(0xFFFFFF)
-        case .emberText: RGB(0x9C2C14)
-        case .gold: RGB(0x755510)
-        case .steel: RGB(0x4D5667)
-        case .caution: RGB(0x7A4F00)
+        case .raised: RGB(0xE8F0FA)
+        case .line: RGB(0xCFDBEA)
+        case .edge: RGB(0x64789A)
+        case .text: RGB(0x0D1B33)
+        case .textQuiet: RGB(0x465976)
+        case .action: RGB(0x1560D4)
+        case .onAction: RGB(0xFFFFFF)
+        case .actionText: RGB(0x1152B8)
+        case .effort: RGB(0xFFB52E)
+        case .onEffort: RGB(0x1F1200)
+        case .gold: RGB(0x6F5310)
+        case .steel: RGB(0x4A5D7C)
+        case .caution: RGB(0xB3261E)
+        case .floor: RGB(0xE3EBF5)
+        case .floorLine: RGB(0xC6D4E6)
+        case .shadow: RGB(0x5B6E8E)
         }
     }
 
@@ -89,39 +126,106 @@ public enum ColorToken: String, CaseIterable, Sendable {
     static let textPairs: [(ColorToken, [ColorToken])] = [
         (.text, [.ground, .groundTop, .surface, .raised]),
         (.textQuiet, [.ground, .groundTop, .surface, .raised]),
-        (.emberText, [.ground, .groundTop, .surface, .raised]),
+        (.actionText, [.ground, .groundTop, .surface, .raised]),
         (.gold, [.ground, .groundTop, .surface]),
         (.steel, [.ground, .groundTop, .surface, .raised]),
         (.caution, [.ground, .groundTop, .surface, .raised]),
-        (.onEmber, [.ember]),
+        (.onAction, [.action]),
+        (.onEffort, [.effort]),
     ]
     static let edgePairs: [(ColorToken, [ColorToken])] = [
         (.edge, [.ground, .groundTop, .surface, .raised]),
-        (.ember, [.ground, .groundTop, .surface]),
+        (.action, [.ground, .groundTop, .surface]),
     ]
 }
 
-/// Forged metal, from white-hot at the root to cold at the tip. The same in dark and light, as real metal is.
+/// Forged metal, from the root to the tip. The same in dark and light, as real metal is.
 public struct GradientStop: Hashable, Sendable {
     public let place: Double
     public let color: RGB
 }
 
 public enum Metal: CaseIterable, Sendable {
-    /// Steel that rests, cooled from the root outward as on the app icon.
-    case cooled
-    /// Steel at work: today, or something chosen.
-    case blazing
-    /// Cold steel, for what is not chosen or not open.
+    /// Cold steel, for what rests or is not chosen.
     case cold
+    /// Steel in the fire, blue-hot: today, or something chosen.
+    case blazing
+    /// Work that is done.
+    case finished
+
+    /// The light along an edge, and the groove down the middle.
+    public static let shine = RGB(0xFFFFFF)
+    public static let groove = RGB(0x000000)
+
+    /// What it throws on the ground around it. Nil for cold steel.
+    public var glow: ColorToken? {
+        switch self {
+        case .cold: nil
+        case .blazing: .action
+        case .finished: .effort
+        }
+    }
 
     public var stops: [GradientStop] {
         let list: [(Double, UInt32)] = switch self {
-        case .cooled: [(0.27, 0xFFF6CF), (0.36, 0xFFC04A), (0.48, 0xF4622A), (0.60, 0xB52A2C), (0.72, 0x7A4A5C), (0.85, 0xAAB4C5), (1, 0xF1F5FA)]
-        case .blazing: [(0.28, 0xFFFFFF), (0.62, 0xFFE38A), (1, 0xFFB02E)]
-        case .cold: [(0, 0x59637A), (0.5, 0x8C98AC), (1, 0xB9C3D2)]
+        case .blazing: [(0.28, 0xFFFFFF), (0.50, 0xC4E3FF), (0.75, 0x5FB0FF), (1, 0x2F8CF5)]
+        case .finished: [(0.28, 0xFFF3D6), (0.62, 0xFFCF6E), (1, 0xFFB52E)]
+        case .cold: [(0, 0x4A5F85), (0.5, 0x7F94B8), (1, 0xB4C4DE)]
         }
         return list.map { GradientStop(place: $0.0, color: RGB($0.1)) }
+    }
+}
+
+/// The 3D figure and the forge it stands in. The same in dark and light, as real metal is.
+public enum StageColor: CaseIterable, Sendable {
+    /// Its armour, its joints and the gaps between the plates.
+    case plate, bearing, seam
+    /// The slit it looks through, and the light that comes out of it.
+    case visor, visorGlow
+    /// A muscle at work, and the light it gives.
+    case hot, hotGlow
+    /// Its tools, and a wall one can see through.
+    case wood, iron, rubber, stone, glass
+    /// The light from the roof, from the fire behind it, and from the window.
+    case roofLight, fireLight, windowLight
+    /// What the steel mirrors, from the floor up to the roof, and the bright places in it.
+    case mirrorFloor, mirrorLow, mirrorHigh, mirrorRoof, mirrorLamp, mirrorFire, mirrorWindow, mirrorDoor
+
+    public var color: RGB {
+        switch self {
+        case .plate: RGB(0xA9B7CE)
+        case .bearing: RGB(0x3A4660)
+        case .seam: RGB(0x2C3750)
+        case .visor: RGB(0x9AD0FF)
+        case .visorGlow: RGB(0x5FB0FF)
+        case .hot: RGB(0xFFB52E)
+        case .hotGlow: RGB(0xFF9A1F)
+        case .wood: RGB(0x64728E)
+        case .iron: RGB(0x8994A8)
+        case .rubber: RGB(0x4DA3FF)
+        case .stone: RGB(0x4A5A78)
+        case .glass: RGB(0xB4C2DA)
+        case .roofLight: RGB(0xF2F7FF)
+        case .fireLight: RGB(0x6FB4FF)
+        case .windowLight: RGB(0xC9DAFF)
+        case .mirrorFloor: RGB(0x0B1326)
+        case .mirrorLow: RGB(0x24304A)
+        case .mirrorHigh: RGB(0x46536E)
+        case .mirrorRoof: RGB(0x95A0B5)
+        case .mirrorLamp: RGB(0xFFFFFF)
+        case .mirrorFire: RGB(0x6FB4FF)
+        case .mirrorWindow: RGB(0xC8DAFF)
+        case .mirrorDoor: RGB(0xDCEBFF)
+        }
+    }
+
+    public static func of(_ stuff: Stuff) -> StageColor {
+        switch stuff {
+        case .wood: .wood
+        case .iron: .iron
+        case .rubber: .rubber
+        case .stone: .stone
+        }
     }
 }
 
@@ -163,6 +267,8 @@ public enum TypeRole: CaseIterable, Sendable {
     case verse
     /// Large figures.
     case number
+    /// In the player, read from two metres away: the exercise, and the few words beside the number.
+    case farTitle, far
 
     public enum Face: String, CaseIterable, Sendable {
         case storyRegular = "CormorantGaramond-Medium"
@@ -185,7 +291,7 @@ public enum TypeRole: CaseIterable, Sendable {
         case .verse: .storyItalic
         case .body, .small: .plain
         case .bodyStrong, .label: .plainMedium
-        case .action, .number: .plainStrong
+        case .action, .number, .farTitle, .far: .plainStrong
         }
     }
 
@@ -201,6 +307,8 @@ public enum TypeRole: CaseIterable, Sendable {
         case .label: 12
         case .verse: 23
         case .number: 34
+        case .farTitle: 34
+        case .far: 24
         }
     }
 
@@ -215,6 +323,7 @@ public enum TypeRole: CaseIterable, Sendable {
         case .label: .caption
         case .verse: .title2
         case .number: .title
+        case .farTitle, .far: .largeTitle
         }
     }
 

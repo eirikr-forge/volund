@@ -76,7 +76,7 @@ private struct TestSheet: View {
                     }
                 }
             } footer: {
-                EmberButton(title: "Save") { save() }
+                MainButton(title: "Save") { save() }
                 QuietButton(title: "Cancel") { dismiss() }
             }
             .sheetEdge()

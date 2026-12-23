@@ -22,7 +22,7 @@ struct HomeView: View {
                 }
                 WeekWingPicture(home: home).padding(.top, Spacing.large)
             } footer: {
-                EmberButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                MainButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
                 QuietButton(title: "Setup") { model.show(.setup) }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }
@@ -31,7 +31,7 @@ struct HomeView: View {
     }
 }
 
-/// The same wing as in the setup, as a picture of this week: done days glow, today is in the fire, rest days are cold.
+/// The same wing as in the setup, as a picture of this week: done days are finished work, today is in the fire, the rest is cold.
 private struct WeekWingPicture: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let home: HomeToday
@@ -43,7 +43,7 @@ private struct WeekWingPicture: View {
         ZStack {
             ForEach(wing.blades, id: \.day) { entry in
                 let state = home.week[entry.day] ?? .rest
-                BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state), glows: state == .done || state == .today,
+                BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state),
                           metalOpacity: state == .rest ? 0.55 : 1, showsName: namesFit)
             }
             WingHub(count: home.sessionsThisWeek)
@@ -63,21 +63,22 @@ private struct WeekWingPicture: View {
     private func metal(_ state: HomeToday.BladeState) -> Metal {
         switch state {
         case .rest, .planned: .cold
-        case .today: .cooled
-        case .done: .blazing
+        case .today: .blazing
+        case .done: .finished
         }
     }
 }
 
 struct NoteCard: View {
     let symbol: String
+    var tint = ColorToken.caution
     let title: String
     let text: String
 
     var body: some View {
         Card {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-                Image(systemName: symbol).foregroundStyle(ColorToken.caution.color).accessibilityHidden(true)
+                Image(systemName: symbol).foregroundStyle(tint.color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     Text(title).role(.bodyStrong)
                     Text(text).role(.small, .textQuiet)

@@ -18,6 +18,8 @@ public struct PlayerWords: Hashable, Sendable {
     public var label: String
     /// The exercise. In a rest, the one that comes next.
     public var title: String
+    /// Which form of it, from the brackets in its name: "Eyes Closed".
+    public var variant: String?
     /// "Left side". Nil when both work at once.
     public var side: String?
     /// The number that matters now: reps done, or seconds left.
@@ -37,7 +39,7 @@ public struct PlayerWords: Hashable, Sendable {
         let exercise = engine.library[item.exerciseID]
         let seconds = Int(run.remaining.rounded(.up))
         isInterval = block.interval != nil
-        title = exercise?.name ?? item.exerciseID
+        (title, variant) = PlayerWords.parts(of: exercise?.name ?? item.exerciseID)
         side = step.side.map { $0 == .left ? "Left side" : "Right side" }
         timeLeft = SessionOutline.clock(run.secondsLeft)
         let place: String = if let round = block.interval {
@@ -70,9 +72,22 @@ public struct PlayerWords: Hashable, Sendable {
         isLastSeconds = mode == .countingIn || (mode != .held && mode != .finished && run.remaining <= 3 && (!step.kind.isWork || item.dose.unit == .seconds))
     }
 
+    /// The large words beside the number: what is counted during work, and what is happening at any other time. Nobody has to
+    /// tell from a colour whether to move.
+    public var beside: String {
+        switch mode {
+        case .getReady: "Get ready"
+        case .work: unit
+        case .rest: "Rest"
+        case .switchSides: "Switch sides"
+        case .countingIn: "Get set"
+        case .held, .finished: ""
+        }
+    }
+
     /// The same for VoiceOver, in one sentence.
     public var spoken: String {
-        [label, title, side, mode == .held || mode == .finished ? nil : "\(number) \(unit)", line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        [label, title, variant, side, mode == .held || mode == .finished ? nil : "\(number) \(unit)", line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Why it stands still, the strongest reason first.
@@ -82,15 +97,20 @@ public struct PlayerWords: Hashable, Sendable {
         return "Paused"
     }
 
+    /// "Single-Leg Balance (Eyes Closed)" is a short name and its form, so the name can be large.
+    static func parts(of name: String) -> (title: String, variant: String?) {
+        guard name.hasSuffix(")"), let open = name.range(of: " (") else { return (name, nil) }
+        return (String(name[..<open.lowerBound]), String(name[open.upperBound...].dropLast()))
+    }
+
     private static func join(_ dose: String, _ cue: String?) -> String { [dose, cue].compactMap { $0 }.joined(separator: " · ") }
 }
 
 /// Where the rep stands, for the light that moves with it. Read anew for every picture.
 public struct TempoLight: Hashable, Sendable {
-    /// "Down", "Hold", "Up".
-    public var word: String
-    /// Seconds left of this part, counted down.
-    public var seconds: Int
+    public enum Way: Hashable, Sendable { case down, still, up }
+
+    public var way: Way
     /// 1 at the end of the effort, 0 at the end of the way back.
     public var height: Double
 
@@ -102,8 +122,11 @@ public struct TempoLight: Hashable, Sendable {
         let into = run.elapsed.truncatingRemainder(dividingBy: rhythm.seconds)
         guard let part = rhythm.part(at: into) else { return nil }
         let share = min(1, max(0, (into - part.start) / part.seconds))
-        word = part.word
-        seconds = max(1, Int((part.end - into).rounded(.up)))
+        way = switch part.part {
+        case .eccentric: .down
+        case .pauseBottom, .pauseTop: .still
+        case .concentric: .up
+        }
         height = switch part.part {
         case .eccentric: 1 - eased(share)
         case .pauseBottom: 0

@@ -9,6 +9,10 @@ extension RGB {
     var uiColor: UIColor { UIColor(red: red, green: green, blue: blue, alpha: 1) }
 }
 
+extension Look {
+    init(_ scheme: ColorScheme) { self = scheme == .light ? .light : .dark }
+}
+
 extension ColorToken {
     var color: Color {
         let (dark, light) = (dark.uiColor, light.uiColor)

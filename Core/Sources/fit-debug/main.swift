@@ -15,7 +15,7 @@ let usage = """
       fit-debug export json|tests|sets [options]  The same, printed as a file.
       fit-debug validate              Check the bundled data and list what each phase allows.
       fit-debug locks [options]       Print every locked exercise and what unlocks it.
-      fit-debug art week|body         One of the app's drawings, as an SVG file.
+      fit-debug art week|body         One of the app's drawings, as an SVG file. Add --light.
       fit-debug figure ids folder     The figure in each exercise (ids with commas between, or all), as a picture for each.
 
     Options:
@@ -49,6 +49,7 @@ struct Options {
     var style = SessionStyle.full
     var subject: String?
     var usual: Int?
+    var isLight = false
     var isReady = false
     var choices = WorkoutChoices()
     var hasWarmUp = true
@@ -65,6 +66,7 @@ struct Options {
             if name == "--help" { print(usage); exit(0) }
             if name == "--mobility" { style = .mobilityOnly; continue }
             if name == "--quiet" { choices.isQuiet = true; continue }
+            if name == "--light" { isLight = true; continue }
             if name == "--ready" { isReady = true; continue }
             if name == "--no-warmup" { hasWarmUp = false; continue }
             guard let value = rest.popFirst() else { fail("\(name) needs a value") }
@@ -227,7 +229,7 @@ func describe(_ goal: ProgramGoal) -> String {
 switch options.command {
 case "art":
     let joints = Set([options.joint].compactMap { $0 })
-    guard let drawing = Art.svg(options.subject, days: [.monday, .wednesday, .friday], joints: joints, isDark: true) else {
+    guard let drawing = Art.svg(options.subject, days: [.monday, .wednesday, .friday], joints: joints, isDark: !options.isLight) else {
         fail("Choose a drawing: week or body")
     }
     print(drawing)

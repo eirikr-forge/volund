@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A session while it runs: only what matters at this moment. `RootView` has the figure behind it.
 ///
-/// It is always dark, like a forge at night, so the figure is lit the same whatever the iPhone is set to.
+/// It is read from the floor and from across the room, so it has few words, and they are large. The voice says the rest.
 struct PlayerView: View {
     @Environment(AppModel.self) private var model
     let player: SessionPlayer
@@ -20,14 +20,13 @@ struct PlayerView: View {
                 VStack(spacing: 0) {
                     PlayerHead(face: face)
                     stage
-                    PlayerWordsView(words: face.words).stopsAndGoesOn(player)
+                    PlayerWordsView(words: face.words, isVoiceOff: player.isVoiceOff).stopsAndGoesOn(player)
                     PlayerButtons(isWork: face.isWork, swap: { swap() }, pause: { player.pause() }, skip: { player.skip() })
                 }
                 .transition(.opacity)
             }
         }
         .animated(.settle, value: isHeld)
-        .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .sheet(isPresented: $isSwapping) { SwapSheet(player: player) }
@@ -84,18 +83,19 @@ private struct PlayerHead: View {
             HStack(spacing: Spacing.medium) {
                 HeatLine(progress: face.progress).frame(height: 5)
                 Text(face.words.timeLeft)
-                    .role(.small, .textQuiet)
+                    .role(.bodyStrong, .textQuiet)
                     .monospacedDigit()
                     .accessibilityLabel("Time left")
                     .accessibilityValue(face.words.timeLeft)
             }
             .frame(minHeight: Spacing.large)
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(face.words.label.uppercased()).role(.label, .emberText).lineLimit(1).minimumScaleFactor(0.4)
-                Text(face.words.title).role(.title).lineLimit(2).minimumScaleFactor(0.6)
+                Text(face.words.label).role(.bodyStrong, .textQuiet).lineLimit(1).minimumScaleFactor(0.4)
+                // "Step-Up" stays on one line.
+                Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(2).minimumScaleFactor(0.6)
                     .id(face.words.title)
                     .transition(.opacity)
-                if let side = face.words.side { Text(side).role(.bodyStrong, .steel) }
+                if let form { Text(form).role(.far, .actionText).lineLimit(1).minimumScaleFactor(0.5) }
             }
             // It is read out together with the number.
             .accessibilityHidden(true)
@@ -106,7 +106,13 @@ private struct PlayerHead: View {
         .padding(.bottom, Spacing.large)
         .background { Shade(isTop: true) }
         .animated(.settle, value: face.words.title)
-        .animated(.settle, value: face.words.side)
+        .animated(.settle, value: form)
+    }
+
+    /// "Left side · Eyes Closed"
+    private var form: String? {
+        let parts = [face.words.side, face.words.variant].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -124,23 +130,29 @@ private struct Shade: View {
     }
 }
 
-/// The number of the moment, as large as it can be. In a round of intervals it is read from across the room.
+/// The number of the moment on its plate, as large as it can be. In a round of intervals it is read from across the room.
 private struct PlayerWordsView: View {
     let words: PlayerWords
+    let isVoiceOff: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.tight) {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
             if words.isInterval {
-                number.frame(maxWidth: .infinity)
+                VStack(spacing: Spacing.small) {
+                    // In a round only the number stands there: everybody knows it is seconds.
+                    if words.mode != .work { Text(words.beside).role(.far).lineLimit(1).minimumScaleFactor(0.6) }
+                    NumberPlate(words: words, size: 208)
+                }
+                .frame(maxWidth: .infinity)
             } else {
-                HStack(alignment: .lastTextBaseline, spacing: Spacing.medium) {
-                    number
-                    Text(words.unit).role(.action, .textQuiet).padding(.bottom, Spacing.small)
+                HStack(spacing: Spacing.regular) {
+                    NumberPlate(words: words, size: 128)
+                    Text(words.beside).role(.far).lineLimit(2).minimumScaleFactor(0.6)
                 }
             }
-            if let line = words.line {
-                Text(line).role(.body, .text).lineLimit(typeSize.isAccessibilitySize ? 2 : 3).minimumScaleFactor(0.7)
+            if let line {
+                Text(line).role(.action).lineLimit(typeSize.isAccessibilitySize ? 2 : 3).minimumScaleFactor(0.7)
                     .id(line)
                     .transition(.opacity)
                     .frame(maxWidth: .infinity, alignment: words.isInterval ? .center : .leading)
@@ -151,7 +163,7 @@ private struct PlayerWordsView: View {
         .padding(.horizontal, Spacing.regular)
         .padding(.top, Spacing.regular)
         .background { Shade(isTop: false) }
-        .animated(.settle, value: words.line)
+        .animated(.settle, value: line)
         // One sentence for all of it, with the exercise from the top of the screen.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words.spoken)
@@ -159,29 +171,41 @@ private struct PlayerWordsView: View {
         .accessibilityIdentifier("now")
     }
 
-    private var number: some View {
+    /// During the work the voice says how. It is written only when the voice is off.
+    private var line: String? { words.mode == .work && !isVoiceOff ? nil : words.line }
+}
+
+/// Work fills the plate with heat. A rest is an open plate, and its last three seconds fill it with the colour of what is about
+/// to happen. The words beside it say the same, so nobody has to tell the colours apart.
+private struct NumberPlate: View {
+    let words: PlayerWords
+    let size: Double
+
+    var body: some View {
+        let look = look
         // The size is part of the drawing: it is far larger than any text size, and must not push the figure off the screen.
-        let size = words.isInterval ? 212.0 : 104
-        return Text("\(words.number)")
-            .font(.custom(TypeRole.Face.plainStrong.rawValue, fixedSize: size))
+        Text("\(words.number)")
+            // Three digits are smaller, so the plate stays as wide and leaves room for the words beside it.
+            .font(.custom(TypeRole.Face.plainStrong.rawValue, fixedSize: words.number > 99 ? size * 0.7 : size))
             .monospacedDigit()
-            .foregroundStyle(color)
+            .foregroundStyle(look.front.color)
             .contentTransition(.numericText(countsDown: words.mode != .work || words.isInterval))
             .animated(.strike, value: words.number)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             // The face has much room above and below its digits.
             .frame(height: size * 0.78)
-            .shadow(color: words.mode == .work ? ColorToken.ember.color.opacity(0.45) : .clear, radius: Spacing.medium)
+            .padding(.vertical, Spacing.small)
+            .padding(.horizontal, Spacing.regular)
+            .frame(minWidth: size * 1.1)
+            .background(look.fill.color, in: .rect(cornerRadius: Radius.card))
+            .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorToken.edge.color, lineWidth: 2) }
+            .animated(.settle, value: look.fill)
     }
 
-    /// Heat means work, cold steel means rest.
-    private var color: Color {
-        switch words.mode {
-        case .work: ColorToken.emberText.color
-        case .countingIn: ColorToken.caution.color
-        default: words.isLastSeconds ? ColorToken.caution.color : ColorToken.steel.color
-        }
+    private var look: (fill: ColorToken, front: ColorToken) {
+        if words.isLastSeconds && words.mode != .work { return (.action, .onAction) }
+        return words.mode == .work ? (.effort, .onEffort) : (.surface, .text)
     }
 }
 
@@ -200,6 +224,7 @@ private struct PlayerButtons: View {
                     .foregroundStyle(ColorToken.text.color)
                     .frame(maxWidth: .infinity, minHeight: 72)
                     .background(ColorToken.raised.color, in: .capsule)
+                    .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
                     .contentShape(.capsule)
             }
             .buttonStyle(PressedStyle())
@@ -216,9 +241,10 @@ private struct PlayerButtons: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(ColorToken.emberText.color)
+                .foregroundStyle(ColorToken.actionText.color)
                 .frame(width: 64, height: 64)
                 .background(ColorToken.surface.color, in: .circle)
+                .overlay { Circle().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
                 .contentShape(.circle)
         }
         .buttonStyle(PressedStyle())
@@ -226,33 +252,39 @@ private struct PlayerButtons: View {
     }
 }
 
-/// A bead that glides along a rod in step with the rep: down on the way down, up on the way up.
+/// A bead that glides along a rod in step with the rep: down on the way down, up on the way up. Its arrow says which way.
 private struct TempoRod: View {
     let rod: SessionPlayer.Rod
-    private static let length = 168.0
+    private static let length = 184.0, bead = 40.0
 
     var body: some View {
         if let light = rod.light {
-            VStack(spacing: Spacing.small) {
-                ZStack(alignment: .bottom) {
-                    Capsule().fill(ColorToken.line.color).frame(width: 5, height: Self.length)
-                    Circle()
-                        .fill(ColorToken.emberText.color)
-                        .frame(width: 18, height: 18)
-                        .shadow(color: ColorToken.ember.color, radius: Spacing.small)
-                        .offset(y: -(Self.length - 18) * light.height)
-                }
-                Text(light.word).role(.small, .text).lineLimit(1).fixedSize().frame(width: 58)
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            ZStack(alignment: .bottom) {
+                Capsule().fill(ColorToken.edge.color).frame(width: 6, height: Self.length)
+                Image(systemName: symbol(light.way))
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(ColorToken.onEffort.color)
+                    .frame(width: Self.bead, height: Self.bead)
+                    .background(ColorToken.effort.color, in: .circle)
+                    .overlay { Circle().strokeBorder(ColorToken.edge.color, lineWidth: 2) }
+                    .offset(y: -(Self.length - Self.bead) * light.height)
             }
             .allowsHitTesting(false)
             // The voice and the hand give the same rhythm.
             .accessibilityHidden(true)
         }
     }
+
+    private func symbol(_ way: TempoLight.Way) -> String {
+        switch way {
+        case .down: "arrow.down"
+        case .still: "pause.fill"
+        case .up: "arrow.up"
+        }
+    }
 }
 
-/// How much of something is done: iron in the fire.
+/// How much of something is done.
 struct HeatLine: View {
     let progress: Double
 
@@ -261,9 +293,9 @@ struct HeatLine: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(ColorToken.line.color)
                 Capsule()
-                    .fill(LinearGradient(colors: [ColorToken.emberText.color, ColorToken.ember.color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [ColorToken.actionText.color, ColorToken.action.color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(space.size.height, space.size.width * min(max(progress, 0), 1)))
-                    .shadow(color: ColorToken.ember.color.opacity(0.7), radius: Spacing.tight)
+                    .shadow(color: ColorToken.action.color.opacity(0.7), radius: Spacing.tight)
             }
         }
         .animated(.glow, value: progress)
@@ -286,15 +318,15 @@ private struct HeldView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.regular) {
                         VStack(alignment: .leading, spacing: Spacing.small) {
-                            Text(words.label.uppercased()).role(.label, .emberText).accessibilityLabel(words.label)
+                            Text(words.label.uppercased()).role(.label, .actionText).accessibilityLabel(words.label)
                             Text(words.title).role(.title).accessibilityAddTraits(.isHeader)
                             Text(detail(words)).role(.body, .textQuiet)
                         }
                         .padding(.bottom, Spacing.small)
                         if player.face.isCold {
-                            EmberButton(title: "Finish here") { player.finishHere() }
+                            MainButton(title: "Finish here") { player.finishHere() }
                         } else {
-                            EmberButton(title: "Go on") { player.goOn() }.stopsAndGoesOn(player)
+                            MainButton(title: "Go on") { player.goOn() }.stopsAndGoesOn(player)
                             ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap)
                             ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { player.skipExercise() }
                             ForgedRow(symbol: player.isVoiceOff ? "speaker.slash.fill" : "speaker.wave.2.fill", title: "Voice", detail: player.isVoiceOff ? "Off" : "On", isOn: !player.isVoiceOff) {

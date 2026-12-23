@@ -187,6 +187,20 @@ import Testing
             }
         }
         #expect(abs(RGB(0xFFFFFF).contrast(with: RGB(0x000000)) - 21) < 0.001)
+        // Every colour of a word is in the list, and every blade stands out from the ground it lies on or has a light edge.
+        let tested = Set(ColorToken.textPairs.map(\.0))
+        #expect(tested.isSuperset(of: [.text, .textQuiet, .actionText, .onAction, .onEffort, .gold, .steel, .caution]))
+    }
+
+    /// Mixing in light is what the glow of the figure is made of.
+    @Test func coloursAreMixedAsLight() {
+        let (black, white) = (RGB(0x000000), RGB(0xFFFFFF))
+        #expect(black.mixed(with: white, 0) == black && black.mixed(with: white, 1) == white)
+        #expect(abs(black.mixed(with: white, 0.5).red - 0.73) < 0.01)
+        for color in ColorToken.allCases.flatMap({ [$0.color(.dark), $0.color(.light)] }) + StageColor.allCases.map(\.color) {
+            let back = RGB(linear: color.linear)
+            #expect(abs(back.red - color.red) < 0.001 && abs(back.green - color.green) < 0.001 && abs(back.blue - color.blue) < 0.001)
+        }
     }
 
     @Test func gradientsRunFromRootToTip() {

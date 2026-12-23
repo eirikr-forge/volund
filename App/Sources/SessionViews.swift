@@ -50,9 +50,9 @@ private struct SessionRow: View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             Text(row.name).role(.bodyStrong)
             Text([row.dose, row.tempo].filter { !$0.isEmpty }.joined(separator: " · "))
-                .role(.small, .emberText)
+                .role(.small, .actionText)
                 .accessibilityLabel([row.spokenDose, row.tempo].filter { !$0.isEmpty }.joined(separator: ", "))
-            if let swap = row.swap { Text(swap).role(.small, .caution) }
+            if let swap = row.swap { Text(swap).role(.small, .steel) }
             ForEach(row.reasons, id: \.self) { Text($0).role(.small, .textQuiet) }
             if showsLoads, !row.loads.isEmpty { Text("Loads: " + row.loads.joined(separator: ", ")).role(.small, .steel) }
         }

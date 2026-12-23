@@ -58,7 +58,7 @@ private struct BodyFigureView: View {
                     context.stroke(outline, with: .color(ColorToken.ground.dark.color), lineWidth: 1.5)
                     if !plate.ridge.isEmpty {
                         context.stroke(
-                            Path(plate.ridge, closed: false, from: BodyFigure.size, in: rect), with: .color(.white.opacity(0.45)),
+                            Path(plate.ridge, closed: false, from: BodyFigure.size, in: rect), with: .color(Metal.shine.color.opacity(0.45)),
                             style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                     }
                 }
@@ -93,11 +93,11 @@ private struct Bearing: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(isHot ? ColorToken.ember.dark.color : ColorToken.ground.dark.color)
+            Circle().fill(isHot ? ColorToken.caution.dark.color : ColorToken.ground.dark.color)
             Circle().strokeBorder(ColorToken.steel.dark.color, lineWidth: 3)
-            Circle().fill(isHot ? .white : ColorToken.edge.dark.color).scaleEffect(0.4)
+            Circle().fill(isHot ? Metal.shine.color : ColorToken.edge.dark.color).scaleEffect(0.4)
         }
-        .shadow(color: isHot ? ColorToken.ember.dark.color : .clear, radius: Spacing.small)
+        .shadow(color: isHot ? ColorToken.caution.dark.color : .clear, radius: Spacing.small)
     }
 }
 
@@ -134,7 +134,7 @@ private struct InjurySheet: View {
                     Text("The limits for this joint are careful training defaults, not medical advice.").role(.small, .textQuiet)
                 }
             } footer: {
-                EmberButton(title: "Protect it") { save() }.disabled(phase == nil)
+                MainButton(title: "Protect it") { save() }.disabled(phase == nil)
                 if model.draft.injury(at: joint) != nil {
                     QuietButton(title: "It no longer hurts") {
                         model.draft.removeInjury(at: joint)

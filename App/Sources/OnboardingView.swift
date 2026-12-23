@@ -40,7 +40,7 @@ struct OnboardingView: View {
         } footer: {
             if let problem = model.saveProblem { Text(problem).role(.small, .caution) }
             if waits, let problem { Text(problem).role(.small, .caution) }
-            EmberButton(title: action(step)) {
+            MainButton(title: action(step)) {
                 if step == .notice { model.draft.noticeReadOn = .now }
                 if step == .ready { model.finishOnboarding() } else { model.goOn() }
             }
@@ -64,7 +64,7 @@ private struct NoticeStep: View {
         Card {
             ForEach(Notice.points, id: \.self) { point in
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-                    Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(ColorToken.emberText.color).accessibilityHidden(true)
+                    Image(systemName: "diamond.fill").font(.caption2).foregroundStyle(ColorToken.actionText.color).accessibilityHidden(true)
                     Text(point).role(.body)
                 }
             }

@@ -1,3 +1,4 @@
+import AppLogic
 import Core
 import Figure
 import Foundation
@@ -33,12 +34,13 @@ enum Render {
     }
 
     static func color(_ zone: Zone, _ working: Set<Muscle>, _ helping: Set<Muscle>) -> SIMD3<Float> {
-        switch zone {
-        case .plate: SIMD3(0.42, 0.46, 0.53)
-        case .bearing: SIMD3(0.07, 0.05, 0.06)
-        case .seam: SIMD3(0.05, 0.03, 0.04)
-        case .visor: SIMD3(1.0, 0.55, 0.2)
-        case .muscle(let muscle): working.contains(muscle) ? SIMD3(0.95, 0.24, 0.05) : helping.contains(muscle) ? SIMD3(0.60, 0.33, 0.24) : SIMD3(0.42, 0.46, 0.53)
+        let plate = StageColor.plate.color
+        return switch zone {
+        case .plate: plate.linear
+        case .bearing: StageColor.bearing.color.linear
+        case .seam: StageColor.seam.color.linear
+        case .visor: StageColor.visor.color.linear
+        case .muscle(let muscle): plate.mixed(with: StageColor.hot.color, working.contains(muscle) ? 1 : helping.contains(muscle) ? 0.35 : 0).linear
         }
     }
 
@@ -46,7 +48,7 @@ enum Render {
     static func draw(_ pose: Pose, fists: Both<Bool>, size: Int, angle: Double, centre: Vec, reach: Double, working: Set<Muscle>, helping: Set<Muscle>) -> Picture {
         let scale = 2
         let side = size * scale
-        var colors = Array(repeating: SIMD3<Float>(0.012, 0.004, 0.006), count: side * side)
+        var colors = Array(repeating: ColorToken.ground.dark.linear, count: side * side)
         var depth = Array(repeating: Float.infinity, count: side * side)
         let turn = angle * .pi / 180
         let toEye = Vec(sin(turn), 0.10, cos(turn)).unit()
@@ -101,7 +103,7 @@ enum Render {
         for x in -8..<8 {
             for z in -8..<8 {
                 let (a, b) = (Double(x) * 0.25 + (centre.x * 4).rounded() / 4, Double(z) * 0.25 + (centre.z * 4).rounded() / 4)
-                let base: SIMD3<Float> = (x + z + 100) % 2 == 0 ? SIMD3(0.050, 0.026, 0.032) : SIMD3(0.035, 0.016, 0.022)
+                let base: SIMD3<Float> = ((x + z + 100) % 2 == 0 ? ColorToken.floorLine : .floor).dark.linear
                 quad(Vec(a, 0, b), Vec(a, 0, b + 0.25), Vec(a + 0.25, 0, b + 0.25), Vec(a + 0.25, 0, b), base)
             }
         }
@@ -118,12 +120,13 @@ enum Render {
             }
         }
         for prop in pose.props {
-            for (mesh, base) in PropMesh.all(prop) {
+            for (mesh, stuff) in PropMesh.all(prop) {
+                let base = StageColor.of(stuff).color.linear
                 let points = mesh.points.map { prop.frame(Vec($0)) }
                 let normals = mesh.normals.map { prop.frame.rotation(Vec($0)) }
                 for face in 0..<mesh.zones.count {
                     let (a, b, c) = (Int(mesh.corners[face * 3]), Int(mesh.corners[face * 3 + 1]), Int(mesh.corners[face * 3 + 2]))
-                    triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], prop.shape == .wall ? base * 5 : base, gloss: 0.1, isGlass: prop.shape == .wall)
+                    triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], prop.shape == .wall ? base * 3 : base, gloss: 0.1, isGlass: prop.shape == .wall)
                 }
             }
         }

@@ -93,6 +93,28 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Session over"].waitForExistence(timeout: 20))
         press("Not now", in: app)
         XCTAssertTrue(app.buttons["How do you feel now?"].waitForExistence(timeout: 10), "the question waits on the home screen")
+
+        // Later an answer changes. A new tool takes three taps from the home screen, and a new injury five.
+        press("Setup", in: app)
+        press("Tools", in: app)
+        XCTAssertFalse(app.buttons["Resistance band"].isSelected)
+        press("Resistance band", in: app)
+        XCTAssertTrue(app.buttons["Resistance band"].isSelected)
+        press("Done", in: app)
+        press("What hurts", in: app)
+        press("Right knee", in: app)
+        XCTAssertFalse(app.buttons["Protect it"].isEnabled)
+        press("Rebuild", in: app)
+        press("Protect it", in: app)
+        press("Done", in: app)
+        // Kept, and asked about before the next session.
+        app.terminate()
+        app.launch()
+        press("train", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["Right knee"].firstMatch.waitForExistence(timeout: 10), "the new injury is not asked about")
+        press("Back", in: app)
+        press("Setup", in: app)
+        XCTAssertEqual(app.buttons["Tools"].value as? String, "Dumbbell, Resistance band")
     }
 
     /// Nothing is answered before the user does it.

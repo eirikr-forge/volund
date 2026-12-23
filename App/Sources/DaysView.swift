@@ -51,7 +51,7 @@ private struct BladeButton: View {
 
     var body: some View {
         Button(action: action) {
-            BladeView(blade: blade, label: label, day: day, metal: isOn ? .blazing : .cold, glows: isOn)
+            BladeView(blade: blade, label: label, day: day, metal: isOn ? .blazing : .cold)
                 .contentShape(.interaction, WingShape(points: WeekWing.wedge(of: day)))
         }
         .buttonStyle(.plain)
@@ -66,11 +66,11 @@ struct BladeView: View {
     let label: DrawingPoint
     let day: Weekday
     let metal: Metal
-    let glows: Bool
     var metalOpacity = 1.0
     var showsName = true
 
     var body: some View {
+        let glows = metal.glow != nil
         GeometryReader { space in
             let rect = CGRect(origin: .zero, size: space.size)
             let scale = Double(space.size.width) / WeekWing.size.width
@@ -79,10 +79,15 @@ struct BladeView: View {
                 ZStack {
                     Path(blade.outline, closed: true, from: WeekWing.size, in: rect)
                         .fill(RadialGradient(gradient: metal.gradient, center: hub, startRadius: 0, endRadius: WeekWing.reach * scale))
-                        .shadow(color: glows ? ColorToken.ember.color.opacity(0.7) : .clear, radius: Spacing.medium)
+                        .shadow(color: metal.glow?.color.opacity(0.7) ?? .clear, radius: Spacing.medium)
                     Path(blade.outline, closed: true, from: WeekWing.size, in: rect).stroke(ColorToken.ground.dark.color, lineWidth: 1.5)
-                    Path(blade.rib, closed: false, from: WeekWing.size, in: rect).stroke(.black.opacity(0.28), lineWidth: 1.5)
-                    Path(blade.edge, closed: false, from: WeekWing.size, in: rect).stroke(.white.opacity(glows ? 0.95 : 0.5), lineWidth: 1.5)
+                    Path(blade.rib, closed: false, from: WeekWing.size, in: rect).stroke(Metal.groove.color.opacity(0.28), lineWidth: 1.5)
+                    Path(blade.edge, closed: false, from: WeekWing.size, in: rect).stroke(Metal.shine.color.opacity(glows ? 0.95 : 0.5), lineWidth: 1.5)
+                    // A finished day also has a mark, so nobody has to tell two colours apart.
+                    if metal == .finished {
+                        Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(ColorToken.onEffort.color)
+                            .position(x: blade.middle.x * scale, y: blade.middle.y * scale)
+                    }
                 }
                 // Only the metal fades on a rest day. The name stays easy to read.
                 .opacity(metalOpacity)

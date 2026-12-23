@@ -3,7 +3,7 @@ import Foundation
 
 /// What the home screen says today, worked out from the record alone.
 public struct HomeToday: Hashable, Sendable {
-    /// How a day's blade looks. Heat means work: planned is warm, done glows, a rest day is cold steel.
+    /// How a day's blade looks: rest and planned days are cold steel, today is in the fire, a finished day keeps its heat.
     public enum BladeState: Hashable, Sendable {
         case rest, planned, today, done
     }

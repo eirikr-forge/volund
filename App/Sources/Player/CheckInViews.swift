@@ -134,7 +134,7 @@ struct StartView: View {
                 PainQuestions(form: binding.form)
                 Card {
                     LevelBar(
-                        title: "Energy", range: 1...5, tint: .emberText, words: CheckInForm.word(forEnergy: binding.wrappedValue.form.energy),
+                        title: "Energy", range: 1...5, tint: .actionText, words: CheckInForm.word(forEnergy: binding.wrappedValue.form.energy),
                         value: binding.wrappedValue.form.energy
                     ) { binding.wrappedValue.form.energy = $0 }
                 }
@@ -143,7 +143,7 @@ struct StartView: View {
             }
         } footer: {
             let isAnswered = start?.form.isAnswered == true
-            EmberButton(title: "Start") { begin() }.disabled(!isAnswered)
+            MainButton(title: "Start") { begin() }.disabled(!isAnswered)
             QuietButton(title: "Back") { model.show(.home) }
         }
         .onAppear { if start == nil, let record = model.state?.record { start = SessionStart(for: record) } }
@@ -171,11 +171,11 @@ struct StartView: View {
                         start.wrappedValue.length = length
                     } label: {
                         VStack(spacing: 0) {
-                            Text("\(length.minutes)").role(.action, isOn ? .onEmber : .text)
-                            Text("min").role(.small, isOn ? .onEmber : .textQuiet)
+                            Text("\(length.minutes)").role(.action, isOn ? .onAction : .text)
+                            Text("min").role(.small, isOn ? .onAction : .textQuiet)
                         }
                         .frame(maxWidth: .infinity, minHeight: 60)
-                        .background((isOn ? ColorToken.ember : .surface).color, in: .rect(cornerRadius: Radius.control))
+                        .background((isOn ? ColorToken.action : .surface).color, in: .rect(cornerRadius: Radius.control))
                         .contentShape(.rect)
                     }
                     .buttonStyle(PressedStyle())
@@ -230,6 +230,7 @@ struct FinishView: View {
         if let engine = model.engine {
             let summary = SessionSummary(session, engine: engine)
             StepScreen(label: "Session over", title: summary.title, detail: summary.detail) {
+                if let deed = summary.deed { DeedPlate(deed: deed) }
                 Figures(summary: summary)
                 if let binding = Binding($form) {
                     Text("How do you feel now?").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
@@ -237,12 +238,29 @@ struct FinishView: View {
                 }
             } footer: {
                 let isAnswered = form?.isAnswered == true
-                EmberButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let form { model.answer(.after(session), with: form) } }
+                MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let form { model.answer(.after(session), with: form) } }
                     .disabled(!isAnswered)
                 QuietButton(title: "Not now") { model.putOff(.after(session)) }
             }
             .onAppear { if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) } }
         }
+    }
+}
+
+/// The one thing to remember of this session, on a plate that is still hot.
+private struct DeedPlate: View {
+    let deed: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+            Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true)
+            Text(deed).role(.far, .onEffort).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(ColorToken.onEffort.color)
+        .padding(Spacing.regular)
+        .background(ColorToken.effort.color, in: .rect(cornerRadius: Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -256,7 +274,7 @@ private struct Figures: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Spacing.small) {
             ForEach(list, id: \.1) { (value, name) in
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(value)").role(.number, .emberText).monospacedDigit()
+                    Text("\(value)").role(.number).monospacedDigit()
                     Text(name).role(.small, .textQuiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -285,7 +303,7 @@ struct CheckInView: View {
             if let binding = Binding($form) { PainQuestions(form: binding) }
         } footer: {
             let isAnswered = form?.isAnswered == true
-            EmberButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let open, let form { model.answer(open, with: form) } }
+            MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let open, let form { model.answer(open, with: form) } }
                 .disabled(!isAnswered)
             QuietButton(title: "Not now") { model.putOff(open) }
         }

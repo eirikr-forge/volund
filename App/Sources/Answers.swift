@@ -61,7 +61,7 @@ struct RopePicker: View {
             // The rope lies on the ground at 0 and swings higher with every minute.
             RopeArc(height: Double(minutes) / Double(range.upperBound))
                 .stroke(
-                    LinearGradient(colors: [ColorToken.steel.color, ColorToken.emberText.color, ColorToken.steel.color], startPoint: .leading, endPoint: .trailing),
+                    LinearGradient(colors: [ColorToken.steel.color, ColorToken.actionText.color, ColorToken.steel.color], startPoint: .leading, endPoint: .trailing),
                     style: StrokeStyle(lineWidth: 7, lineCap: .round))
                 .frame(height: 150)
                 .padding(.horizontal, Spacing.large)
@@ -141,7 +141,7 @@ struct AnswerRow: View {
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: "pencil").foregroundStyle(ColorToken.emberText.color)
+                Image(systemName: "pencil").foregroundStyle(ColorToken.actionText.color)
             }
             .padding(.horizontal, Spacing.regular)
             .padding(.vertical, Spacing.medium)

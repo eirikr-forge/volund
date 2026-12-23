@@ -15,7 +15,7 @@ struct OpeningView: View {
                         .scaledToFit()
                         .frame(maxWidth: min(emblem, Double(space.size.width) * 0.6))
                         .clipShape(.rect(cornerRadius: Radius.card * 2, style: .continuous))
-                        .shadow(color: ColorToken.ember.color.opacity(0.35), radius: Spacing.regular)
+                        .shadow(color: ColorToken.action.color.opacity(0.35), radius: Spacing.regular)
                         .accessibilityHidden(true)
                     VStack(spacing: Spacing.small) {
                         MakersName()
@@ -42,7 +42,7 @@ struct OpeningView: View {
         }
         .safeAreaInset(edge: .top) { Color.clear.frame(height: 0).background(TopLight()) }
         .safeAreaInset(edge: .bottom) {
-            Foot { EmberButton(title: "Begin") { model.goOn() } }
+            Foot { MainButton(title: "Begin") { model.goOn() } }
         }
     }
 }

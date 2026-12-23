@@ -40,12 +40,11 @@ final class ScreenTests: XCTestCase {
         return app
     }
 
-    /// - Parameter isPlayer: the player looks the same in dark and light, so it is checked once. It draws the figure first.
+    /// - Parameter isPlayer: it draws the figure first, and a swipe would skip.
     @MainActor private func check(_ screen: String, sheet: Bool = false, topic: String? = nil, isPlayer: Bool = false, pages: Int = 30) throws {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
-        try XCTSkipIf(isPlayer && look != "dark", "The player is always dark.")
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, largeText: largeText)
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
@@ -106,6 +105,11 @@ final class ScreenTests: XCTestCase {
                 // in words that grow. The buttons for the length grow as well, but stand in other places then, and Xcode loses them.
                 if issue.auditType == .dynamicType, let label = issue.element?.label, label == "min" || Int(label) != nil {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | drawn") { _ in }
+                    return true
+                }
+                // Letters in the picture that Xcode has no element for: words that fade out under the foot of a page that scrolls.
+                if issue.auditType == .elementDetection, issue.element == nil, foot.exists {
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | under the foot") { _ in }
                     return true
                 }
                 if issue.auditType == .contrast || issue.auditType == .textClipped {

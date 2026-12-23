@@ -9,7 +9,7 @@ struct VolundApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .tint(ColorToken.emberText.color)
+                .tint(ColorToken.actionText.color)
         }
     }
 }
@@ -21,16 +21,8 @@ struct RootView: View {
     var body: some View {
         ZStack {
             ForgeGround()
-            // Behind the start screen already, so that everything is drawn once before the session begins. The ground is dark here
-            // too, so the words can be read before the figure is there.
-            if model.screen == .start || model.screen == .player {
-                ZStack {
-                    ForgeGround()
-                    FigureView(stage: .shared)
-                }
-                .environment(\.colorScheme, .dark)
-                .transition(.opacity)
-            }
+            // Behind the start screen already, so that everything is drawn once before the session begins.
+            if model.screen == .start || model.screen == .player { FigureView(stage: .shared).transition(.opacity) }
             switch model.screen {
             case .onboarding: OnboardingView().transition(.opacity)
             case .home: HomeView().transition(.opacity)
