@@ -45,6 +45,15 @@ public struct HomeToday: Hashable, Sendable {
         }
     }
 
+    /// Under the wing: what the number in its middle counts.
+    public var weekInWords: String {
+        switch sessionsThisWeek {
+        case 0: "No training yet this week"
+        case 1: "1 day trained this week"
+        default: "\(sessionsThisWeek) days trained this week"
+        }
+    }
+
     /// The week in one sentence for VoiceOver: the wing itself is a picture.
     public var spokenWeek: String {
         func days(_ states: Set<BladeState>) -> String { Weekday.allCases.filter { states.contains(week[$0] ?? .rest) }.map(\.title).joined(separator: ", ") }

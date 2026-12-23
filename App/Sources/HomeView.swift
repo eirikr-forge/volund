@@ -57,7 +57,10 @@ private struct WeekWingPicture: View {
                 .accessibilityLabel("This week")
                 .accessibilityValue(home.spokenWeek)
         }
-        if !namesFit { Text(home.spokenWeek).role(.body, .textQuiet).accessibilityHidden(true) }
+        Text(namesFit ? home.weekInWords : home.spokenWeek)
+            .role(.body, .textQuiet)
+            .frame(maxWidth: .infinity, alignment: namesFit ? .center : .leading)
+            .accessibilityHidden(true)
     }
 
     private func metal(_ state: HomeToday.BladeState) -> Metal {

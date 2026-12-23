@@ -27,7 +27,7 @@ import Testing
         let home = HomeToday(record: try record([.monday, .wednesday, .friday], trained: [wednesday + -2]), today: wednesday, engine: Setup.engine)
         #expect(home.headline == "Strike today" && home.action == "Start today’s session")
         #expect(home.week == [.monday: .done, .tuesday: .rest, .wednesday: .today, .thursday: .rest, .friday: .planned, .saturday: .rest, .sunday: .rest])
-        #expect(home.sessionsThisWeek == 1)
+        #expect(home.sessionsThisWeek == 1 && home.weekInWords == "1 day trained this week")
         #expect(home.spokenWeek == "Trained: Monday. Training days: Wednesday, Friday.")
     }
 
