@@ -2,32 +2,38 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// Where it hurts: the forged figure, with a bearing to tap at every joint. A marked bearing runs hot.
 struct InjuriesStep: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var open: Joint?
 
     var body: some View {
-        Group {
+        BodyPicker(marked: Dictionary(uniqueKeysWithValues: model.draft.injuries.map { ($0.joint, $0.startingPhase.title) })) { open = $0 }
+            .sheet(item: $open) { InjurySheet(joint: $0) }
+            #if DEBUG
+                .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { open = .leftAnkle } }
+            #endif
+    }
+}
+
+/// Where it hurts: the forged figure, with a bearing to tap at every joint. A marked bearing runs hot, and has a row with its
+/// words below.
+struct BodyPicker: View {
+    let marked: [Joint: String]
+    let choose: (Joint) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // One view, so a sheet hangs on it once.
+        VStack(spacing: Spacing.small) {
             if typeSize > .large {
-                ChoiceList {
-                    ForEach(Joint.allCases, id: \.self) { joint in
-                        ForgedRow(title: joint.title, detail: model.draft.injury(at: joint)?.startingPhase.title, isOn: model.draft.injury(at: joint) != nil) { open = joint }
-                    }
+                ForEach(Joint.allCases, id: \.self) { joint in
+                    ForgedRow(title: joint.title, detail: marked[joint], isOn: marked[joint] != nil) { choose(joint) }
                 }
             } else {
-                BodyFigureView(marked: Set(model.draft.injuries.map(\.joint))) { open = $0 }
-                    .frame(maxWidth: .infinity)
-                ForEach(model.draft.injuries) { injury in
-                    ForgedRow(title: injury.joint.title, detail: injury.startingPhase.title, isOn: true) { open = injury.joint }
-                }
+                BodyFigureView(marked: Set(marked.keys), choose: choose).frame(maxWidth: .infinity).padding(.bottom, Spacing.small)
+                ForEach(marked.keys.sorted(), id: \.self) { joint in ForgedRow(title: joint.title, detail: marked[joint], isOn: true) { choose(joint) } }
             }
         }
-        .sheet(item: $open) { InjurySheet(joint: $0) }
-        #if DEBUG
-            .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { open = .leftAnkle } }
-        #endif
     }
 }
 
@@ -95,6 +101,19 @@ private struct Bearing: View {
     }
 }
 
+/// How a new injury is now, in the two ways it can begin.
+struct StartingPhaseList: View {
+    @Binding var chosen: InjuryRegion.StartingPhase?
+
+    var body: some View {
+        ChoiceList {
+            ForEach(InjuryRegion.StartingPhase.allCases, id: \.self) { choice in
+                ForgedRow(title: choice.title, detail: choice.sign, isOn: chosen == choice) { chosen = choice }
+            }
+        }
+    }
+}
+
 /// One joint: how it is now, and the user's own words for it. Closing without saving changes nothing.
 private struct InjurySheet: View {
     @Environment(AppModel.self) private var model
@@ -102,8 +121,6 @@ private struct InjurySheet: View {
     let joint: Joint
     @State private var phase: InjuryRegion.StartingPhase?
     @State private var label = ""
-    @FocusState private var isTyping: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var table: CapTable? { model.engine?.tables.tables.first { $0.group == joint.group } }
 
@@ -111,33 +128,8 @@ private struct InjurySheet: View {
         ZStack {
             ForgeGround()
             StepScreen(label: "Your body", title: joint.title, detail: table?.title) {
-                ChoiceList {
-                    ForEach(InjuryRegion.StartingPhase.allCases, id: \.self) { choice in
-                        ForgedRow(title: choice.title, detail: choice.sign, isOn: phase == choice) { phase = choice }
-                    }
-                }
-                VStack(alignment: .leading, spacing: Spacing.small) {
-                    Text("Your own words, for example: rolled it playing").role(.small, .textQuiet).accessibilityHidden(true)
-                    TextField("Your own words", text: $label, prompt: Text("Optional").foregroundStyle(ColorToken.textQuiet.color), axis: .vertical)
-                        .role(.body)
-                        .submitLabel(.done)
-                        .focused($isTyping)
-                        // In a field that can grow, the Done key writes a new line instead of putting the keyboard away.
-                        .onChange(of: label) { _, new in
-                            guard new.contains(where: \.isNewline) else { return }
-                            label = new.split(whereSeparator: \.isNewline).joined(separator: " ")
-                            isTyping = false
-                        }
-                        // It also keeps its old height when the text size changes, so it is made anew.
-                        .id(typeSize)
-                        // VoiceOver would read only "Optional": with a prompt, the field's own title is not its name.
-                        .accessibilityLabel("Your own words")
-                        .accessibilityIdentifier("own-words")
-                        .padding(Spacing.regular)
-                        .frame(minHeight: Spacing.tapTarget)
-                        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-                        .overlay { RoundedRectangle(cornerRadius: Radius.control).strokeBorder(ColorToken.edge.color, lineWidth: Spacing.hairline) }
-                }
+                StartingPhaseList(chosen: $phase)
+                OwnWordsField(text: $label)
                 if table?.basis == .trainingDefault {
                     Text("The limits for this joint are careful training defaults, not medical advice.").role(.small, .textQuiet)
                 }

@@ -9,18 +9,21 @@ struct HomeView: View {
     @State private var now = Date.now
 
     var body: some View {
-        if let state = model.state {
-            let home = HomeToday(record: state.record, today: LocalDay(now, in: .current))
+        if let state = model.state, let engine = model.engine {
+            let home = HomeToday(record: state.record, today: LocalDay(now, in: .current), engine: engine)
             StepScreen(label: now.formatted(.dateTime.weekday(.wide).day().month(.wide)), title: home.headline, detail: home.detail) {
                 SignatureBanner(now: now)
                 if let problem = model.saveProblem { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Not saved", text: problem) }
                 if model.reminders.isBlocked {
                     NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
                 }
+                if let open = model.openCheckIn {
+                    ForgedRow(symbol: "heart.fill", title: open.question(today: LocalDay(now, in: .current)), detail: "Still open", isOn: false) { model.show(.checkIn) }
+                }
                 WeekWingPicture(home: home).padding(.top, Spacing.large)
             } footer: {
-                EmberButton(title: "See today’s session") { model.show(.session) }
-                QuietButton(title: "Workshop") { model.show(.workshop) }
+                EmberButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                QuietButton(title: "Setup") { model.show(.setup) }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }
             .task { model.syncReminders() }

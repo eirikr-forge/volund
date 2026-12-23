@@ -1,0 +1,89 @@
+import Core
+import Foundation
+
+/// Where a set stands, as a motion needs to know it.
+public struct Moment: Hashable, Sendable {
+    /// Seconds since the set began.
+    public var seconds: Double
+    /// Counted from 0.
+    public var rep: Int
+    /// 0 when the rep begins, 1 when it ends.
+    public var phase: Double
+    public var part: TempoPart?
+    /// How far through that part of the rep, 0 to 1.
+    public var share: Double
+    /// 0 at the end of the effort, 1 at the end of the way back, and eased between: standing is 0 and the bottom of a squat is 1;
+    /// the top of a calf raise is 0 and heels on the floor is 1.
+    public var travel: Double
+
+    /// The other way round: 1 at the end of the effort.
+    var lifted: Double { 1 - travel }
+    /// Goes round once in each rep, or once in each loop of a walk.
+    var turn: Double { phase * 2 * .pi }
+
+    init(seconds: Double, rhythm: Rhythm, loop: Double) {
+        let time = max(0, seconds)
+        self.seconds = time
+        let length = rhythm.seconds > 0 ? rhythm.seconds : loop
+        rep = Int(time / length)
+        let into = time - Double(rep) * length
+        phase = into / length
+        guard let now = rhythm.part(at: into) else {
+            (part, share, travel) = (nil, phase, 0)
+            return
+        }
+        part = now.part
+        share = ((into - now.start) / now.seconds).limited(0...1)
+        travel = switch now.part {
+        case .eccentric: eased(share)
+        case .pauseBottom: 1
+        case .concentric: 1 - eased(share)
+        case .pauseTop: 0
+        }
+    }
+}
+
+/// How the figure does one exercise. Written for the left side; the right side is its mirror image.
+public struct Motion: Sendable {
+    /// The view that shows the form best.
+    public enum View: String, Codable, Sendable { case side, front }
+
+    public var view: View
+    /// Seconds for one round of a motion that has no tempo of its own: two steps of a walk, a breath in a hold.
+    public var loop: Double
+    /// Closed hands, for everything that is held.
+    public var fists: Both<Bool>
+    /// The parts the camera looks at. Nil for the whole body.
+    public var focus: [Part]?
+    public var hasEyesClosed = false
+    /// Nothing else holds the body up: no wall, no seat, no speed. Its weight must then stand over what is planted.
+    var standsFree: Bool
+    var stance: @Sendable (Moment) -> Stance
+
+    init(
+        _ view: View, loop: Double = 4, fists: Both<Bool> = Both(false), focus: [Part]? = nil, free: Bool = true,
+        stance: @escaping @Sendable (Moment) -> Stance
+    ) {
+        (self.view, self.loop, self.fists, self.focus, standsFree, self.stance) = (view, loop, fists, focus, free, stance)
+    }
+}
+
+/// Every motion the figure knows.
+public enum Motions {
+    static let all: [String: Motion] = [squats, lunges, hinges, ankles, floor, stretches, pulls, quick, jumps].reduce(into: [:]) { $0.merge($1) { first, _ in first } }
+
+    public static func knows(_ exerciseID: String) -> Bool { all[exerciseID] != nil }
+    public static subscript(exerciseID: String) -> Motion? { all[exerciseID] }
+
+    /// The figure `seconds` into a set, working its left side.
+    public static func stance(_ exerciseID: String, tempo: Tempo, at seconds: Double) -> Stance? {
+        guard let motion = all[exerciseID] else { return nil }
+        return motion.stance(Moment(seconds: seconds, rhythm: Rhythm(id: exerciseID, tempo: tempo), loop: motion.loop))
+    }
+
+    /// Seconds until the motion repeats itself exactly: one rep, or two when the sides take turns.
+    public static func loopSeconds(_ exerciseID: String, tempo: Tempo) -> Double {
+        let rhythm = Rhythm(id: exerciseID, tempo: tempo)
+        return rhythm.seconds > 0 ? rhythm.seconds * 2 : all[exerciseID]?.loop ?? 1
+    }
+}

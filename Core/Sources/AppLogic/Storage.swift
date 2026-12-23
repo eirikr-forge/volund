@@ -5,10 +5,13 @@ import Foundation
 public struct AppSettings: Codable, Hashable, Sendable {
     public var reminder: ReminderTime?
     public var noticeReadOn: Date?
+    /// True when the coach stays silent in a session. Nil in data from before there was a voice.
+    public var isVoiceOff: Bool?
 
-    public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil) {
+    public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder
         self.noticeReadOn = noticeReadOn
+        self.isVoiceOff = isVoiceOff
     }
 }
 
@@ -16,11 +19,30 @@ public struct AppSettings: Codable, Hashable, Sendable {
 public struct AppState: Codable, Hashable, Sendable {
     public var settings: AppSettings
     public var record: TrainingRecord
+    /// The session in progress. What is done of it is in the record as well, set by set.
+    public private(set) var run: SessionRun?
 
-    public init(settings: AppSettings, record: TrainingRecord) {
+    public init(settings: AppSettings, record: TrainingRecord, run: SessionRun? = nil) {
         self.settings = settings
         self.record = record
+        self.run = run
     }
+
+    /// Writes down where a session stands: what is done of it goes into the history at once, so a finished set is safe even if
+    /// the run itself is lost. A finished run leaves only its session, and one with nothing done leaves nothing.
+    public mutating func keep(_ run: SessionRun) {
+        let session = run.soFar
+        let place = record.sessions.firstIndex { $0.id == session.id }
+        if run.hasWork {
+            if let place { record.sessions[place] = session } else { record.sessions.append(session) }
+        } else if let place {
+            record.sessions.remove(at: place)
+        }
+        self.run = run.isFinished ? nil : run
+    }
+
+    /// The run as it comes from the disk. The history is there already.
+    fileprivate mutating func adopt(_ run: SessionRun?) { self.run = run }
 }
 
 /// One row on disk. Each session and each test has its own, so a write never touches the rest of the history, and sync
@@ -32,6 +54,8 @@ public struct StoredRow: Hashable, Sendable {
         case session, test
         /// Onboarding that is not finished yet.
         case draft
+        /// The session in progress. Versions from before the player do not know this kind and leave it alone.
+        case run
     }
 
     public struct ID: Hashable, Sendable {
@@ -87,6 +111,7 @@ public enum Storage {
 
     private static let baseID = StoredRow.ID(kind: .base, key: "base")
     private static let draftID = StoredRow.ID(kind: .draft, key: "draft")
+    private static let runID = StoredRow.ID(kind: .run, key: "run")
 
     // MARK: Writing
 
@@ -104,6 +129,8 @@ public enum Storage {
         }
         try compare(old?.record.sessions ?? [], new.record.sessions) { StoredRow.ID(kind: .session, key: $0.id.uuidString) }
         try compare(old?.record.tests ?? [], new.record.tests, testID)
+        if let run = new.run, run != old?.run { changes.save.append(try row(runID, run, date)) }
+        if old?.run != nil, new.run == nil { changes.delete.append(runID) }
         return changes
     }
 
@@ -143,8 +170,11 @@ public enum Storage {
             case .test:
                 if let test = try? decoder.decode(TestResult.self, from: row.payload) { state.record.tests.append(test) }
                 else { loaded.damaged.append(id) }
-            case .base, .draft: break
+            case .base, .draft, .run: break
             }
+        }
+        if let row = newest[runID] {
+            if let run = try? decoder.decode(SessionRun.self, from: row.payload), run.isSound { state.adopt(run) } else { loaded.damaged.append(runID) }
         }
         state.record.sessions.sort { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         state.record.tests.sort { ($0.date, testID($0).key) < ($1.date, testID($1).key) }
@@ -159,6 +189,7 @@ public enum Storage {
         var state = state
         state.record.sessions = []
         state.record.tests = []
+        state.adopt(nil)
         return state
     }
 

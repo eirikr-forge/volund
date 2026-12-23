@@ -1,0 +1,114 @@
+import Core
+import Figure
+import Foundation
+
+/// All the player screen says at one moment. It changes about once a second, so the screen is drawn again only then.
+public struct PlayerWords: Hashable, Sendable {
+    public enum Mode: String, Hashable, Sendable {
+        case getReady, work, rest, switchSides
+        /// The count before it goes on after a stop.
+        case countingIn
+        case held, finished
+    }
+
+    public var mode: Mode
+    /// Rounds of intervals have a screen that is read from across the room.
+    public var isInterval: Bool
+    /// The small line: "Main work · Set 2 of 3".
+    public var label: String
+    /// The exercise. In a rest, the one that comes next.
+    public var title: String
+    /// "Left side". Nil when both work at once.
+    public var side: String?
+    /// The number that matters now: reps done, or seconds left.
+    public var number: Int
+    /// What it counts: "of 10", "seconds".
+    public var unit: String
+    /// How to do it, or how much of it is coming.
+    public var line: String?
+    /// "18:24"
+    public var timeLeft: String
+    /// The last three seconds before something starts or ends.
+    public var isLastSeconds: Bool
+
+    public init(_ run: SessionRun, engine: Engine) {
+        let (step, item) = (run.step, run.item)
+        let block = run.session.blocks[step.place.block]
+        let exercise = engine.library[item.exerciseID]
+        let seconds = Int(run.remaining.rounded(.up))
+        isInterval = block.interval != nil
+        title = exercise?.name ?? item.exerciseID
+        side = step.side.map { $0 == .left ? "Left side" : "Right side" }
+        timeLeft = SessionOutline.clock(run.secondsLeft)
+        let place: String = if let round = block.interval {
+            "Round \(round.round) of \(round.rounds)" + (block.items.count > 1 ? " · Station \(step.place.item + 1) of \(block.items.count)" : "")
+        } else {
+            SessionOutline.title(of: block) + (item.dose.sets > 1 ? " · Set \(step.set + 1) of \(item.dose.sets)" : "")
+        }
+        let dose = SessionOutline.dose(of: item).short
+        let cue = exercise.flatMap { Coach.cue(for: step, $0, block.interval) }
+        (number, unit) = (seconds, seconds == 1 ? "second" : "seconds")
+
+        switch run.state {
+        case .finished: (mode, label, line, side) = (.finished, "Done", nil, nil)
+        case .held: (mode, label, line) = (.held, PlayerWords.why(run.holds), place)
+        case .countingIn(let left): (mode, label, number, unit, line) = (.countingIn, "Get set", Int(left.rounded(.up)), "", place)
+        case .running:
+            switch step.kind {
+            case .getReady: (mode, label, line) = (.getReady, "Get ready", PlayerWords.join(dose, cue))
+            case .transition: (mode, label, line) = (.rest, "Next", PlayerWords.join(dose, cue))
+            case .rest: (mode, label, line) = (.rest, "Rest · \(isInterval ? "Next" : place)", cue)
+            case .roundRest: (mode, label, line) = (.rest, "Rest · Next: \(place.prefix(1).lowercased() + place.dropFirst())", cue)
+            case .sideSwitch: (mode, label, line) = (.switchSides, "Switch sides", cue)
+            case .work:
+                (mode, label, line) = (.work, place, cue)
+                if item.dose.unit != .seconds {
+                    (number, unit) = (run.doneNow, "of \(item.dose.amount)" + (item.dose.unit == .footContacts ? " landings" : ""))
+                }
+            }
+        }
+        isLastSeconds = mode == .countingIn || (mode != .held && mode != .finished && run.remaining <= 3 && (!step.kind.isWork || item.dose.unit == .seconds))
+    }
+
+    /// The same for VoiceOver, in one sentence.
+    public var spoken: String {
+        [label, title, side, mode == .held || mode == .finished ? nil : "\(number) \(unit)", line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// Why it stands still, the strongest reason first.
+    static func why(_ holds: Set<SessionRun.Hold>) -> String {
+        if holds.contains(.call) { return "Another app needs the sound" }
+        if holds.contains(.headphones) { return "Headphones gone" }
+        return "Paused"
+    }
+
+    private static func join(_ dose: String, _ cue: String?) -> String { [dose, cue].compactMap { $0 }.joined(separator: " · ") }
+}
+
+/// Where the rep stands, for the light that moves with it. Read anew for every picture.
+public struct TempoLight: Hashable, Sendable {
+    /// "Down", "Hold", "Up".
+    public var word: String
+    /// Seconds left of this part, counted down.
+    public var seconds: Int
+    /// 1 at the end of the effort, 0 at the end of the way back.
+    public var height: Double
+
+    /// Nil outside work, and for a hold.
+    public init?(_ run: SessionRun) {
+        guard run.state == .running, run.step.kind.isWork else { return nil }
+        let rhythm = Rhythm(id: run.item.exerciseID, tempo: run.item.tempo)
+        guard rhythm.seconds > 0 else { return nil }
+        let into = run.elapsed.truncatingRemainder(dividingBy: rhythm.seconds)
+        guard let part = rhythm.part(at: into) else { return nil }
+        let share = min(1, max(0, (into - part.start) / part.seconds))
+        word = part.word
+        seconds = max(1, Int((part.end - into).rounded(.up)))
+        height = switch part.part {
+        case .eccentric: 1 - eased(share)
+        case .pauseBottom: 0
+        case .concentric: eased(share)
+        case .pauseTop: 1
+        }
+    }
+}

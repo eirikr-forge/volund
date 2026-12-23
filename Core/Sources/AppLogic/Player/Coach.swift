@@ -1,0 +1,214 @@
+import Core
+import Figure
+import Foundation
+
+/// One moment in a session that is heard or felt.
+public struct Cue: Hashable, Sendable {
+    /// What the hand feels.
+    public enum Feel: String, CaseIterable, Sendable {
+        /// One rep done.
+        case rep
+        /// Three, two, one.
+        case count
+        case workStarts, setDone
+        /// Rounds of intervals have their own two, so work and rest are told apart without looking.
+        case roundWork, roundRest
+        case finished
+    }
+
+    /// Seconds into the step.
+    public var at: Double
+    public var say: String?
+    public var feel: Feel?
+    /// Music steps back for a sentence, not for a number.
+    public var isSentence: Bool { (say?.count ?? 0) > 6 }
+
+    init(at: Double, say: String? = nil, feel: Feel? = nil) { (self.at, self.say, self.feel) = (at, say, feel) }
+}
+
+/// What the voice says in every step, and when. Written ahead of time from the session alone, so it never comes late and never
+/// talks over itself.
+public struct Coach: Sendable {
+    private let library: ExerciseLibrary
+
+    public init(library: ExerciseLibrary) { self.library = library }
+
+    /// How long a line takes to say, on the safe side.
+    public static func seconds(toSay text: String) -> Double { 0.35 + Double(text.count) / 13.5 }
+
+    /// Counting faster than this is only noise.
+    static let shortestCount = 1.4
+
+    // MARK: What it says
+
+    /// The cues of a step, in order.
+    public func cues(for index: Int, in run: SessionRun) -> [Cue] {
+        guard run.steps.indices.contains(index) else { return [] }
+        let step = run.steps[index]
+        let item = run.item(at: step.place)
+        guard let exercise = library[item.exerciseID] else { return [] }
+        let timing = run.session.blocks[step.place.block].interval
+        var sheet = Sheet(seconds: step.seconds)
+
+        switch step.kind {
+        case .getReady, .transition, .rest, .roundRest:
+            sheet.countIn()
+            // What was just done, then what comes, then how to do it.
+            if step.kind == .rest || step.kind == .roundRest { sheet.say("Rest.", from: 0) }
+            for line in announcement(step, item, exercise, timing, run) { sheet.sayNext(line) }
+            if isNew(step, timing), let first = exercise.cues.first { sheet.sayNext(first, gap: 0.5) }
+        case .sideSwitch:
+            sheet.countIn()
+            sheet.say("Switch. \(step.side == .right ? "Right" : "Left") side.", from: 0)
+        case .work:
+            work(step, item, exercise, timing, into: &sheet)
+        }
+        return sheet.cues
+    }
+
+    /// The count before it goes on after a stop. Timed over `SessionRun.countInSeconds`.
+    public func cuesForCountIn(in run: SessionRun) -> [Cue] {
+        var sheet = Sheet(seconds: SessionRun.countInSeconds)
+        sheet.countIn()
+        let done = run.doneNow
+        sheet.say(run.item.dose.unit == .reps && done > 0 ? "On from rep \(done + 1)." : "Get set.", from: 0)
+        return sheet.cues
+    }
+
+    public static let farewell = "That was the last one. Well done."
+
+    /// Whether the user has not done this exercise yet in this session.
+    private func isNew(_ step: SessionStep, _ timing: IntervalTiming?) -> Bool { step.set == 0 && (timing?.round ?? 1) == 1 }
+
+    private func announcement(
+        _ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, _ run: SessionRun
+    ) -> [String] {
+        let name = Coach.spoken(exercise.name)
+        if let timing {
+            let stations = run.session.blocks[step.place.block].items.count
+            let station = "Station \(step.place.item + 1) of \(stations): \(name)."
+            guard step.kind != .rest else { return [station] }
+            return ["Round \(timing.round) of \(timing.rounds).", stations > 1 ? station : "\(name)."]
+        }
+        guard step.set == 0 else {
+            return [step.set + 1 == item.dose.sets ? "Last set." : "Set \(step.set + 1) of \(item.dose.sets)."]
+        }
+        return ["\(step.kind == .getReady ? "First" : "Next"): \(name).", "\(Coach.spoken(item))."]
+    }
+
+    /// "Tibialis Raise (Wall)" is written like that, and said "Tibialis Raise, Wall".
+    static func spoken(_ name: String) -> String { name.replacingOccurrences(of: " (", with: ", ").replacingOccurrences(of: ")", with: "") }
+
+    /// "10 reps on each side"
+    static func spoken(_ item: WorkItem) -> String {
+        let amount = item.dose.amount
+        let unit = switch item.dose.unit {
+        case .reps: amount == 1 ? "rep" : "reps"
+        case .seconds: "seconds"
+        case .footContacts: "landings"
+        }
+        return "\(amount) \(unit)" + (item.sides == 2 ? " on each side" : "")
+    }
+
+    // MARK: Work
+
+    /// One cue for each set, the next one each time. The first was said before the first set.
+    static func cue(for step: SessionStep, _ exercise: Exercise, _ timing: IntervalTiming?) -> String? {
+        let number = (timing.map { $0.round - 1 } ?? step.set) + (step.kind.isWork ? 1 : 0)
+        return exercise.cues.isEmpty ? nil : exercise.cues[number % exercise.cues.count]
+    }
+
+    private func work(_ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, into sheet: inout Sheet) {
+        let length = step.seconds
+        sheet.add(Cue(at: 0, say: "Go.", feel: timing == nil ? .workStarts : .roundWork))
+        sheet.add(Cue(at: length, feel: timing == nil ? .setDone : .roundRest))
+        let cue = Coach.cue(for: step, exercise, timing)
+
+        guard item.dose.unit != .seconds else {
+            if length >= 10 { sheet.countIn() }
+            if length >= 40 { sheet.say("10 seconds.", from: length - 10) }
+            if length >= 24 { sheet.say("Halfway.", from: length / 2) }
+            if let cue { sheet.sayBetween(cue, from: 2.5, to: length - 4) }
+            return
+        }
+
+        let rhythm = Rhythm(id: item.exerciseID, tempo: item.tempo)
+        guard rhythm.seconds > 0 else { return }
+        let every = [1, 2, 5, 10].first { Double($0) * rhythm.seconds >= Coach.shortestCount } ?? 20
+        let amount = item.dose.amount
+        func time(_ rep: Int) -> Double { Double(rep - 1) * rhythm.seconds + rhythm.countAt }
+        // The end of the set is felt in place of the rep that ends with it.
+        for rep in 1...max(1, amount) where time(rep) < length - 0.05 { sheet.add(Cue(at: time(rep), feel: .rep)) }
+        // The sentence first: the numbers it would cover stay silent, and the hand still feels each rep.
+        let isLong = length >= 8
+        if amount > 3, every == 1, rhythm.seconds >= 2 { sheet.say("Last one.", from: time(amount - 1) + 0.9, before: time(amount)) }
+        if let cue, isLong { sheet.sayAfterCount(cue, times: (1..<max(2, amount)).map(time), every: every, gap: 0.75) }
+        for rep in stride(from: every, through: amount, by: every) { sheet.say("\(rep)", from: time(rep), slack: 0) }
+    }
+}
+
+/// The lines of one step. A line goes in only where nobody else is talking.
+private struct Sheet {
+    let seconds: Double
+    private(set) var cues: [Cue] = []
+    private var talking: [ClosedRange<Double>] = []
+    private var last = 0.0
+
+    init(seconds: Double) { self.seconds = seconds }
+
+    private static let breath = 0.15
+
+    private func isFree(_ from: Double, _ to: Double) -> Bool {
+        from >= 0 && to <= seconds + 0.6 && !talking.contains { $0.lowerBound < to && from < $0.upperBound }
+    }
+
+    mutating func add(_ cue: Cue) {
+        if let say = cue.say { talking.append(cue.at...(cue.at + min(0.6, Coach.seconds(toSay: say)))) }
+        // What is heard and what is felt at the same moment are one cue.
+        if let index = cues.firstIndex(where: { abs($0.at - cue.at) < 1e-6 && ($0.say == nil || cue.say == nil) && ($0.feel == nil || cue.feel == nil) }) {
+            cues[index].say = cues[index].say ?? cue.say
+            cues[index].feel = cues[index].feel ?? cue.feel
+        } else {
+            cues.insert(cue, at: cues.firstIndex { $0.at > cue.at } ?? cues.endIndex)
+        }
+    }
+
+    /// Three, two, one at the very end.
+    mutating func countIn() {
+        for number in [3, 2, 1] where seconds - Double(number) >= 0 { add(Cue(at: seconds - Double(number), say: "\(number)", feel: .count)) }
+    }
+
+    /// Says it at that moment, or up to `slack` seconds later, or not at all.
+    @discardableResult
+    mutating func say(_ text: String, from start: Double, before end: Double = .infinity, slack: Double = 1) -> Bool {
+        let length = Coach.seconds(toSay: text)
+        var at = start
+        while at <= start + slack {
+            if at + length + Sheet.breath <= end, isFree(at, at + length + Sheet.breath) {
+                add(Cue(at: at, say: text))
+                talking.append(at...(at + length + Sheet.breath))
+                last = max(last, at + length)
+                return true
+            }
+            at += 0.25
+        }
+        return false
+    }
+
+    /// Says it as soon as the line before it is over.
+    mutating func sayNext(_ text: String, gap: Double = 0.25) { say(text, from: last + (last > 0 ? gap : 0.2), slack: 0.5) }
+
+    mutating func sayBetween(_ text: String, from start: Double, to end: Double) {
+        guard end > start else { return }
+        say(text, from: start, before: end, slack: end - start)
+    }
+
+    /// Says it right after a rep has been counted, where it covers as few numbers as possible, not too early and not at the end.
+    mutating func sayAfterCount(_ text: String, times: [Double], every: Int, gap: Double) {
+        let length = Coach.seconds(toSay: text) + Sheet.breath
+        let places = times.enumerated().filter { ($0.offset + 1) % every == 0 && $0.element + gap + length < seconds * 0.85 }
+        let wanted = seconds * 0.25
+        for place in places.sorted(by: { abs($0.element - wanted) < abs($1.element - wanted) })
+        where say(text, from: place.element + gap, slack: 0) { return }
+    }
+}

@@ -1,0 +1,102 @@
+import Foundation
+
+/// The things the figure uses, in the prop's own frame. Each comes with its colour.
+public enum PropMesh {
+    public static let wood = SIMD3<Float>(0.13, 0.09, 0.085)
+    public static let iron = SIMD3<Float>(0.16, 0.17, 0.20)
+    public static let rubber = SIMD3<Float>(0.75, 0.52, 0.22)
+    public static let stone = SIMD3<Float>(0.085, 0.045, 0.055)
+
+    public static func all(_ prop: Prop) -> [(Mesh, SIMD3<Float>)] {
+        switch prop.shape {
+        case .box(let size): [(Mesh(box(size)), wood)]
+        case .cushion(let size): [(Mesh(pillow(size)), wood)]
+        case .wedge(let width, let depth, let height): [(Mesh(wedge(width, depth, height)), wood)]
+        case .wall: [(Mesh(box(Vec(1.5, 2.2, 0.04)).moved { $0 - Vec(0, 0, 0.02) }), stone)]
+        case .dumbbell: [(Mesh(dumbbell), iron)]
+        case .bar(let length): [(Mesh(tube([Vec(-length / 2, 0, 0), Vec(length / 2, 0, 0)], radius: 0.014)), iron)]
+        case .band(let length): [(Mesh(tube([.zero, Vec(0, 0, length)], radius: 0.007)), rubber)]
+        case .rope(let width, let depth): [(Mesh(tube(rope(width: width, depth: depth), radius: 0.005)), rubber)]
+        }
+    }
+
+    /// The curve of a turning rope: it hangs from the hands and is widest at the bottom.
+    static func rope(width: Double, depth: Double) -> [Vec] {
+        (0...40).map { index in
+            let t = Double(index) / 40 * 2 - 1
+            let round = (1 - pow(abs(t), 2.6))
+            return Vec(t * width / 2 * (1 + 0.10 * (1 - t * t)), -depth * round, 0)
+        }
+    }
+
+    static func box(_ size: Vec) -> Mesh.Draft {
+        var draft = Mesh.Draft()
+        let (x, z) = (size.x / 2, size.z / 2)
+        let edge = min(0.012, size.y / 4)
+        func loop(_ y: Double, _ inset: Double) -> [Int] {
+            [Vec(-x + inset, y, -z + inset), Vec(-x + inset, y, z - inset), Vec(x - inset, y, z - inset), Vec(x - inset, y, -z + inset)].map { draft.add($0) }
+        }
+        let loops = [loop(0, 0), loop(size.y - edge, 0), loop(size.y, edge)]
+        for (a, b) in zip(loops, loops.dropFirst()) { for i in 0..<4 { draft.quad(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], .plate) } }
+        draft.quad(loops[2][0], loops[2][1], loops[2][2], loops[2][3], .plate)
+        return draft
+    }
+
+    static func wedge(_ width: Double, _ depth: Double, _ height: Double) -> Mesh.Draft {
+        var draft = Mesh.Draft()
+        let x = width / 2
+        let low = 0.006
+        let points = [Vec(-x, 0, 0), Vec(x, 0, 0), Vec(x, low, 0), Vec(-x, low, 0), Vec(-x, 0, -depth), Vec(x, 0, -depth), Vec(x, height, -depth), Vec(-x, height, -depth)].map { draft.add($0) }
+        draft.quad(points[0], points[1], points[2], points[3], .plate)
+        draft.quad(points[3], points[2], points[6], points[7], .plate)
+        draft.quad(points[5], points[4], points[7], points[6], .plate)
+        draft.quad(points[1], points[5], points[6], points[2], .plate)
+        draft.quad(points[4], points[0], points[3], points[7], .plate)
+        return draft
+    }
+
+    static func pillow(_ size: Vec) -> Mesh.Draft {
+        Shell(rings: [
+            .init(0, size.x * 0.44, size.z * 0.44, square: 5), .init(size.y * 0.25, size.x * 0.5, size.z * 0.5, square: 5), .init(size.y * 0.7, size.x * 0.5, size.z * 0.5, square: 5), .init(size.y, size.x * 0.42, size.z * 0.42, square: 5),
+        ]).draft(around: 40, along: 0.01)
+    }
+
+    static let dumbbell: Mesh.Draft = {
+        var draft = tube([Vec(-0.075, 0, 0), Vec(0.075, 0, 0)], radius: 0.014)
+        for side in [-1.0, 1.0] {
+            let head = Shell(rings: [.init(0.062, 0.040, 0.040, square: 3), .init(0.070, 0.050, 0.050, square: 3), .init(0.128, 0.050, 0.050, square: 3), .init(0.136, 0.040, 0.040, square: 3)])
+                .draft(around: 24, along: 0.02)
+            // Laid down along x.
+            draft.add(head.moved { side > 0 ? Vec($0.y, -$0.x, $0.z) : Vec(-$0.y, $0.x, $0.z) })
+        }
+        return draft
+    }()
+
+    static func tube(_ points: [Vec], radius: Double) -> Mesh.Draft {
+        var draft = Mesh.Draft()
+        let sides = 10
+        for (index, point) in points.enumerated() {
+            let way = (points[min(index + 1, points.count - 1)] - points[max(index - 1, 0)]).unit()
+            let a = (abs(way.z) < 0.9 ? Vec.ahead : .up).square(to: way).unit()
+            let b = way.cross(a)
+            for corner in 0..<sides {
+                let angle = Double(corner) / Double(sides) * 2 * .pi
+                _ = draft.add(point + (a * cos(angle) + b * sin(angle)) * radius)
+            }
+        }
+        for row in 0..<(points.count - 1) {
+            for corner in 0..<sides {
+                let next = (corner + 1) % sides
+                draft.quad(row * sides + corner, row * sides + next, (row + 1) * sides + next, (row + 1) * sides + corner, .plate)
+            }
+        }
+        for (row, isEnd) in [(0, false), (points.count - 1, true)] {
+            let middle = draft.add(points[row])
+            for corner in 0..<sides {
+                let next = (corner + 1) % sides
+                draft.faces.append(isEnd ? (row * sides + corner, row * sides + next, middle, .plate) : (row * sides + next, row * sides + corner, middle, .plate))
+            }
+        }
+        return draft
+    }
+}

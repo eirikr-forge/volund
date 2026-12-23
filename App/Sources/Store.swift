@@ -24,9 +24,16 @@ final class StoredRecord {
 }
 
 /// Reads and writes the rows. What to write is decided in `Storage`; this only does it, all or nothing.
-@MainActor
-final class Store {
-    private let context: ModelContext
+///
+/// All of it happens on one queue of its own, so saving during a session never holds up a picture. Every property below is
+/// touched on that queue only, except `waiting`, which has a lock.
+final class Store: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "dev.eirikr.volund.store", qos: .userInitiated)
+    private var context: ModelContext!
+    /// What is on disk for certain. The next write covers everything that changed since.
+    private var saved: AppState?
+    private let lock = NSLock()
+    private var waiting: AppState?
 
     init(inMemory: Bool = false) throws {
         // Named and placed by us: a later version must find the same file again.
@@ -36,13 +43,56 @@ final class Store {
             inMemory
             ? ModelConfiguration(isStoredInMemoryOnly: true)
             : ModelConfiguration(url: folder.appending(path: "volund.store"), cloudKitDatabase: .none)
-        context = ModelContext(try ModelContainer(for: StoredRecord.self, configurations: configuration))
-        context.autosaveEnabled = false
+        let container = try ModelContainer(for: StoredRecord.self, configurations: configuration)
+        queue.sync {
+            context = ModelContext(container)
+            context.autosaveEnabled = false
+        }
     }
 
-    func rows() throws -> [StoredRow] { try context.fetch(FetchDescriptor<StoredRecord>()).compactMap(\.row) }
+    /// Waits for the answer: nothing can be shown without it.
+    func load() throws -> Storage.Loaded {
+        try queue.sync {
+            let loaded = try Storage.load(try context.fetch(FetchDescriptor<StoredRecord>()).compactMap(\.row))
+            saved = loaded.state
+            return loaded
+        }
+    }
 
-    func apply(_ changes: Storage.Changes) throws {
+    /// Writes what changed. When several changes wait, only the newest state is written: it holds all of them.
+    func write(_ state: AppState, then done: @escaping @MainActor @Sendable ((any Error)?) -> Void) {
+        lock.withLock { waiting = state }
+        queue.async { [self] in
+            guard let next = lock.withLock({ defer { waiting = nil }; return waiting }) else {
+                // A newer write took this state along.
+                Task { @MainActor in done(nil) }
+                return
+            }
+            do {
+                try apply(Storage.changes(from: saved, to: next, on: .now))
+                saved = next
+                Task { @MainActor in done(nil) }
+            } catch {
+                Task { @MainActor in done(error) }
+            }
+        }
+    }
+
+    /// The end of the setup. Returns only when it is safely on disk.
+    func finish(with state: AppState) throws {
+        try queue.sync {
+            try apply(Storage.finish(with: state, on: .now))
+            saved = state
+        }
+    }
+
+    func write(_ draft: OnboardingDraft) throws {
+        try queue.sync { try apply(Storage.Changes(save: [Storage.row(for: draft, on: .now)], delete: [])) }
+    }
+
+    // MARK: On the queue
+
+    private func apply(_ changes: Storage.Changes) throws {
         do {
             for row in changes.save {
                 let known = try records(row.id)

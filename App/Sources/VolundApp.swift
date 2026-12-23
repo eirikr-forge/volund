@@ -24,15 +24,25 @@ struct RootView: View {
             switch model.screen {
             case .onboarding: OnboardingView().transition(.opacity)
             case .home: HomeView().transition(.opacity)
-            case .session: TodaysSessionView().transition(.opacity)
+            case .start: StartView().transition(.opacity)
+            case .player: if let player = model.player { PlayerView(player: player).transition(.opacity) }
+            case .finish: if let session = model.finished { FinishView(session: session).transition(.opacity) }
+            case .checkIn: CheckInView().transition(.opacity)
+            case .setup: SetupView().transition(.opacity)
             case .workshop: WorkshopView().transition(.opacity)
             case .debugSession: DebugSessionView().transition(.opacity)
             case .failed(let reason): FailureView(reason: reason)
             }
         }
         .animated(.settle, value: model.screen)
-        // An answer still being typed is saved as well when the app goes away.
-        .onChange(of: phase) { if phase != .active { model.saveDraft() } }
+        .onChange(of: phase) {
+            switch phase {
+            case .active: model.returned()
+            case .background: model.left()
+            // An answer still being typed is saved as well when the app goes away.
+            default: model.saveDraft()
+            }
+        }
     }
 }
 

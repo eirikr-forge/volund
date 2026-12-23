@@ -18,6 +18,19 @@ struct WorkshopView: View {
                 fact("Dropped", "\(frames.monitor.framesDropped)")
                 fact("Longest", "\(Int((frames.monitor.longestFrame * 1_000).rounded())) ms")
             }
+            if !model.frameLog.entries.isEmpty {
+                Card {
+                    Text("Last sessions").role(.heading).accessibilityAddTraits(.isHeader)
+                    ForEach(model.frameLog.entries.prefix(5)) { entry in
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)), \(Int((entry.seconds / 60).rounded())) min").role(.bodyStrong)
+                            Text(dropped("Screen", entry.screen)).role(.small, .textQuiet)
+                            Text(dropped("Figure", entry.figure)).role(.small, .textQuiet)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
             Card {
                 Text("Signature").role(.heading).accessibilityAddTraits(.isHeader)
                 Text(signature).role(.body, .textQuiet)
@@ -32,11 +45,15 @@ struct WorkshopView: View {
             }
         } footer: {
             QuietButton(title: "Example session") { model.show(.debugSession) }
-            QuietButton(title: "Back") { model.show(.home) }
+            QuietButton(title: "Back") { model.show(.setup) }
         }
         .onAppear { frames.start() }
         .onDisappear { frames.stop() }
         .onChange(of: phase) { if phase != .active { frames.pause() } }
+    }
+
+    private func dropped(_ name: String, _ frames: FrameMonitor) -> String {
+        "\(name): \(frames.framesDropped) dropped of \(frames.framesShown), longest \(Int((frames.longestFrame * 1_000).rounded())) ms"
     }
 
     private func fact(_ name: String, _ value: String) -> some View {

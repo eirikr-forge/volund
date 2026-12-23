@@ -16,6 +16,7 @@ let usage = """
       fit-debug validate              Check the bundled data and list what each phase allows.
       fit-debug locks [options]       Print every locked exercise and what unlocks it.
       fit-debug art week|body         One of the app's drawings, as an SVG file.
+      fit-debug figure ids folder     The figure in each exercise (ids with commas between, or all), as a picture for each.
 
     Options:
       --minutes 7|15|25|40      --joint leftAnkle|...|none      --phase protect|rebuild|reload|returnToSport
@@ -31,6 +32,8 @@ func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n\n" + usage + "\n").utf8))
     exit(2)
 }
+
+if CommandLine.arguments.dropFirst().first == "figure" { Render.run(Array(CommandLine.arguments.dropFirst(2))) }
 
 struct Options {
     var command = "session"

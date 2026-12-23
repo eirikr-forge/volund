@@ -2,11 +2,12 @@ import AppLogic
 import Core
 import Foundation
 import Observation
+import UIKit
 
 @MainActor @Observable
 final class AppModel {
     enum Screen: Hashable {
-        case onboarding, home, session, workshop, debugSession
+        case onboarding, home, start, player, finish, checkIn, setup, workshop, debugSession
         case failed(String)
     }
 
@@ -20,12 +21,21 @@ final class AppModel {
     private(set) var damaged: [StoredRow.ID] = []
     /// Set when the last write failed. The home screen shows it until a write works again.
     private(set) var saveProblem: String?
+    /// The session on the screen.
+    private(set) var player: SessionPlayer?
+    /// The session that has just ended, for the screen that says what was done.
+    private(set) var finished: Session?
+    /// How smoothly the last sessions ran.
+    private(set) var frameLog = FrameLog()
     /// Nil only when the bundled data is broken, and then nothing but the failure screen shows.
     let engine: Engine?
     let reminders = ReminderCenter()
     @ObservationIgnored private var store: Store?
-    /// What is on disk for certain. The next write covers everything that changed since.
-    @ObservationIgnored private var saved: AppState?
+    /// Questions about pain the user has put off. They wait on the home screen until the app is opened anew.
+    private var later: Set<OpenCheckIn> = []
+    @ObservationIgnored private var reminderTask: Task<Void, Never>?
+    /// Real time, except in tests.
+    @ObservationIgnored private var speed = 1.0
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
         switch Result(catching: { try Engine.bundled() }) {
@@ -37,8 +47,12 @@ final class AppModel {
             return
         }
         #if DEBUG
-            if let flag = arguments.firstIndex(of: "-screen"), arguments.indices.contains(flag + 1) {
-                openForTests(arguments[flag + 1])
+            func value(_ name: String) -> String? {
+                arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            }
+            speed = value("-speed").flatMap(Double.init) ?? 1
+            if let name = value("-screen") {
+                openForTests(name)
                 return
             }
         #endif
@@ -52,13 +66,13 @@ final class AppModel {
     private func load() {
         do {
             let store = try Store()
-            let loaded = try Storage.load(store.rows())
+            let loaded = try store.load()
             self.store = store
             damaged = loaded.damaged
             state = loaded.state
-            saved = loaded.state
             if let draft = loaded.draft { self.draft = draft }
-            screen = loaded.state == nil ? .onboarding : .home
+            frameLog = FrameLogFile.read()
+            goOnWhereItStopped()
         } catch Storage.Failure.newerVersion {
             screen = .failed("Your training was saved by a newer version of Völund. Install that version again. Nothing was changed.")
         } catch {
@@ -67,20 +81,45 @@ final class AppModel {
         }
     }
 
-    func saveDraft() {
-        guard state == nil, let store else { return }
-        attempt { try store.apply(Storage.Changes(save: [Storage.row(for: draft, on: .now)], delete: [])) }
+    /// The first screen: the setup, a session that was cut off, the question about the morning, or home.
+    private func goOnWhereItStopped() {
+        guard let state, let engine else { return screen = .onboarding }
+        if var run = state.run {
+            run.reopened(at: .now)
+            // The rules may have changed since: a new day, or another answer.
+            run.recheck(for: state.record, engine: engine, now: .now)
+            if !run.isFinished {
+                play(run)
+                return
+            }
+            update { $0.keep(run) }
+        }
+        screen = .home
+        askAboutTheMorning()
     }
 
-    /// Changes the state and writes the difference. When the write fails, the change stays on screen and is tried again.
+    func saveDraft() {
+        guard state == nil, let store else { return }
+        attempt { try store.write(draft) }
+    }
+
+    /// Changes the state and writes the difference, away from the screen. When the write fails, the change stays on screen and is
+    /// tried again with the next one.
     func update(_ change: (inout AppState) -> Void) {
         guard var next = state, let store else { return }
         change(&next)
         state = next
-        attempt {
-            try store.apply(Storage.changes(from: saved, to: next, on: .now))
-            saved = next
+        // The iPhone may put the app to sleep at any moment. This asks for the second it takes to finish writing.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "save")
+        store.write(next) { [weak self] error in
+            self?.report(error)
+            if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
         }
+    }
+
+    private func report(_ error: (any Error)?) {
+        let problem = error.map { "Völund could not save. Free some space on the iPhone, then open the app again. (\($0.localizedDescription))" }
+        if problem != saveProblem { saveProblem = problem }
     }
 
     /// True when the write worked.
@@ -88,10 +127,10 @@ final class AppModel {
     private func attempt(_ write: () throws -> Void) -> Bool {
         do {
             try write()
-            saveProblem = nil
+            report(nil)
             return true
         } catch {
-            saveProblem = "Völund could not save. Free some space on the iPhone, then open the app again. (\(error.localizedDescription))"
+            report(error)
             return false
         }
     }
@@ -118,8 +157,7 @@ final class AppModel {
         if let missing = draft.firstIncompleteStep { return draft.step = missing }
         guard let store, let record = draft.finish(on: .now, timeZone: .current) else { return }
         let first = AppState(settings: AppSettings(reminder: draft.reminder, noticeReadOn: draft.noticeReadOn), record: record)
-        guard attempt({ try store.apply(Storage.finish(with: first, on: .now)) }) else { return HapticPlayer.shared.play(.blocked) }
-        saved = first
+        guard attempt({ try store.finish(with: first) }) else { return HapticPlayer.shared.play(.blocked) }
         state = first
         HapticPlayer.shared.play(.strike)
         screen = .home
@@ -128,9 +166,116 @@ final class AppModel {
 
     func syncReminders() {
         guard let state else { return }
-        let days = state.record.profile.schedule.entries.last?.days ?? []
-        Task { await reminders.sync(Reminder.plan(days: days, at: state.settings.reminder)) }
+        let plan = Reminder.plan(days: SetupEditor.days(of: state.record.profile), at: state.settings.reminder)
+        // The time changes many times while the user looks for the right one. Only the last one counts.
+        reminderTask?.cancel()
+        reminderTask = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { await reminders.sync(plan) }
+        }
     }
+
+    // MARK: Changing the setup answers
+
+    var editor: SetupEditor? { engine.map { SetupEditor(engine: $0, now: .now, timeZone: .current) } }
+
+    /// Saves the change at once. When the rules refuse it, nothing changes and the hand feels it.
+    func edit(_ change: (SetupEditor, inout AppState) -> Bool) {
+        guard let editor, var next = state else { return }
+        guard change(editor, &next) else { return HapticPlayer.shared.play(.blocked) }
+        update { $0 = next }
+        syncReminders()
+    }
+
+    func setReminder(_ time: ReminderTime?) {
+        let isNew = time != nil && state?.settings.reminder == nil
+        edit { editor, state in
+            editor.setReminder(time, in: &state)
+            return true
+        }
+        guard isNew else { return }
+        Task {
+            await reminders.askPermission()
+            syncReminders()
+        }
+    }
+
+    // MARK: A session
+
+    /// Starts exactly the session the start screen showed.
+    func begin(_ made: GeneratedSession) {
+        guard let engine, state != nil else { return }
+        var run: SessionRun?
+        update { run = $0.begin(made, engine: engine, at: .now) }
+        if let run { play(run) }
+    }
+
+    private func play(_ run: SessionRun, speed: Double? = nil) {
+        guard let engine else { return }
+        player = SessionPlayer(
+            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, speed: speed ?? self.speed,
+            keep: { [weak self] run in self?.update { $0.keep(run) } },
+            done: { [weak self] run, frames in self?.ended(run, frames) })
+        screen = .player
+    }
+
+    private func ended(_ run: SessionRun, _ frames: FrameLog.Entry) {
+        if frames.seconds >= 60 {
+            frameLog.add(frames)
+            FrameLogFile.write(frameLog)
+        }
+        guard run.hasWork else {
+            screen = .home
+            return
+        }
+        finished = run.session
+        screen = .finish
+    }
+
+    func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
+
+    /// The app is in front again.
+    func returned() {
+        if screen == .player { player?.returned() }
+        if screen == .home { askAboutTheMorning() }
+    }
+
+    /// The app is no longer on the screen: the iPhone is locked, or another app is in front.
+    func left() {
+        saveDraft()
+        if screen == .player { player?.hold(.away) }
+    }
+
+    // MARK: How it feels
+
+    /// What is still to be asked about pain.
+    var openCheckIn: OpenCheckIn? { state.flatMap { OpenCheckIn.find(in: $0, now: .now, timeZone: .current) } }
+
+    /// The next morning's question comes by itself, as the first screen of the day.
+    private func askAboutTheMorning() {
+        guard let open = openCheckIn, open.moment == .nextMorning, !later.contains(open) else { return }
+        screen = .checkIn
+    }
+
+    func answer(_ open: OpenCheckIn, with form: CheckInForm) {
+        update { $0.answer(open, with: form.checkIn) }
+        HapticPlayer.shared.play(.strike)
+        screen = .home
+    }
+
+    /// Not now. The question waits on the home screen.
+    func putOff(_ open: OpenCheckIn?) {
+        if let open { later.insert(open) }
+        screen = .home
+    }
+}
+
+/// The frame log lies beside the training data, because it is about the app and not about the user.
+private enum FrameLogFile {
+    private static let key = "frame-log"
+
+    static func read() -> FrameLog { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(FrameLog.self, from: $0) } ?? FrameLog() }
+    static func write(_ log: FrameLog) { UserDefaults.standard.set(try? JSONEncoder().encode(log), forKey: key) }
 }
 
 #if DEBUG
@@ -151,13 +296,50 @@ final class AppModel {
             draft.days = Set(Weekday.allCases)
             draft.reminder = nil
             finishOnboarding()
-            screen = switch name {
-            case "home": .home
-            case "session": .session
-            case "workshop": .workshop
-            case "debug": .debugSession
-            default: .failed("There is no screen named \(name).")
+            switch name {
+            case "home": screen = .home
+            case "start": screen = .start
+            case "setup": screen = .setup
+            case "workshop": screen = .workshop
+            case "debug": screen = .debugSession
+            case "player-work", "player-rest", "player-interval", "player-held": stand(name, engine)
+            case "finish", "morning": end(name, engine)
+            default: screen = .failed("There is no screen named \(name).")
             }
+        }
+
+        /// One moment of a session, standing still.
+        private func stand(_ name: String, _ engine: Engine) {
+            guard let record = state?.record else { return }
+            let request = SessionRequest(length: .standard, date: .now, timeZone: .current, preCheckIn: CheckIn(painByRegion: [.leftAnkle: 0]), seed: 1)
+            let made =
+                name == "player-interval"
+                ? engine.makeSession(for: record, choosing: WorkoutChoices(style: .intervals, length: .standard, intervals: .even), request: request)
+                : engine.makeSession(for: record, request: request)
+            guard var run = SessionRun(made.session, clock: engine.clock, at: .now) else { return }
+            func isThere() -> Bool {
+                switch name {
+                case "player-rest": run.step.kind == .rest && run.elapsed > 14
+                case "player-interval": run.step.kind == .work && run.session.blocks[run.step.place.block].interval != nil && run.elapsed > 12
+                default: run.step.kind == .work && run.item.dose.unit == .reps && run.step.set == 1 && run.doneNow == 4
+                }
+            }
+            while !run.isFinished, !isThere() { run.advance(by: 0.1) }
+            if name == "player-held" { run.hold(.user, at: .now) }
+            play(run, speed: 0)
+        }
+
+        private func end(_ name: String, _ engine: Engine) {
+            guard let record = state?.record else { return }
+            var start = SessionStart(for: record)
+            start.form.answer(.leftAnkle, 0)
+            let day = name == "morning" ? Date.now.addingTimeInterval(-86_400) : .now
+            let made = start.make(for: record, engine: engine, now: day, timeZone: .current)
+            guard var run = SessionRun(made.session, clock: engine.clock, at: day) else { return }
+            while !run.isFinished { run.advance(by: 1) }
+            update { $0.keep(run) }
+            finished = run.session
+            screen = name == "morning" ? .checkIn : .finish
         }
     }
 #endif

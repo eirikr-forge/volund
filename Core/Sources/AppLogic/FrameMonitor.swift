@@ -32,3 +32,28 @@ public struct FrameMonitor: Codable, Hashable, Sendable {
         return due == 0 ? 0 : Double(framesDropped) / Double(due)
     }
 }
+
+/// How smoothly the last sessions ran on this phone. It says nothing about the training itself.
+public struct FrameLog: Codable, Hashable, Sendable {
+    public struct Entry: Codable, Hashable, Identifiable, Sendable {
+        public var date: Date
+        public var seconds: Double
+        /// The app's own pictures.
+        public var screen: FrameMonitor
+        /// The pictures of the 3D figure, which the phone draws apart from the rest.
+        public var figure: FrameMonitor
+        public var id: Date { date }
+
+        public init(date: Date, seconds: Double, screen: FrameMonitor, figure: FrameMonitor) {
+            (self.date, self.seconds, self.screen, self.figure) = (date, seconds, screen, figure)
+        }
+    }
+
+    static let kept = 20
+    /// The newest first.
+    public private(set) var entries: [Entry] = []
+
+    public init() {}
+
+    public mutating func add(_ entry: Entry) { entries = Array(([entry] + entries).prefix(FrameLog.kept)) }
+}

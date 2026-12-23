@@ -1,0 +1,124 @@
+import Core
+import Foundation
+
+/// How the user feels, joint by joint: before a session, after it, and the morning after.
+public struct CheckInForm: Hashable, Sendable {
+    /// Every joint asked about, in order.
+    public private(set) var joints: [Joint]
+    /// Nil until it is answered: an answer is never made up for the user.
+    public private(set) var pain: [Joint: Int] = [:]
+    public var energy = 3
+    /// The joints that are asked about whatever the user does.
+    private let fixed: Set<Joint>
+
+    /// Asks about the injured joints, and about those that hurt before the sessions it answers for.
+    public init(for record: TrainingRecord, after sessions: [Session.ID] = []) {
+        let before = record.sessions.filter { sessions.contains($0.id) }.flatMap(\.preCheckIn.painByRegion.keys)
+        fixed = Set(PainQuestion.joints(of: record.profile) + before)
+        joints = fixed.sorted()
+    }
+
+    public mutating func answer(_ joint: Joint, _ value: Int) {
+        ask(about: joint)
+        pain[joint] = min(max(value, 0), 10)
+    }
+
+    /// Adds a joint that hurts today without being an injury.
+    public mutating func ask(about joint: Joint) { if !joints.contains(joint) { joints = (joints + [joint]).sorted() } }
+
+    /// Only a joint that was added here can go again.
+    public func mayDrop(_ joint: Joint) -> Bool { !fixed.contains(joint) }
+
+    public mutating func drop(_ joint: Joint) {
+        guard mayDrop(joint) else { return }
+        joints.removeAll { $0 == joint }
+        pain[joint] = nil
+    }
+
+    public var isAnswered: Bool { joints.allSatisfy { pain[$0] != nil } }
+
+    /// The joints that have an answer. One without an answer is left out, never taken as free of pain.
+    public var checkIn: CheckIn { CheckIn(painByRegion: pain, energy: energy) }
+
+    public static func word(forEnergy energy: Int) -> String { ["Empty", "Low", "Normal", "Good", "Full"][min(max(energy, 1), 5) - 1] }
+}
+
+/// The five seconds before a session: what hurts, how much time there is, and then Start.
+public struct SessionStart: Hashable, Sendable {
+    public var form: CheckInForm
+    public var length: SessionLength
+    /// Mobility only, when the user takes that advice.
+    public var isGentle = false
+
+    /// Offers the length used last.
+    public init(for record: TrainingRecord) {
+        form = CheckInForm(for: record)
+        length = record.sessions.max { $0.date < $1.date }?.length ?? .standard
+    }
+
+    /// The session as it would be now. Before the answers are in, it is a preview for a day without pain.
+    public func make(for record: TrainingRecord, engine: Engine, now: Date, timeZone: TimeZone) -> GeneratedSession {
+        var form = form
+        for joint in form.joints where form.pain[joint] == nil { form.answer(joint, 0) }
+        return engine.makeSession(
+            for: record,
+            request: SessionRequest(length: length, style: isGentle ? .mobilityOnly : .full, date: now, timeZone: timeZone, preCheckIn: form.checkIn))
+    }
+
+    /// The exercises that carry the session, for one line on the screen.
+    public static func highlights(of session: Session, library: ExerciseLibrary) -> [String] {
+        let main = session.blocks.filter { [.spring, .core, .intervals, .program, .own, .ropeTest].contains($0.kind) }.flatMap(\.items)
+        var known: Set<String> = []
+        return (main.isEmpty ? session.items : main).filter { known.insert($0.exerciseID).inserted }.prefix(4).compactMap { library[$0.exerciseID]?.name }
+    }
+
+    /// What to put within reach. The floor needs no word.
+    public static func tools(for session: Session, library: ExerciseLibrary) -> [Equipment] {
+        let used = Set(session.items.flatMap { library[$0.exerciseID]?.equipment ?? [] })
+        return (OnboardingDraft.equipmentChoices + [.wall]).filter(used.contains)
+    }
+}
+
+extension AppState {
+    /// Starts a session. The plan it came with is kept too: it carries the main exercises forward.
+    public mutating func begin(_ made: GeneratedSession, engine: Engine, at date: Date) -> SessionRun? {
+        guard let run = SessionRun(made.session, clock: engine.clock, at: date) else { return nil }
+        record.plan = made.plan
+        keep(run)
+        return run
+    }
+}
+
+/// What the last screen of a session says.
+public struct SessionSummary: Hashable, Sendable {
+    public var title: String
+    public var detail: String
+    public var minutes: Int
+    public var sets: Int
+    public var exercises: Int
+    public var landings: Int
+
+    public init(_ session: Session, engine: Engine) {
+        let done = session.items.filter { !$0.performed.isEmpty }
+        minutes = Int((session.elapsedSeconds / 60).rounded())
+        sets = done.reduce(0) { $0 + $1.performed.count }
+        exercises = Set(done.map(\.exerciseID)).count
+        landings = session.footContacts
+        if session.completedFully {
+            (title, detail) = ("Forged", "Every set, from the first to the last.")
+        } else if engine.countsTowardStreak(session) {
+            (title, detail) = ("The day counts", "You did not do everything, and it still counts in full for the week.")
+        } else {
+            (title, detail) = ("Saved", "What you did is kept. Seven minutes make the day count.")
+        }
+    }
+}
+
+extension SessionRun {
+    /// True when so much has changed since `old` was saved that it has to be saved again.
+    public func isWorthSaving(since old: SessionRun?) -> Bool {
+        guard let old, old.session.id == session.id else { return true }
+        return old.index != index || old.steps.count != steps.count || old.holds != holds || old.isFinished != isFinished || old.session != session
+            || abs(activeSeconds - old.activeSeconds) >= 10
+    }
+}

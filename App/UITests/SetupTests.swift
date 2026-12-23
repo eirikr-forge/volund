@@ -1,6 +1,6 @@
 import XCTest
 
-/// Goes through the setup as a new user would, on the real store, and closes the app twice on the way.
+/// Goes through the setup and the first sessions as a new user would, on the real store, and closes the app on the way.
 final class SetupTests: XCTestCase {
     @MainActor func testANewUserReachesTheEnd() {
         continueAfterFailure = false
@@ -55,14 +55,54 @@ final class SetupTests: XCTestCase {
         press("Later", in: app)
         XCTAssertTrue(app.staticTexts["The iron is hot"].waitForExistence(timeout: 10))
         press("Begin training", in: app)
-        XCTAssertTrue(app.buttons["See today’s session"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["train"].waitForExistence(timeout: 10))
 
-        // The setup never comes back, and the session keeps to the answers.
+        // The setup never comes back. A whole session, twenty times as fast: after Start, nobody touches the screen.
+        app.terminate()
+        app.launchArguments = ["-speed", "20"]
+        app.launch()
+        press("train", in: app)
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Start"].isEnabled, "pain has to be answered")
+        answerNoPain(in: app)
+        press("7 minutes", in: app)
+        press("Start", in: app)
+        XCTAssertTrue(app.staticTexts["Forged"].waitForExistence(timeout: 180), "the session does not reach its end by itself")
+        answerNoPain(in: app)
+        press("Save", in: app)
+        XCTAssertTrue(app.staticTexts["Today’s work is done"].waitForExistence(timeout: 10))
+
+        // Another one. Away for a moment, it goes on by itself.
+        press("train", in: app)
+        answerNoPain(in: app)
+        press("Start", in: app)
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 6)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Go on"].exists, "a short absence needs no tap")
+
+        // Closed in the middle: it waits where it was, and what was done is kept.
         app.terminate()
         app.launch()
-        press("See today’s session", in: app)
-        XCTAssertTrue(app.staticTexts["Today’s session"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Landing load at most 1 for your left ankle"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Go on"].waitForExistence(timeout: 20), "the session is lost")
+        press("Finish here", in: app)
+        press("Finish the session", in: app)
+        XCTAssertTrue(app.staticTexts["Session over"].waitForExistence(timeout: 20))
+        press("Not now", in: app)
+        XCTAssertTrue(app.buttons["How do you feel now?"].waitForExistence(timeout: 10), "the question waits on the home screen")
+    }
+
+    /// Nothing is answered before the user does it.
+    @MainActor private func answerNoPain(in app: XCUIApplication) {
+        let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
+        XCTAssertEqual(bar.value as? String, "Not answered")
+        // The wide cell at the start of the bar.
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.75)).tap()
+        XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
     }
 
     @MainActor private func press(_ name: String, in app: XCUIApplication) {

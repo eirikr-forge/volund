@@ -2,24 +2,6 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// Today's session before it starts. The player that runs it comes in the next stage.
-struct TodaysSessionView: View {
-    @Environment(AppModel.self) private var model
-    @State private var outline: SessionOutline?
-
-    var body: some View {
-        StepScreen(label: "Today", title: "Today’s session", detail: SessionPreview.note) {
-            if let outline { OutlineView(outline: outline, showsLoads: false) }
-        } footer: {
-            QuietButton(title: "Back") { model.show(.home) }
-        }
-        .task {
-            guard outline == nil, let engine = model.engine, let record = model.state?.record else { return }
-            outline = SessionOutline(SessionPreview.make(for: record, engine: engine, now: .now, timeZone: .current), engine: engine)
-        }
-    }
-}
-
 /// A real session from the engine: 25 minutes with a left ankle in rebuild, with every load and every reason.
 struct DebugSessionView: View {
     @Environment(AppModel.self) private var model
@@ -38,7 +20,8 @@ struct DebugSessionView: View {
     }
 }
 
-private struct OutlineView: View {
+/// Every exercise of a session, with its reasons.
+struct OutlineView: View {
     let outline: SessionOutline
     let showsLoads: Bool
 

@@ -154,6 +154,13 @@ import Testing
         monitor.frame(at: 500, interval: 1 / 60)
         #expect(monitor.framesDropped == 0 && monitor.droppedShare == 0)
     }
+
+    @Test func theLogKeepsTheNewestSessions() throws {
+        var log = FrameLog()
+        for index in 0..<30 { log.add(FrameLog.Entry(date: Setup.now + Double(index), seconds: 1_500, screen: FrameMonitor(), figure: FrameMonitor())) }
+        #expect(log.entries.count == FrameLog.kept && log.entries.first?.date == Setup.now + 29)
+        #expect(try JSONDecoder().decode(FrameLog.self, from: JSONEncoder().encode(log)) == log)
+    }
 }
 
 @Suite struct ReminderTests {

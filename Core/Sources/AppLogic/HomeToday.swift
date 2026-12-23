@@ -10,13 +10,16 @@ public struct HomeToday: Hashable, Sendable {
 
     public let headline: String
     public let detail: String
+    /// On the button that starts a session.
+    public let action: String
     /// This week, Monday to Sunday.
     public let week: [Weekday: BladeState]
     public var sessionsThisWeek: Int { week.values.filter { $0 == .done }.count }
 
-    public init(record: TrainingRecord, today: LocalDay) {
+    public init(record: TrainingRecord, today: LocalDay, engine: Engine) {
         let schedule = record.profile.schedule
-        let trained = Set(record.sessions.map(\.day))
+        // The same rule as the streak: finished, or at least 7 minutes of it.
+        let trained = Set(record.sessions.filter(engine.countsTowardStreak).map(\.day))
         let monday = today + -(today.weekday.rawValue - 1)
         week = Dictionary(uniqueKeysWithValues: Weekday.allCases.map { weekday in
             let day = monday + (weekday.rawValue - 1)
@@ -30,12 +33,15 @@ public struct HomeToday: Hashable, Sendable {
         case .done:
             headline = "Today’s work is done"
             detail = nextWords
+            action = "Do one more session"
         case .today:
             headline = "Strike today"
             detail = "Today is a training day. Seven minutes already counts."
+            action = "Start today’s session"
         default:
             headline = "Rest day"
             detail = nextWords
+            action = "Train today anyway"
         }
     }
 
@@ -45,16 +51,5 @@ public struct HomeToday: Hashable, Sendable {
         let (done, planned) = (days([.done]), days([.planned, .today]))
         let parts = [done.isEmpty ? "" : "Trained: \(done).", planned.isEmpty ? "" : "Training days: \(planned)."].filter { !$0.isEmpty }
         return parts.isEmpty ? "No training days this week." : parts.joined(separator: " ")
-    }
-}
-
-/// Today's session before it starts: what the engine would give if nothing hurts and all 25 minutes are free. The check-in
-/// before a real session can still change it.
-public enum SessionPreview {
-    public static let note = "If nothing hurts today. The check-in before you start can still change it."
-
-    public static func make(for record: TrainingRecord, engine: Engine, now: Date, timeZone: TimeZone) -> GeneratedSession {
-        let pain = Dictionary(uniqueKeysWithValues: record.profile.injuries.regions.map { ($0.joint, 0) })
-        return engine.makeSession(for: record, request: SessionRequest(length: .standard, date: now, timeZone: timeZone, preCheckIn: CheckIn(painByRegion: pain)))
     }
 }

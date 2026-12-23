@@ -2,6 +2,10 @@
 public struct SessionClock: Sendable {
     let config: EngineConfig.Clock
 
+    /// The move into an exercise, and the change from one side to the other.
+    public var transitionSeconds: Double { config.transitionSeconds }
+    public var sideSwitchSeconds: Double { config.sideSwitchSeconds }
+
     /// Work in one set, both sides included, with the time to change sides.
     public func setSeconds(_ dose: Dose, tempo: Tempo, sides: Int) -> Double {
         let perUnit = dose.unit == .seconds ? 1 : tempo.secondsPerRep

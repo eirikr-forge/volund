@@ -3,57 +3,42 @@ import Core
 import SwiftUI
 
 /// Which days to train: the wing of the app icon, one blade for each day. A chosen blade glows.
-struct DaysStep: View {
-    @Environment(AppModel.self) private var model
+struct DayPicker: View {
+    let days: Set<Weekday>
+    let toggle: (Weekday) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    private let wing = WeekWing()
 
     var body: some View {
-        @Bindable var model = model
         // Names under large text need more room than the wing has, so the days become a list.
         if typeSize > .large {
             ChoiceList {
-                ForEach(Weekday.allCases, id: \.self) { day in
-                    ForgedRow(title: day.title, isOn: model.draft.days.contains(day)) { model.draft.days.toggle(day) }
-                }
+                ForEach(Weekday.allCases, id: \.self) { day in ForgedRow(title: day.title, isOn: days.contains(day)) { toggle(day) } }
             }
         } else {
-            WeekWingPicker(days: $model.draft.days).padding(.top, Spacing.large)
+            ZStack {
+                ForEach(wing.blades, id: \.day) { entry in
+                    BladeButton(blade: entry.blade, label: entry.label, day: entry.day, isOn: days.contains(entry.day)) {
+                        HapticPlayer.shared.play(.tap)
+                        toggle(entry.day)
+                    }
+                }
+                WingHub(count: days.count)
+            }
+            .aspectRatio(WeekWing.size.width / WeekWing.size.height, contentMode: .fit)
+            .animated(.strike, value: days)
+            .padding(.top, Spacing.large)
         }
         Text(summary).role(.body, .textQuiet).frame(maxWidth: .infinity, alignment: typeSize > .large ? .leading : .center)
     }
 
     private var summary: String {
-        switch model.draft.days.count {
+        switch days.count {
         case 0: "No days chosen yet"
         case 1: "1 day a week"
         case 7: "Every day. Easy days still count: seven minutes is enough."
         case let count: "\(count) days a week"
         }
-    }
-}
-
-extension Set<Weekday> {
-    mutating func toggle(_ day: Weekday) {
-        if remove(day) == nil { insert(day) }
-    }
-}
-
-struct WeekWingPicker: View {
-    @Binding var days: Set<Weekday>
-    private let wing = WeekWing()
-
-    var body: some View {
-        ZStack {
-            ForEach(wing.blades, id: \.day) { entry in
-                BladeButton(blade: entry.blade, label: entry.label, day: entry.day, isOn: days.contains(entry.day)) {
-                    days.toggle(entry.day)
-                    HapticPlayer.shared.play(.tap)
-                }
-            }
-            WingHub(count: days.count)
-        }
-        .aspectRatio(WeekWing.size.width / WeekWing.size.height, contentMode: .fit)
-        .animated(.strike, value: days)
     }
 }
 

@@ -53,17 +53,9 @@ public struct SessionOutline: Hashable, Sendable {
 
     private static func row(_ number: Int, _ item: WorkItem, engine: Engine) -> Row {
         let exercise = engine.library[item.exerciseID]
-        let (sets, amount) = (item.dose.sets, item.dose.amount)
-        let bothSides = item.sides == 2
-        let (unit, spokenUnit) = switch item.dose.unit {
-        case .reps: ("", amount == 1 ? " rep" : " reps")
-        case .seconds: (" s", amount == 1 ? " second" : " seconds")
-        case .footContacts: (" contacts", " foot contacts")
-        }
+        let dose = dose(of: item)
         return Row(
-            id: number, name: exercise?.name ?? item.exerciseID,
-            dose: (sets == 1 ? "" : "\(sets) × ") + "\(amount)\(unit)" + (bothSides ? " each side" : ""),
-            spokenDose: (sets == 1 ? "" : "\(sets) sets of ") + "\(amount)\(spokenUnit)" + (bothSides ? " on each side" : ""),
+            id: number, name: exercise?.name ?? item.exerciseID, dose: dose.short, spokenDose: dose.spoken,
             tempo: item.dose.unit == .reps ? tempo(item.tempo) : "",
             swap: item.swap.map { "Instead of \(engine.library[$0.from]?.name ?? $0.from). \($0.reason.text)" },
             reasons: item.reasons.filter { $0 != item.swap?.reason }.map(\.text),
@@ -71,6 +63,20 @@ public struct SessionOutline: Hashable, Sendable {
                 guard let load = exercise?.loads[kind], load > 0 else { return nil }
                 return "\(kind.phrase) \(load)"
             })
+    }
+
+    /// "3 × 10 each side", and the same for VoiceOver.
+    static func dose(of item: WorkItem) -> (short: String, spoken: String) {
+        let (sets, amount) = (item.dose.sets, item.dose.amount)
+        let bothSides = item.sides == 2
+        let (unit, spokenUnit) = switch item.dose.unit {
+        case .reps: ("", amount == 1 ? " rep" : " reps")
+        case .seconds: (" s", amount == 1 ? " second" : " seconds")
+        case .footContacts: (" contacts", " foot contacts")
+        }
+        return (
+            (sets == 1 ? "" : "\(sets) × ") + "\(amount)\(unit)" + (bothSides ? " each side" : ""),
+            (sets == 1 ? "" : "\(sets) sets of ") + "\(amount)\(spokenUnit)" + (bothSides ? " on each side" : ""))
     }
 
     static func title(of block: Block) -> String {

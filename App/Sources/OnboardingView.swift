@@ -27,13 +27,13 @@ struct OnboardingView: View {
             switch step {
             case .welcome: EmptyView()
             case .notice: NoticeStep()
-            case .goals: GoalsStep()
+            case .goals: GoalList(chosen: model.draft.goals) { model.draft.goals.toggle($0) }
             case .level: LevelStep()
             case .injuries: InjuriesStep()
-            case .days: DaysStep()
-            case .reminder: ReminderStep()
-            case .equipment: EquipmentStep()
-            case .rope: RopeStep()
+            case .days: DayPicker(days: model.draft.days) { model.draft.days.toggle($0) }
+            case .reminder: ReminderPicker(time: model.draft.reminder) { model.draft.reminder = $0 }
+            case .equipment: ToolList(chosen: model.draft.equipment) { model.draft.toggle($0) }
+            case .rope: RopePicker(minutes: model.draft.ropeMinutes) { model.draft.ropeMinutes = $0 }
             case .tests: TestsStep()
             case .ready: ReadyStep()
             }
@@ -73,20 +73,6 @@ private struct NoticeStep: View {
     }
 }
 
-private struct GoalsStep: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        ChoiceList {
-            ForEach(Track.allCases, id: \.self) { track in
-                ForgedRow(symbol: track.symbol, title: track.title, detail: track.promise, isOn: model.draft.goals.contains(track)) {
-                    if model.draft.goals.remove(track) == nil { model.draft.goals.insert(track) }
-                }
-            }
-        }
-    }
-}
-
 private struct LevelStep: View {
     @Environment(AppModel.self) private var model
 
@@ -101,149 +87,12 @@ private struct LevelStep: View {
     }
 }
 
-private struct EquipmentStep: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        ChoiceList {
-            ForEach(OnboardingDraft.equipmentChoices, id: \.self) { tool in
-                ForgedRow(symbol: tool.symbol, title: tool.title, isOn: model.draft.equipment.contains(tool)) { model.draft.toggle(tool) }
-            }
-        }
-    }
-}
-
-private struct ReminderStep: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        ForgedRow(symbol: "bell.fill", title: "Remind me", isOn: model.draft.reminder != nil) {
-            model.draft.reminder = model.draft.reminder == nil ? ReminderTime(hour: 18, minute: 0) : nil
-        }
-        if let time = model.draft.reminder {
-            Card {
-                Text(time.text).role(.number).monospacedDigit().frame(maxWidth: .infinity).accessibilityHidden(true)
-                NumberStepper(label: "Hour", words: "\(time.hour) h", value: hour, range: 0...23, step: 1)
-                NumberStepper(label: "Minutes", words: "\(time.minute) min", value: minute, range: 0...55, step: 5)
-            }
-        }
-    }
-
-    private var hour: Binding<Double> {
-        Binding {
-            Double(model.draft.reminder?.hour ?? 18)
-        } set: {
-            model.draft.reminder = ReminderTime(hour: Int($0), minute: model.draft.reminder?.minute ?? 0)
-        }
-    }
-
-    private var minute: Binding<Double> {
-        Binding {
-            Double(model.draft.reminder?.minute ?? 0)
-        } set: {
-            model.draft.reminder = ReminderTime(hour: model.draft.reminder?.hour ?? 18, minute: Int($0))
-        }
-    }
-}
-
-private struct RopeStep: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let range = OnboardingDraft.ropeMinutesRange
-        VStack(spacing: Spacing.large) {
-            // The rope lies on the ground at 0 and swings higher with every minute.
-            RopeArc(height: Double(model.draft.ropeMinutes) / Double(range.upperBound))
-                .stroke(
-                    LinearGradient(colors: [ColorToken.steel.color, ColorToken.emberText.color, ColorToken.steel.color], startPoint: .leading, endPoint: .trailing),
-                    style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                .frame(height: 150)
-                .padding(.horizontal, Spacing.large)
-                .animated(.strike, value: model.draft.ropeMinutes)
-                .accessibilityHidden(true)
-            NumberStepper(
-                label: "Skipping", words: OnboardingDraft.ropeWords(model.draft.ropeMinutes),
-                value: Binding { Double(model.draft.ropeMinutes) } set: { model.draft.ropeMinutes = Int($0) },
-                range: Double(range.lowerBound)...Double(range.upperBound), step: 1)
-        }
-        .padding(.top, Spacing.large)
-    }
-}
-
-private struct RopeArc: Shape {
-    var height: Double
-    var animatableData: Double {
-        get { height }
-        set { height = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        // A curve pulls only halfway to its control point, so twice the height reaches the top.
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY), control: CGPoint(x: rect.midX, y: rect.maxY - 2 * rect.height * height))
-        return path
-    }
-}
-
 private struct ReadyStep: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ChoiceList {
-            ForEach(model.draft.summary) { line in
-                Button {
-                    HapticPlayer.shared.play(.tap)
-                    model.draft.step = line.step
-                } label: {
-                    HStack(spacing: Spacing.medium) {
-                        VStack(alignment: .leading, spacing: Spacing.tight) {
-                            Text(line.title).role(.small, .textQuiet)
-                            Text(line.text).role(.bodyStrong)
-                        }
-                        .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                        Image(systemName: "pencil").foregroundStyle(ColorToken.emberText.color)
-                    }
-                    .padding(.horizontal, Spacing.regular)
-                    .padding(.vertical, Spacing.medium)
-                    .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
-                    .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(PressedStyle())
-                .accessibilityLabel(line.title)
-                .accessibilityValue(line.text)
-                .accessibilityHint("Changes this answer")
-            }
-        }
-    }
-}
-
-extension Track {
-    var symbol: String {
-        switch self {
-        case .knees: "figure.strengthtraining.functional"
-        case .bounce: "figure.basketball"
-        case .coreBalance: "figure.core.training"
-        case .mobility: "figure.flexibility"
-        case .rope: "figure.jumprope"
-        case .strength: "figure.strengthtraining.traditional"
-        case .conditioning: "figure.highintensity.intervaltraining"
-        }
-    }
-}
-
-extension Equipment {
-    var symbol: String {
-        switch self {
-        case .none, .wall: "square"
-        case .step: "stairs"
-        case .slantBoard: "angle"
-        case .band: "infinity"
-        case .rope: "figure.jumprope"
-        case .dumbbell: "dumbbell.fill"
-        case .pullUpBar: PullUpMark.name
+            ForEach(model.draft.summary) { line in AnswerRow(title: line.title, answer: line.text) { model.draft.step = line.step } }
         }
     }
 }

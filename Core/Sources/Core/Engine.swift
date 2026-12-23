@@ -106,6 +106,8 @@ public struct Engine: Sendable {
         to exerciseID: String, in session: Session, for record: TrainingRecord, now: Date
     ) -> [Exercise] {
         guard let exercise = library[exerciseID] else { return [] }
+        // The session itself may be in the record already, with what is done so far. Its landings are counted below.
+        let record = record.without(session.id)
         let state = state(for: record, today: session.preCheckIn, day: session.day, now: now)
         let inIntervals = session.blocks.contains { $0.interval != nil && $0.items.contains { $0.exerciseID == exerciseID } }
         let availability = availability(
@@ -113,7 +115,8 @@ public struct Engine: Sendable {
             inIntervals: inIntervals)
         let others = session.items.filter { $0.exerciseID != exerciseID }.reduce(0) { $0 + $1.plannedContacts }
         let replaced = session.items.filter { $0.exerciseID == exerciseID }
-        let left = state.budget.availableToday - others
+        // Sets already done of the exercise that goes out have used up their landings.
+        let left = state.budget.availableToday - others - replaced.reduce(0) { $0 + $1.doneContacts }
         return Substitution(library: library, availability: availability)
             .alternatives(to: exercise, avoiding: Set(session.items.map(\.exerciseID)))
             .filter { option in
@@ -123,12 +126,28 @@ public struct Engine: Sendable {
             }
     }
 
+    /// What the swap button puts in place of `item`: the usual dose of the new exercise, never more sets than were left.
+    /// It counts toward no core progress, because the plan asked for something else.
+    public func replacement(for item: WorkItem, with exercise: Exercise, setsLeft: Int, inIntervals: Bool) -> WorkItem {
+        var dose = exercise.defaultDose
+        dose.sets = max(1, min(setsLeft, dose.sets))
+        // In intervals every station lasts as long as the one before.
+        if inIntervals { dose = item.dose }
+        let reason = Reason(.swap, "You chose it")
+        return WorkItem(
+            exerciseID: exercise.id, track: exercise.track, dose: dose, tempo: exercise.tempo, sides: exercise.sides,
+            restSeconds: item.restSeconds, slot: item.slot, isFullDose: false,
+            swap: Swap(from: item.exerciseID, to: exercise.id, reason: reason), reasons: [reason], performed: [],
+            contactsPerSet: exercise.hasLandings ? exercise.contacts(perSetOf: dose) : nil)
+    }
+
     /// Exercises in a session that today's limits do not allow. Check a stored session with this before starting it:
     /// pain logged since it was made may have changed the limits, and other sessions may have used up the foot contacts.
     /// - Parameter day: the day it starts, when that is not the day it was made for.
     public func violations(
         in session: Session, for record: TrainingRecord, today: CheckIn?, now: Date, day: LocalDay? = nil
     ) -> [String] {
+        let record = record.without(session.id)
         let limits = limits(for: record, today: today, now: now)
         var contacts = ropeBudget(for: record, day: day ?? session.day).availableToday
         return session.blocks.flatMap { block in
@@ -328,7 +347,25 @@ public struct Engine: Sendable {
         StreakStatus(sessions: record.sessions, schedule: record.profile.schedule, today: today, config: config.streak)
     }
 
+    /// A finished session, or 7 minutes of a longer one.
+    public func countsTowardStreak(_ session: Session) -> Bool { session.countsTowardStreak(config: config.streak) }
+
+    /// The usual rope week only sets the start. It may be changed while nothing has happened that counts more:
+    /// no landing in the history, and never a leg injury.
+    public func mayChangeUsualRopeWeek(in record: TrainingRecord) -> Bool {
+        record.profile.injuries.legs.changes.isEmpty && !record.sessions.contains { $0.footContacts > 0 }
+    }
+
     public func trends(for record: TrainingRecord, now: Date) -> [CapabilityTrend] {
         CapabilityTrend.all(results: record.tests, now: now, config: config.trends)
+    }
+}
+
+extension TrainingRecord {
+    /// Everything but one session: what counts before it.
+    func without(_ id: UUID) -> TrainingRecord {
+        var record = self
+        record.sessions.removeAll { $0.id == id }
+        return record
     }
 }
