@@ -34,10 +34,16 @@ public struct Framing: Hashable, Sendable {
         var (centre, width, height) = (Vec(0, 0.9, 0), 1.0, 1.0)
         // What is nearer to the eye looks larger, and how much depends on where the eye stands, so it is measured a few times.
         for round in 0..<4 {
-            let seen = points.map { lens.see($0, centre: centre, reach: round == 0 ? .infinity : max(width, height)) }
+            let reach = round == 0 ? Double.infinity : max(width, height)
+            let seen = points.map { lens.see($0, centre: centre, reach: reach) }
             guard let left = seen.map(\.x).min(), let right = seen.map(\.x).max(), let low = seen.map(\.y).min(), let high = seen.map(\.y).max() else { break }
-            centre += lens.right * ((left + right) / 2) + lens.above * ((low + high) / 2)
-            (width, height) = ((right - left) / 2, (high - low) / 2)
+            // In short steps: Apple's compiler gives up on one long line of vectors.
+            let across: Double = (left + right) / 2
+            let upward: Double = (low + high) / 2
+            centre += lens.right * across
+            centre += lens.above * upward
+            width = (right - left) / 2
+            height = (high - low) / 2
         }
         let grow = max(1 + Framing.margin, least / max(width, height))
         (self.centre, self.width, self.height) = (centre, width * grow, height * grow)
