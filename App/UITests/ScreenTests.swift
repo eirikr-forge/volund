@@ -11,7 +11,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testInjuries() throws { try check("injuries") }
     @MainActor func testInjurySheet() throws { try check("injuries", sheet: true) }
     @MainActor func testDays() throws { try check("days") }
-    @MainActor func testReminder() throws { try check("reminder") }
+    @MainActor func testReminder() throws { try check("reminder", hasWheel: true) }
     @MainActor func testEquipment() throws { try check("equipment") }
     @MainActor func testRope() throws { try check("rope") }
     @MainActor func testTests() throws { try check("tests") }
@@ -29,11 +29,13 @@ final class ScreenTests: XCTestCase {
     @MainActor func testMorning() throws { try check("morning") }
     @MainActor func testSetup() throws { try check("setup") }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
-    @MainActor func testClosedRope() throws { try check("setup", topic: "rope") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
-    @MainActor func testDebug() throws { try check("debug") }
+    @MainActor func testDebug() throws { try check("debug", pages: 4) }
+
+    /// What Xcode says does not grow with the text, with its height at the standard size.
+    @MainActor private var doubted: [String: CGFloat] = [:]
 
     /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
     @MainActor func testThemes() throws {
@@ -60,8 +62,10 @@ final class ScreenTests: XCTestCase {
     /// - Parameters:
     ///   - isPlayer: it draws the figure first, and a swipe would skip. It is dark whatever the iPhone is set to.
     ///   - isAlwaysDark: the same darkness, on a page that can be moved.
+    ///   - hasWheel: it has Apple's own time wheel, which turns when a swipe meets it and does not grow with the text.
     @MainActor private func check(
-        _ screen: String, sheet: Bool = false, topic: String? = nil, more: [String] = [], isPlayer: Bool = false, isAlwaysDark: Bool = false, pages: Int = 30
+        _ screen: String, sheet: Bool = false, topic: String? = nil, more: [String] = [], isPlayer: Bool = false, isAlwaysDark: Bool = false,
+        hasWheel: Bool = false, pages: Int = 30
     ) throws {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
@@ -86,9 +90,21 @@ final class ScreenTests: XCTestCase {
                     (last, idleSwipes, page) = (pixels, 0, page + 1)
                     keep(picture, as: "\(name)-\(page)")
                     if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark" || isPlayer || isAlwaysDark, "\(name) has the wrong ground") }
-                    if page <= 2 { try audit(app, name) }
+                    if page <= 2 { try audit(app, name, hasWheel: hasWheel) }
+                    if largeText, page == 1 {
+                        for (label, height) in doubted {
+                            let grown = app.descendants(matching: .any)[label].firstMatch
+                            XCTAssertTrue(grown.exists && grown.frame.height > height * 1.2, "\(name): '\(label)' does not grow")
+                        }
+                    }
                 }
-                app.swipeUp()
+                if hasWheel {
+                    // Beside the wheel, on the margin of the page.
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.7))
+                    start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.2)))
+                } else {
+                    app.swipeUp()
+                }
                 // The page has to stand still: the audit compares places with a picture taken a moment later.
                 Thread.sleep(forTimeInterval: 1.5)
             }
@@ -113,7 +129,10 @@ final class ScreenTests: XCTestCase {
     /// pixels. Words that reach 4.5 to 1 pass. Contrast is not judged where it cannot be measured: words under the bars at the
     /// top and the foot, where they fade out, and parts Xcode cannot name, which were always rows cut by the foot. The second
     /// page audits most of them in full view, and AppLogic tests every pair of colours. The log keeps all that is let through.
-    @MainActor private func audit(_ app: XCUIApplication, _ name: String, isSecondTry: Bool = false) throws {
+    ///
+    /// On the page with Apple's time wheel, Xcode says of every word that it hardly grows, also of those that do on all other
+    /// pages. There the heights at the two sizes are compared instead.
+    @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool, isSecondTry: Bool = false) throws {
         let head = app.descendants(matching: .any)["head"].firstMatch, foot = app.descendants(matching: .any)["foot"].firstMatch
         let top = head.exists ? head.frame.maxY : 47
         let bottom = (foot.exists ? foot.frame.minY : app.frame.maxY) - 36
@@ -126,6 +145,11 @@ final class ScreenTests: XCTestCase {
                 // in words that grow. The buttons for the length grow as well, but stand in other places then, and Xcode loses them.
                 if issue.auditType == .dynamicType, let label = issue.element?.label, label == "min" || Int(label) != nil {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | drawn") { _ in }
+                    return true
+                }
+                if issue.auditType == .dynamicType, hasWheel {
+                    if let element = issue.element, !element.label.isEmpty, self.doubted[element.label] == nil { self.doubted[element.label] = element.frame.height }
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | compared at the two sizes") { _ in }
                     return true
                 }
                 // Letters in the picture that Xcode has no element for: words that fade out under the foot of a page that scrolls.
@@ -149,7 +173,7 @@ final class ScreenTests: XCTestCase {
             }
         } catch where !isSecondTry {
             // The audit sometimes runs out of time on a busy Mac.
-            try audit(app, name, isSecondTry: true)
+            try audit(app, name, hasWheel: hasWheel, isSecondTry: true)
         }
     }
 

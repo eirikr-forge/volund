@@ -40,7 +40,10 @@ struct SetupView: View {
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
         StepScreen(label: "Völund", title: "Setup", detail: "A change counts from your next session.") {
             ChoiceList {
-                ForEach(SetupEditor.Topic.allCases) { one in AnswerRow(title: one.title, answer: editor.answer(one, in: state)) { topic = one } }
+                ForEach(SetupEditor.Topic.allCases) { one in
+                    let lock = one == .rope ? editor.ropeLock(in: state) : nil
+                    AnswerRow(title: one.title, answer: editor.answer(one, in: state), lock: lock) { topic = one }
+                }
                 AnswerRow(title: "Backup", answer: model.backup.status?.words(today: LocalDay(.now, in: .current), in: .current) ?? "Off") { showsBackup = true }
                 SwitchRow(symbol: "waveform", title: "Voice", detail: "Counts, and says what comes next", isOn: state.settings.isVoiceOff != true) {
                     model.setVoice(isOff: !$0)
@@ -84,11 +87,7 @@ private struct TopicView: View {
             }
             ReminderPicker(time: state.settings.reminder) { model.setReminder($0) }
         case .rope:
-            if let lock = editor.ropeLock(in: state) {
-                NoteCard(symbol: "lock.fill", tint: .steel, title: "Not needed any more", text: lock)
-            } else {
-                RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
-            }
+            RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
         case .look: LookPicker(settings: state.settings)
         }
     }
@@ -106,7 +105,7 @@ private struct InjuryAnswers: View {
     }
 
     var body: some View {
-        BodyPicker(marked: Dictionary(regions.map { ($0.joint, $0.phase.title) }) { first, _ in first }) { show($0) }
+        BodyPicker(marked: Dictionary(regions.map { ($0.joint, $0.phase.explained) }) { first, _ in first }) { show($0) }
             .sheet(item: $open) { if $0.isKnown { KnownInjurySheet(joint: $0.joint) } else { NewInjurySheet(joint: $0.joint) } }
             #if DEBUG
                 .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { show(.leftAnkle) } }
@@ -155,20 +154,23 @@ private struct KnownInjurySheet: View {
         ZStack {
             ForgeGround()
             if let state = model.state, let editor = model.editor, let region = editor.injury(at: joint, in: state) {
-                StepScreen(label: "Your body", title: joint.title, detail: "Current phase: \(region.phase.title.lowercased()).") {
+                StepScreen(label: "Your body", title: joint.title, detail: "\(region.phase.explained).") {
                     let asks = editor.gate(for: joint, in: state)
                     if let next = region.phase.next, !asks.isEmpty {
                         Card {
-                            Text("What it takes to reach “\(next.title)”").role(.heading).accessibilityAddTraits(.isHeader)
+                            VStack(alignment: .leading, spacing: Spacing.tight) {
+                                Text("What it takes to reach “\(next.title)”").role(.heading).accessibilityAddTraits(.isHeader)
+                                Text("\(next.explained).").role(.small, .textQuiet)
+                            }
                             ForEach(asks, id: \.self) { AskRow(ask: $0) }
                         }
                     }
-                    let phases = editor.phases(for: joint, in: state)
-                    if !phases.isEmpty {
+                    let ways = editor.waysBack(for: joint, in: state)
+                    if !ways.isEmpty {
                         Text("Has it got worse?").role(.heading).accessibilityAddTraits(.isHeader)
                         ChoiceList {
-                            ForEach(phases, id: \.self) { phase in
-                                ForgedRow(title: "Back to \(phase.title.lowercased())", isOn: back == phase) { back = back == phase ? nil : phase }
+                            ForEach(ways, id: \.self) { way in
+                                ForgedRow(title: way.title, detail: way.detail, isOn: back == way.phase) { back = back == way.phase ? nil : way.phase }
                             }
                         }
                     }

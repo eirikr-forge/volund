@@ -111,7 +111,7 @@ struct PullUpMark: Shape {
 }
 
 /// Something that is on or off, with a switch like the iPhone's own. It is drawn here, because the knob of Apple's is always white
-/// and cannot be seen on a pale colour.
+/// and cannot be seen on a pale colour. This one is always light when it is on, and in the dark it has a dark edge.
 struct SwitchRow: View {
     let symbol: String
     let title: String
@@ -119,6 +119,7 @@ struct SwitchRow: View {
     let isOn: Bool
     let set: (Bool) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button {
@@ -158,7 +159,10 @@ struct SwitchRow: View {
             .fill((isOn ? ColorToken.action : .raised).color)
             .overlay { Capsule().strokeBorder((isOn ? ColorToken.action : .edge).color, lineWidth: 1.5) }
             .overlay(alignment: isOn ? .trailing : .leading) {
-                Circle().fill((isOn ? ColorToken.onAction : .textQuiet).color).padding(4)
+                Circle()
+                    .fill((!isOn ? ColorToken.textQuiet : scheme == .dark ? .text : .onAction).color)
+                    .overlay { if isOn { Circle().stroke(ColorToken.onAction.color, lineWidth: 2) } }
+                    .padding(4)
             }
             .frame(width: 52, height: 32)
     }

@@ -399,7 +399,10 @@ struct FigureView: View {
             content.renderingEffects.cameraGrain = .disabled
             content.renderingEffects.antialiasing = .multisample4X
             content.add(stage.root)
-            watch = content.subscribe(to: SceneEvents.Update.self) { _ in stage.rendered() }
+            // RealityKit calls this on the main thread, but does not promise it. Counting pictures is not worth a crash.
+            watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage] _ in
+                if Thread.isMainThread { MainActor.assumeIsolated { stage.rendered() } }
+            }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
         .ignoresSafeArea()

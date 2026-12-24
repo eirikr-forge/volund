@@ -26,16 +26,22 @@ extension Look {
 
     func color(in theme: Theme) -> Color {
         if let made = ThemeInUse.shared.made[theme] { return made[rawValue] }
-        let made = ColorToken.allCases.map { token in
-            let (dark, light) = (token.color(.dark, in: theme).uiColor, token.color(.light, in: theme).uiColor)
-            return Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? light : dark })
-        }
+        let made = ColorToken.allCases.map { changing(dark: $0.color(.dark, in: theme), light: $0.color(.light, in: theme)) }
         ThemeInUse.shared.made[theme] = made
         return made[rawValue]
     }
 
     /// The same whatever the iPhone is set to, for what is drawn on metal.
     var darkColor: Color { color(.dark, in: ThemeInUse.shared.theme).color }
+}
+
+/// A colour that follows light and dark.
+///
+/// It has to stay outside everything that belongs to the main thread. SwiftUI draws movement on a thread of its own and asks for
+/// the colour there. A closure written in a main-thread type may not be called from there: iOS stops the app at once.
+private func changing(dark: RGB, light: RGB) -> Color {
+    let (dark, light) = (dark.uiColor, light.uiColor)
+    return Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? light : dark })
 }
 
 @MainActor extension Metal {

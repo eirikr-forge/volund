@@ -65,6 +65,18 @@ import Testing
         }
     }
 
+    /// The way back says what it does, and leads only to earlier phases.
+    @Test func theWayBackIsPlain() throws {
+        var state = SetupEditorTests.state(Runs.healthy)
+        #expect(editor.waysBack(for: .leftAnkle, in: state).isEmpty)
+        #expect(editor.add(.leftAnkle, .rebuild, label: "", in: &state))
+        #expect(editor.waysBack(for: .leftAnkle, in: state) == [
+            .init(phase: .protect, title: "Yes, make training gentler again", detail: "Back to protect: only gentle work that does not hurt")
+        ])
+        #expect(Phase.rebuild.explained == "Rebuild: strength again, without jumps")
+        #expect(Set(Phase.allCases.map(\.meaning)).count == Phase.allCases.count)
+    }
+
     @Test func anInjuryChangesTodayAtOnce() throws {
         var state = SetupEditorTests.state(Runs.healthy)
         #expect(engine.limits(for: state.record, now: Setup.now).caps.isEmpty || !closed(state).isEmpty)

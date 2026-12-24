@@ -30,10 +30,11 @@ import Testing
 
     @Test func aTrainingDayAsksForWork() throws {
         let home = self.home(try record([.monday, .wednesday, .friday], trained: [wednesday + -2]))
-        #expect(home.headline.hasPrefix("Today: ") && home.previewLabel == nil && home.action == "Start today’s session")
+        #expect(home.headline == home.preview?.title && home.isOpen && home.previewLabel == nil && home.action == "Start today’s session")
         #expect(home.week == [.monday: .done, .tuesday: .rest, .wednesday: .today, .thursday: .rest, .friday: .planned, .saturday: .rest, .sunday: .rest])
         #expect(home.sessionsThisWeek == 1 && home.weekInWords == "1 day trained this week")
         #expect(home.spokenWeek == "Trained: Monday. Training days: Wednesday, Friday.")
+        #expect(home.writtenWeek == "Trained: Mon. Training days: Wed, Fri.")
     }
 
     @Test func aRestDaySaysWhenItGoesOn() throws {
@@ -43,9 +44,18 @@ import Testing
         #expect(home(try record([.wednesday]), on: wednesday + 1).previewLabel == "Next, on Wednesday")
     }
 
+    /// A new week begins with what is ahead, never with a nought.
+    @Test func anEmptyWeekLooksForward() throws {
+        #expect(home(try record([.monday, .wednesday])).weekInWords == "First session of the week")
+        #expect(home(try record([.monday, .friday, .sunday])).weekInWords == "2 training days ahead this week")
+        #expect(home(try record([.thursday])).weekInWords == "1 training day ahead this week")
+        #expect(home(try record([.monday])).weekInWords == "A new week starts on Monday")
+        #expect(home(try record([.monday]), on: wednesday + 4).weekInWords == "A new week starts tomorrow")
+    }
+
     @Test func workDoneTodayIsNotAskedForAgain() throws {
         let home = self.home(try record([.wednesday], trained: [wednesday]))
-        #expect(home.headline == "Today’s work is done" && home.previewLabel == "Next, on Wednesday" && home.week[.wednesday] == .done && home.action == "Do one more session")
+        #expect(home.headline == "Today’s work is done" && home.previewLabel == "Next, on Wednesday" && home.week[.wednesday] == .done && home.action == "Do one more session" && !home.isOpen)
         // Training on a rest day counts as well.
         #expect(self.home(try record([.monday], trained: [wednesday])).week[.wednesday] == .done)
     }
@@ -54,7 +64,7 @@ import Testing
         var record = try record([.wednesday], trained: [wednesday])
         record.sessions[0].completedFully = false
         record.sessions[0].elapsedSeconds = 419
-        #expect(home(record).headline.hasPrefix("Today: "))
+        #expect(home(record).isOpen)
         record.sessions[0].elapsedSeconds = 420
         #expect(home(record).headline == "Today’s work is done")
     }
@@ -112,6 +122,31 @@ import Testing
         var other = SessionStart(for: injured)
         other.form.answer(.leftAnkle, 7)
         #expect(other.withoutPain.form.pain == [.leftAnkle: 0])
+    }
+
+    /// With a sore ankle the feet hardly leave the floor, and then the word "jumps" would be frightening and untrue. It stands for
+    /// real jumps only, on the home screen, in the list of exercises and in the player.
+    @Test func landingsAreCalledJumpsOnlyWhenTheyAre() throws {
+        let library = Setup.engine.library
+        var names: Set<String> = []
+        for (injuries, days) in [([Setup.injury(.leftAnkle, .rebuild)], 14), ([], 14)] {
+            var draft = Setup.draft(injuries)
+            draft.goals = [.bounce, .strength]
+            draft.days = Set(Weekday.allCases)
+            let record = try #require(draft.finish(on: Setup.now, timeZone: Setup.utc))
+            for day in 0..<days {
+                let preview = try #require(home(record, on: LocalDay(Setup.now, in: Setup.utc) + day).preview)
+                for block in preview.session.blocks where block.kind == .spring {
+                    let hardest = block.items.compactMap { library[$0.exerciseID]?.loads[.impact] }.max() ?? 0
+                    let name = SessionOutline.title(of: block, library)
+                    names.insert(name)
+                    #expect((name == "Jumps") == (hardest >= 2 && !block.items.allSatisfy { $0.track == .rope }), "\(name) at \(hardest)")
+                    #expect(preview.title.lowercased().contains(name.lowercased()) || preview.title == "A rope test")
+                    if !injuries.isEmpty { #expect(name != "Jumps") }
+                }
+            }
+        }
+        #expect(names.isSuperset(of: ["Soft landings", "Jumps"]), "\(names)")
     }
 
     /// The headline is one of a few plain phrases, for every kind of user and for a month of days.

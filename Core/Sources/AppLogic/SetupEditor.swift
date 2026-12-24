@@ -134,6 +134,25 @@ public struct SetupEditor: Sendable {
         return Phase.allCases.filter { $0 < region.phase }
     }
 
+    /// The ways back for a known injury, the nearest first. Each says what it does, with the phase in the small line.
+    public func waysBack(for joint: Joint, in state: AppState) -> [WayBack] {
+        guard injury(at: joint, in: state) != nil else { return [] }
+        let earlier = phases(for: joint, in: state).sorted(by: >)
+        return earlier.enumerated().map { index, phase in
+            let title =
+                earlier.count == 1 ? "Yes, make training gentler again"
+                : index == 0 ? "Yes, a little: one step gentler"
+                : phase == earlier.last ? "Yes, a lot: start gently again" : "Yes: two steps gentler"
+            return WayBack(phase: phase, title: title, detail: "Back to \(phase.title.lowercased()): \(phase.meaning)")
+        }
+    }
+
+    public struct WayBack: Hashable, Sendable {
+        public let phase: Phase
+        public let title: String
+        public let detail: String
+    }
+
     /// Adds an injury in one of the two starting phases.
     @discardableResult
     public func add(_ joint: Joint, _ phase: InjuryRegion.StartingPhase, label: String, in state: inout AppState) -> Bool {

@@ -152,7 +152,7 @@ private struct WingShape: Shape {
     func path(in rect: CGRect) -> Path { Path(points, closed: true, from: WeekWing.size, in: rect) }
 }
 
-/// The bearing the blades stand in, with the number of days on it.
+/// The bearing the blades stand in, with the number of days on it. A week never begins with a nought.
 struct WingHub: View {
     let count: Int
 
@@ -162,9 +162,14 @@ struct WingHub: View {
             ZStack {
                 Circle().fill(ColorToken.surface.darkColor)
                 Circle().strokeBorder(LinearGradient(gradient: Metal.cold.gradient(.dark), startPoint: .bottom, endPoint: .top), lineWidth: Spacing.small)
-                Text("\(count)").font(TypeRole.number.font).foregroundStyle(ColorToken.text.darkColor).contentTransition(.numericText())
-                    // It has to stay inside the bearing. The words next to the wing grow instead.
-                    .dynamicTypeSize(...DynamicTypeSize.large)
+                if count > 0 {
+                    Text("\(count)").font(TypeRole.number.font).foregroundStyle(ColorToken.text.darkColor).contentTransition(.numericText())
+                        // It has to stay inside the bearing. The words next to the wing grow instead.
+                        .dynamicTypeSize(...DynamicTypeSize.large)
+                } else {
+                    // Nothing to count yet: the axle of the bearing.
+                    Circle().fill(LinearGradient(gradient: Metal.cold.gradient(.dark), startPoint: .bottom, endPoint: .top)).scaleEffect(0.3)
+                }
             }
             .frame(width: WeekWing.hubRadius * 2 * scale, height: WeekWing.hubRadius * 2 * scale)
             .position(x: WeekWing.hub.x * scale, y: WeekWing.hub.y * scale)

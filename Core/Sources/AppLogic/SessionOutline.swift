@@ -43,7 +43,7 @@ public struct SessionOutline: Hashable, Sendable {
         var number = 0
         parts = session.blocks.enumerated().map { index, block in
             Part(
-                id: index, title: SessionOutline.title(of: block), minutes: SessionOutline.clock(engine.clock.seconds(block)),
+                id: index, title: SessionOutline.title(of: block, engine.library), minutes: SessionOutline.clock(engine.clock.seconds(block)),
                 rows: block.items.map { item in
                     number += 1
                     return SessionOutline.row(number, item, engine: engine)
@@ -79,11 +79,11 @@ public struct SessionOutline: Hashable, Sendable {
             (sets == 1 ? "" : "\(sets) sets of ") + "\(amount)\(spokenUnit)" + (bothSides ? " on each side" : ""))
     }
 
-    static func title(of block: Block) -> String {
+    static func title(of block: Block, _ library: ExerciseLibrary) -> String {
         if let round = block.interval { return "\(round.format.title), round \(round.round) of \(round.rounds)" }
         return switch block.kind {
         case .warmUp: "Warm-up"
-        case .spring: "Jumps"
+        case .spring: SessionFocus.springs(block.items, library)
         case .core: "Main work"
         case .accessory: "Extra work"
         case .filler: "To finish"

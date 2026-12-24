@@ -326,6 +326,10 @@ private enum FrameLogFile {
         /// Lets the screen tests open one screen directly, with example answers and nothing on disk: `-screen days`.
         private func openForTests(_ name: String) {
             guard let engine else { return }
+            // Every colour has to be there on every thread. One that is not stops the app here, in every test, and not only when
+            // something happens to move.
+            let colors = Theme.allCases.flatMap { theme in ColorToken.allCases.map { $0.color(in: theme) } }
+            Task.detached { for color in colors { _ = color.resolve(in: EnvironmentValues()) } }
             store = try? Store(inMemory: true)
             draft.goals = [.bounce, .strength]
             draft.noticeReadOn = .now

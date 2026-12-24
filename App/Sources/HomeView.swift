@@ -19,19 +19,26 @@ struct HomeView: View {
                 if let status = model.backup.status, status.hasFailed {
                     NoteCard(symbol: "externaldrive.fill", tint: .steel, title: "No backup right now", text: status.problem)
                 }
-                if let open = model.openCheckIn {
-                    ForgedRow(symbol: "heart.fill", title: open.question(today: LocalDay(now, in: .current), in: state.record), detail: "Tap to answer") { model.show(.checkIn) }
-                }
-                WeekWingPicture(home: home).padding(.top, Spacing.regular)
+                if home.isOpen, let question = question(state) { ForgedRow(symbol: "heart.fill", title: question, detail: "Tap to answer") { model.show(.checkIn) } }
+                WeekWingPicture(home: home)
                 if let preview = home.preview { SessionCard(preview: preview, label: home.previewLabel) }
                 if model.backup.status == nil, !model.backup.isDeclined, !state.record.sessions.isEmpty { BackupOffer() }
             } footer: {
-                MainButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                // The strong button is for what helps most now. After the work and on a rest day, that is never more training.
+                if home.isOpen {
+                    MainButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                } else {
+                    if let question = question(state) { MainButton(title: question) { model.show(.checkIn) } }
+                    QuietButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }
             .task { model.syncReminders() }
         }
     }
+
+    /// What is still to be answered about how the body feels.
+    private func question(_ state: AppState) -> String? { model.openCheckIn?.question(today: LocalDay(now, in: .current), in: state.record) }
 }
 
 /// The same wing as in the setup, as a picture of this week: today burns, a finished day is amber with a mark, a day to come is cold
@@ -68,7 +75,7 @@ struct WeekWingPicture: View {
                 .accessibilityValue(home.spokenWeek)
         }
         if cooling == nil {
-            Text(namesFit ? home.weekInWords : home.spokenWeek)
+            Text(namesFit ? home.weekInWords : home.writtenWeek)
                 .role(.body, .textQuiet)
                 .frame(maxWidth: .infinity, alignment: namesFit ? .center : .leading)
                 .accessibilityHidden(true)
@@ -109,8 +116,11 @@ private struct SessionCard: View {
                     if !typeSize.isAccessibilitySize { ForEach(preview.tools, id: \.self) { ToolMark(tool: $0) } }
                     Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(ColorToken.actionText.color)
                 }
-                VStack(alignment: .leading, spacing: Spacing.tight) { ForEach(preview.main, id: \.self) { Text($0).role(.body) } }
-                Text(preview.toolWords).role(.small, .textQuiet)
+                // For another day the name and the size are enough. A tap still shows it all.
+                if label == nil {
+                    VStack(alignment: .leading, spacing: Spacing.tight) { ForEach(preview.main, id: \.self) { Text($0).role(.body) } }
+                    Text(preview.toolWords).role(.small, .textQuiet)
+                }
             }
             .multilineTextAlignment(.leading)
             .contentShape(.rect)

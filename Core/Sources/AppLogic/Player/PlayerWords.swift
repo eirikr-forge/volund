@@ -45,7 +45,7 @@ public struct PlayerWords: Hashable, Sendable {
         let place: String = if let round = block.interval {
             "Round \(round.round) of \(round.rounds)" + (block.items.count > 1 ? " · Station \(step.place.item + 1) of \(block.items.count)" : "")
         } else {
-            SessionOutline.title(of: block) + (item.dose.sets > 1 ? " · Set \(step.set + 1) of \(item.dose.sets)" : "")
+            SessionOutline.title(of: block, engine.library) + (item.dose.sets > 1 ? " · Set \(step.set + 1) of \(item.dose.sets)" : "")
         }
         let dose = SessionOutline.dose(of: item).short
         let cue = exercise.flatMap { Coach.cue(for: step, $0, block.interval) }

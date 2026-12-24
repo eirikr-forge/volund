@@ -24,7 +24,7 @@ struct LevelPad: View {
                 Text(title).role(.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
                 Text(words).role(.small, kind == .pain && (value ?? 0) > 0 ? .caution : .textQuiet).contentTransition(.opacity)
             }
-            if kind == .pain { cell(0, "0 · No pain") }
+            if kind == .pain { cell(0, "0 · No pain", grows: true) }
             row(1...5)
             if kind == .pain { row(6...10) }
         }
@@ -46,15 +46,16 @@ struct LevelPad: View {
         HStack(spacing: Spacing.small) { ForEach(Array(numbers), id: \.self) { cell($0, "\($0)") } }
     }
 
-    private func cell(_ number: Int, _ text: String) -> some View {
+    private func cell(_ number: Int, _ text: String, grows: Bool = false) -> some View {
         let isOn = value == number
         // Pain is red. No pain is a choice like any other.
         let (fill, ink): (ColorToken, ColorToken) = !isOn ? (.raised, .text) : kind == .pain && number > 0 ? (.caution, .ground) : (.action, .onAction)
         return Button { choose(number) } label: {
-            // The numbers keep their size, because their cells do. The words beside the title grow.
+            // The numbers keep their size, because their cells do. Words grow, and their cell has the whole width.
             Text(text)
-                .font(.custom(TypeRole.Face.plainMedium.rawValue, fixedSize: 18))
+                .font(grows ? TypeRole.action.font : .custom(TypeRole.Face.plainMedium.rawValue, fixedSize: 18))
                 .foregroundStyle(ink.color)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
                 .background(fill.color, in: .rect(cornerRadius: Radius.small))
                 .contentShape(.rect)

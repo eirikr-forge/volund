@@ -13,8 +13,8 @@ for test in json.loads((raw / "manifest.json").read_text()):
         if "UI hierarchy" in item.get("suggestedHumanReadableName", ""):
             shutil.copy(raw / item["exportedFileName"], out / f"hierarchy-{item['exportedFileName'][:8]}.txt")
             continue
-        # Xcode also keeps films and pictures of its own. Only the ones the tests named are wanted.
-        if not re.search(r"-(dark|light)-(standard|largest)-\d", item.get("suggestedHumanReadableName", "")):
+        # Xcode also keeps films and pictures of its own. Only the ones the tests named are wanted: they all say dark or light.
+        if not re.search(r"^[a-z][\w-]*-(dark|light)(-(standard|largest)-\d+)?_", item.get("suggestedHumanReadableName", "")):
             continue
         source = raw / item["exportedFileName"]
         # Xcode adds a number and an identifier to the name the test gave.

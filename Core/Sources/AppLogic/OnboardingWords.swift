@@ -111,6 +111,21 @@ extension Joint {
     public var title: String { phrase.prefix(1).uppercased() + phrase.dropFirst() }
 }
 
+extension Phase {
+    /// What training is like in it.
+    public var meaning: String {
+        switch self {
+        case .protect: "only gentle work that does not hurt"
+        case .rebuild: "strength again, without jumps"
+        case .reload: "small jumps and faster work again"
+        case .returnToSport: "big jumps and sport, step by step"
+        }
+    }
+
+    /// "Rebuild: strength again, without jumps"
+    public var explained: String { "\(title): \(meaning)" }
+}
+
 extension InjuryRegion.StartingPhase {
     public var title: String { phase.title }
 

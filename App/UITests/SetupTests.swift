@@ -4,6 +4,7 @@ import XCTest
 final class SetupTests: XCTestCase {
     @MainActor func testANewUserReachesTheEnd() {
         continueAfterFailure = false
+        addTeardownBlock { await Self.photographTheEnd() }
         let app = XCUIApplication()
         app.launch()
         press("Begin", in: app)
@@ -29,7 +30,11 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard stays")
         XCTAssertEqual(words.value as? String, "Rolled it")
         press("Save", in: app)
-        XCTAssertTrue(app.buttons["Left ankle"].firstMatch.waitForExistence(timeout: 10))
+        // The figure has a button with this name, and the row that shows the answer is the second one. It has to be in sight.
+        let row = app.buttons.matching(identifier: "Left ankle").element(boundBy: 1)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the answer is not shown")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(row.isHittable, "the answer is out of sight")
         press("Continue", in: app)
 
         let monday = app.buttons["Monday"]
@@ -147,6 +152,16 @@ final class SetupTests: XCTestCase {
         // "No pain" is the wide cell at the top.
         bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
+    }
+
+    /// A picture of the end of the walk, or of the place where it stopped.
+    @MainActor private static func photographTheEnd() {
+        XCTContext.runActivity(named: "The end of the walk") { activity in
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = "end-of-the-walk-light"
+            picture.lifetime = .keepAlways
+            activity.add(picture)
+        }
     }
 
     @MainActor private func press(_ name: String, in app: XCUIApplication) {

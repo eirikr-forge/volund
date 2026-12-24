@@ -1,6 +1,9 @@
-# Runs app.yml on a cloud Mac. GitHub gives up when no free Mac comes within 15 minutes, so it is asked up to six times. There are
-# two kinds of Mac with a queue of their own, both free for public repositories, and they take turns.
-# A build that did get a Mac is never repeated, whether it passed or failed.
+# Checks Völund on free cloud Macs, in four parts at the same time. app.yml says what each part does.
+#   dark and light run on Intel Macs, which are free at once. They cover every screen, and dark makes the app file.
+#   figure runs on an Apple chip, as in an iPhone: an Intel Mac cannot say whether the 3D figure is drawn well.
+#   next runs the same on the iOS after this one.
+# GitHub gives up when no free Mac comes within 15 minutes, so each part is asked for again. One that did get a Mac is never
+# repeated, whether it passed or failed.
 # A newer push stops the older build for good: with always() instead of !cancelled(), its next try would still take a Mac.
 name: Build
 
@@ -18,43 +21,143 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  first:
-    name: Try 1
+  dark1:
+    name: Dark, try 1
     uses: ./.github/workflows/app.yml
     with:
-      mac: macos-26
-  second:
-    name: Try 2
-    needs: [first]
-    if: ${{ !cancelled() && needs.first.outputs.started != 'true' }}
-    uses: ./.github/workflows/app.yml
-    with:
+      part: dark
       mac: macos-26-intel
-  third:
-    name: Try 3
-    needs: [first, second]
-    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' }}
+  dark2:
+    name: Dark, try 2
+    needs: [dark1]
+    if: ${{ !cancelled() && needs.dark1.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
-      mac: macos-26
-  fourth:
-    name: Try 4
-    needs: [first, second, third]
-    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' && needs.third.outputs.started != 'true' }}
-    uses: ./.github/workflows/app.yml
-    with:
+      part: dark
       mac: macos-26-intel
-  fifth:
-    name: Try 5
-    needs: [first, second, third, fourth]
-    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' && needs.third.outputs.started != 'true' && needs.fourth.outputs.started != 'true' }}
+  dark3:
+    name: Dark, try 3
+    needs: [dark1, dark2]
+    if: ${{ !cancelled() && needs.dark1.outputs.started != 'true' && needs.dark2.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
-      mac: macos-26
-  sixth:
-    name: Try 6
-    needs: [first, second, third, fourth, fifth]
-    if: ${{ !cancelled() && needs.first.outputs.started != 'true' && needs.second.outputs.started != 'true' && needs.third.outputs.started != 'true' && needs.fourth.outputs.started != 'true' && needs.fifth.outputs.started != 'true' }}
-    uses: ./.github/workflows/app.yml
-    with:
+      part: dark
       mac: macos-26-intel
+  light1:
+    name: Light, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      mac: macos-26-intel
+  light2:
+    name: Light, try 2
+    needs: [light1]
+    if: ${{ !cancelled() && needs.light1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      mac: macos-26-intel
+  light3:
+    name: Light, try 3
+    needs: [light1, light2]
+    if: ${{ !cancelled() && needs.light1.outputs.started != 'true' && needs.light2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      mac: macos-26-intel
+  figure1:
+    name: Figure, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure2:
+    name: Figure, try 2
+    needs: [figure1]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure3:
+    name: Figure, try 3
+    needs: [figure1, figure2]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure4:
+    name: Figure, try 4
+    needs: [figure1, figure2, figure3]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure5:
+    name: Figure, try 5
+    needs: [figure1, figure2, figure3, figure4]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure6:
+    name: Figure, try 6
+    needs: [figure1, figure2, figure3, figure4, figure5]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' && needs.figure5.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure7:
+    name: Figure, try 7
+    needs: [figure1, figure2, figure3, figure4, figure5, figure6]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' && needs.figure5.outputs.started != 'true' && needs.figure6.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  figure8:
+    name: Figure, try 8
+    needs: [figure1, figure2, figure3, figure4, figure5, figure6, figure7]
+    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' && needs.figure5.outputs.started != 'true' && needs.figure6.outputs.started != 'true' && needs.figure7.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: macos-26
+  next1:
+    name: Next, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next2:
+    name: Next, try 2
+    needs: [next1]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next3:
+    name: Next, try 3
+    needs: [next1, next2]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next4:
+    name: Next, try 4
+    needs: [next1, next2, next3]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"

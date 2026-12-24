@@ -7,7 +7,7 @@ struct InjuriesStep: View {
     @State private var open: Joint?
 
     var body: some View {
-        BodyPicker(marked: Dictionary(uniqueKeysWithValues: model.draft.injuries.map { ($0.joint, $0.startingPhase.title) })) { open = $0 }
+        BodyPicker(marked: Dictionary(uniqueKeysWithValues: model.draft.injuries.map { ($0.joint, $0.startingPhase.phase.explained) })) { open = $0 }
             .sheet(item: $open) { InjurySheet(joint: $0) }
             #if DEBUG
                 .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { open = .leftAnkle } }
@@ -21,6 +21,7 @@ struct BodyPicker: View {
     let marked: [Joint: String]
     let choose: (Joint) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pageEnd) private var pageEnd
 
     var body: some View {
         // One view, so a sheet hangs on it once.
@@ -32,6 +33,14 @@ struct BodyPicker: View {
             } else {
                 BodyFigureView(marked: Set(marked.keys), choose: choose).frame(maxWidth: .infinity).padding(.bottom, Spacing.small)
                 ForEach(marked.keys.sorted(), id: \.self) { joint in ForgedRow(title: joint.title, detail: marked[joint], isOn: true) { choose(joint) } }
+            }
+        }
+        // The row of a joint that was just marked stands under the figure, so the page moves up to show it, once it is there.
+        .onChange(of: marked.count) { old, new in
+            guard new > old else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(0.1))
+                pageEnd?.show()
             }
         }
     }
@@ -48,17 +57,19 @@ private struct BodyFigureView: View {
 
     var body: some View {
         ZStack {
-            Canvas { context, size in
+            // Made before the drawing starts: SwiftUI may draw on a thread of its own, where the theme cannot be asked.
+            let (metal, ground, shine, plates) = (Metal.cold.gradient(.dark), ColorToken.ground.darkColor, Metal.shine.color.opacity(0.45), figure.plates)
+            Canvas { @Sendable context, size in
                 let rect = CGRect(origin: .zero, size: size)
                 let steel = GraphicsContext.Shading.linearGradient(
-                    Metal.cold.gradient(.dark), startPoint: CGPoint(x: size.width * 0.2, y: 0), endPoint: CGPoint(x: size.width * 0.8, y: size.height))
-                for plate in figure.plates {
+                    metal, startPoint: CGPoint(x: size.width * 0.2, y: 0), endPoint: CGPoint(x: size.width * 0.8, y: size.height))
+                for plate in plates {
                     let outline = Path(plate.outline, closed: true, from: BodyFigure.size, in: rect)
                     context.fill(outline, with: steel)
-                    context.stroke(outline, with: .color(ColorToken.ground.darkColor), lineWidth: 1.5)
+                    context.stroke(outline, with: .color(ground), lineWidth: 1.5)
                     if !plate.ridge.isEmpty {
                         context.stroke(
-                            Path(plate.ridge, closed: false, from: BodyFigure.size, in: rect), with: .color(Metal.shine.color.opacity(0.45)),
+                            Path(plate.ridge, closed: false, from: BodyFigure.size, in: rect), with: .color(shine),
                             style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                     }
                 }

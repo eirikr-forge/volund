@@ -49,8 +49,11 @@ public struct HomeToday: Hashable, Sendable {
     public let previewLabel: String?
     /// On the button that starts a session.
     public let action: String
+    /// Today is a training day whose session is still to be done. Only then is starting it the main thing on the screen.
+    public let isOpen: Bool
     /// This week, Monday to Sunday.
     public let week: [Weekday: BladeState]
+    private let today: Weekday
     public var sessionsThisWeek: Int { week.values.filter { $0 == .done }.count }
 
     public init(record: TrainingRecord, now: Date, timeZone: TimeZone, engine: Engine) {
@@ -65,7 +68,8 @@ public struct HomeToday: Hashable, Sendable {
                 trained.contains(day) ? .done : !schedule.isTrainingDay(day) ? .rest : day == today ? .today : .planned
             return (weekday, state)
         })
-        let isOpen = week[today.weekday] == .today
+        self.today = today.weekday
+        isOpen = week[today.weekday] == .today
         let wait = isOpen ? 0 : (1...7).first { schedule.isTrainingDay(today + $0) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -79,7 +83,7 @@ public struct HomeToday: Hashable, Sendable {
             detail = "Well done. Rest is part of the training."
             action = "Do one more session"
         case .today:
-            headline = "Today: " + (preview.map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() } ?? "training")
+            headline = preview?.title ?? "Training day"
             detail = "Short on time? Seven minutes already count."
             action = "Start today’s session"
         default:
@@ -89,18 +93,28 @@ public struct HomeToday: Hashable, Sendable {
         }
     }
 
-    /// Under the wing: what the number in its middle counts.
+    /// Under the wing: what the number in its middle counts, or what is ahead while there is nothing to count.
     public var weekInWords: String {
-        switch sessionsThisWeek {
-        case 0: "No training yet this week"
+        // A planned day that has passed stays planned, so only the days after today are ahead.
+        let ahead = week.filter { $0.value == .planned && $0.key.rawValue > today.rawValue }.count
+        return switch sessionsThisWeek {
+        case 0 where isOpen: "First session of the week"
+        case 0 where ahead == 0: today == .sunday ? "A new week starts tomorrow" : "A new week starts on Monday"
+        case 0: ahead == 1 ? "1 training day ahead this week" : "\(ahead) training days ahead this week"
         case 1: "1 day trained this week"
         default: "\(sessionsThisWeek) days trained this week"
         }
     }
 
     /// The week in one sentence for VoiceOver: the wing itself is a picture.
-    public var spokenWeek: String {
-        func days(_ states: Set<BladeState>) -> String { Weekday.allCases.filter { states.contains(week[$0] ?? .rest) }.map(\.title).joined(separator: ", ") }
+    public var spokenWeek: String { week(\.title) }
+    /// The same to read under large text, where the names do not fit round the wing.
+    public var writtenWeek: String { week(\.short) }
+
+    private func week(_ name: KeyPath<Weekday, String>) -> String {
+        func days(_ states: Set<BladeState>) -> String {
+            Weekday.allCases.filter { states.contains(week[$0] ?? .rest) }.map { $0[keyPath: name] }.joined(separator: ", ")
+        }
         let (done, planned) = (days([.done]), days([.planned, .today]))
         let parts = [done.isEmpty ? "" : "Trained: \(done).", planned.isEmpty ? "" : "Training days: \(planned)."].filter { !$0.isEmpty }
         return parts.isEmpty ? "No training days this week." : parts.joined(separator: " ")
@@ -114,11 +128,22 @@ public enum SessionFocus {
         if session.blocks.contains(where: { $0.kind == .ropeTest }) { return "A rope test" }
         var parts: [String] = []
         let spring = items([.spring])
-        if !spring.isEmpty { parts.append(spring.allSatisfy { $0.track == .rope } ? "Rope" : "Jumps") }
+        if !spring.isEmpty { parts.append(springs(spring, library)) }
         if let strength = strength(items([.core, .accessory, .program, .own]), library) { parts.append(strength) }
         if session.blocks.contains(where: { $0.interval != nil }) { parts.append("Stamina") }
         guard let first = parts.first else { return "Easy movement" }
+        if parts == ["Strength"] { return "Strength for the whole body" }
         return ([first] + parts.dropFirst().map { $0.prefix(1).lowercased() + $0.dropFirst() }).joined(separator: " and ")
+    }
+
+    /// Quick work by how hard it lands. It is called jumps only when the feet leave the floor.
+    static func springs(_ items: [WorkItem], _ library: ExerciseLibrary) -> String {
+        if items.allSatisfy({ $0.track == .rope }) { return "Rope" }
+        return switch items.compactMap({ library[$0.exerciseID]?.loads[.impact] }).max() ?? 0 {
+        case 0: "Speed"
+        case 1: "Soft landings"
+        default: "Jumps"
+        }
     }
 
     /// Where most of the sets go. Nil without strength work.
@@ -129,8 +154,8 @@ public enum SessionFocus {
         guard all > 0 else { return nil }
         func share(_ area: BodyArea) -> Double { Double(sets[area] ?? 0) / all }
         if share(.lower) >= 0.6 { return "Strong legs" }
-        if share(.upper) >= 0.6 { return "Upper-body strength" }
+        if share(.upper) >= 0.6 { return "A strong upper body" }
         if share(.core) >= 0.6 { return "A strong middle" }
-        return "Whole-body strength"
+        return "Strength"
     }
 }

@@ -122,36 +122,46 @@ struct OwnWordsField: View {
     }
 }
 
-/// A question with its answer. A tap opens it again.
+/// A question with its answer. A tap opens it again, unless there is a reason why it cannot be changed: then that is all it says.
 struct AnswerRow: View {
     let title: String
     let answer: String
+    var lock: String?
     let action: () -> Void
 
     var body: some View {
-        Button {
-            HapticPlayer.shared.play(.tap)
-            action()
-        } label: {
-            HStack(spacing: Spacing.medium) {
-                VStack(alignment: .leading, spacing: Spacing.tight) {
-                    Text(title).role(.small, .textQuiet)
-                    Text(answer).role(.bodyStrong)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "pencil").foregroundStyle(ColorToken.actionText.color)
+        if let lock {
+            row(lock).accessibilityElement(children: .combine)
+        } else {
+            Button {
+                HapticPlayer.shared.play(.tap)
+                action()
+            } label: {
+                row(nil)
             }
-            .padding(.horizontal, Spacing.regular)
-            .padding(.vertical, Spacing.medium)
-            .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
-            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-            .contentShape(.rect)
+            .buttonStyle(PressedStyle())
+            .accessibilityLabel(title)
+            .accessibilityValue(answer)
+            .accessibilityHint("Changes this answer")
         }
-        .buttonStyle(PressedStyle())
-        .accessibilityLabel(title)
-        .accessibilityValue(answer)
-        .accessibilityHint("Changes this answer")
+    }
+
+    private func row(_ lock: String?) -> some View {
+        HStack(spacing: Spacing.medium) {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                Text(title).role(.small, .textQuiet)
+                Text(answer).role(.bodyStrong)
+                if let lock { Text(lock).role(.small, .textQuiet) }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if lock == nil { Image(systemName: "pencil").foregroundStyle(ColorToken.actionText.color) }
+        }
+        .padding(.horizontal, Spacing.regular)
+        .padding(.vertical, Spacing.medium)
+        .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
+        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+        .contentShape(.rect)
     }
 }
 

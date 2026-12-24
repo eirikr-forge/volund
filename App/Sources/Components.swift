@@ -14,6 +14,10 @@ struct StepScreen<Content: View, Footer: View>: View {
     @ViewBuilder var footer: Footer
 
     var body: some View {
+        ScrollViewReader { reader in page.environment(\.pageEnd, PageEnd(reader: reader)) }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.regular) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
@@ -45,7 +49,10 @@ struct StepScreen<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.regular)
             .padding(.vertical, Spacing.large)
+            .id(PageEnd.page)
         }
+        // A page that fits stands still.
+        .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .top) {
             if let trail {
                 HStack(spacing: Spacing.small) {
@@ -74,6 +81,25 @@ struct StepScreen<Content: View, Footer: View>: View {
             }
         }
         .safeAreaInset(edge: .bottom) { Foot { footer } }
+    }
+}
+
+/// The way to the end of the page a view stands on.
+struct PageEnd {
+    fileprivate static let page = "page"
+    fileprivate let reader: ScrollViewProxy
+
+    @MainActor func show() { withAnimation(MotionCurve.settle.animation) { reader.scrollTo(Self.page, anchor: .bottom) } }
+}
+
+private struct PageEndKey: EnvironmentKey {
+    static var defaultValue: PageEnd? { nil }
+}
+
+extension EnvironmentValues {
+    var pageEnd: PageEnd? {
+        get { self[PageEndKey.self] }
+        set { self[PageEndKey.self] = newValue }
     }
 }
 
