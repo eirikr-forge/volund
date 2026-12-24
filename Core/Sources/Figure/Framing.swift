@@ -6,7 +6,7 @@ public struct Framing: Hashable, Sendable {
     /// The eye stands this many times as far away as the picture is large, so the figure looks the same in every exercise.
     public static let distance = 5.2
     /// Empty room round the figure, as a share of its size.
-    static let margin = 0.05
+    static let margin = 0.03
 
     public var centre: Vec
     /// Half the width and height of what has to be seen, in metres, at the distance of the centre.
@@ -14,6 +14,9 @@ public struct Framing: Hashable, Sendable {
     public var height: Double
     /// The larger of the two.
     public var reach: Double { max(width, height) }
+    /// So much taller than wide that it is larger beside the number of the player, from the name down to the buttons, than above
+    /// it, where the whole width of the screen is free but only half of the height.
+    public var isUpright: Bool { height > 1.6 * width }
 
     /// - Parameter angle: degrees round the figure: 0 from its front, 90 from its left.
     public init(_ exerciseID: String, tempo: Tempo, angle: Double) {

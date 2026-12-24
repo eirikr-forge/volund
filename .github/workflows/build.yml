@@ -2,8 +2,9 @@
 #   dark and light run on Intel Macs, which are free at once. They cover every screen, and dark makes the app file.
 #   figure runs on an Apple chip, as in an iPhone: an Intel Mac cannot say whether the 3D figure is drawn well.
 #   next runs the same on the iOS after this one.
-# GitHub gives up when no free Mac comes within 15 minutes, so each part is asked for again. One that did get a Mac is never
-# repeated, whether it passed or failed.
+# GitHub gives up when no free Mac comes within 15 minutes, so each part is asked for again. One that ran to its end is never
+# repeated, whether it passed or failed. One whose Mac was lost on the way ("lost communication with the server") gave no answer
+# and left no log, so it is asked for again as well.
 # A newer push stops the older build for good: with always() instead of !cancelled(), its next try would still take a Mac.
 name: Build
 

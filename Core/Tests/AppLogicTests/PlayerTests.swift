@@ -166,7 +166,7 @@ import Testing
         Runs.go(&done)
         #expect(done.isWorthSaving(since: run) && !done.isWorthSaving(since: done))
         state.keep(done)
-        let summary = SessionSummary(done.session, engine: engine)
+        let summary = SessionSummary(done.session, history: state.record.sessions, engine: engine)
         #expect(summary.title == "Forged" && (13...16).contains(summary.minutes) && summary.sets > 5 && summary.size == "\(summary.minutes) min · \(summary.sets) sets")
         #expect(SessionStart(for: state.record).length == .short, "it offers what was used last")
         // Afterwards it asks again about everything that hurt before.
@@ -175,7 +175,7 @@ import Testing
         var short = run
         Runs.go(&short) { $0.activeSeconds > 60 }
         short.finishHere()
-        #expect(SessionSummary(short.session, engine: engine).title == "Saved")
+        #expect(SessionSummary(short.session, history: [], engine: engine).title == "Saved")
     }
 
     /// The last picture: it stands still, the whole of it is in the frame, and only what worked today glows.
@@ -202,23 +202,97 @@ import Testing
             item.performed = done.map { SetResult(amount: $0, atTempo: true) }
             return item
         }
-        func deed(_ items: [WorkItem]) -> String? { SessionSummary(Session.example(items), engine: engine).deed }
+        func deed(_ items: [WorkItem]) -> String? { SessionSummary(Session.example(items), history: [], engine: engine).deed }
         let raise = Dose(sets: 3, amount: 10, unit: .reps), hold = Dose(sets: 3, amount: 45, unit: .seconds)
         let calf = item("single-leg-calf-raise", raise, done: [10, 10, 8])
         let name = try #require(engine.library["single-leg-calf-raise"]).name
         #expect(calf.sides == 2 && deed([calf]) == "28 reps of \(PlayerWords.parts(of: name).title) on each side")
-        let floor = try #require(engine.library.exercises.first { $0.sides == 1 })
+        let floor = try #require(engine.library.exercises.first { $0.sides == 1 && $0.track == .strength })
         #expect(deed([item(floor.id, hold, done: [45, 45, 45]), item(calf.exerciseID, raise, done: [1])]) == "2 minutes 15 seconds of \(PlayerWords.parts(of: floor.name).title)")
         #expect(deed([item(floor.id, hold, done: [60, 60])])?.hasPrefix("2 minutes of ") == true && deed([item(floor.id, hold, done: [1])])?.hasPrefix("1 second of ") == true)
         #expect(deed([item(floor.id, hold, done: []), item(calf.exerciseID, raise, done: [0])]) == nil)
         for (name, session) in Runs.all {
             var run = Runs.run(session)
-            #expect(SessionSummary(run.session, engine: engine).deed == nil)
+            #expect(SessionSummary(run.session, history: [], engine: engine).deed == nil)
             Runs.go(&run)
-            #expect(SessionSummary(run.session, engine: engine).deed != nil, "\(name)")
+            #expect(SessionSummary(run.session, history: [run.session], engine: engine).deed != nil, "\(name)")
         }
         #expect(PlayerWords.parts(of: "Single-Leg Balance (Eyes Closed)") == ("Single-Leg Balance", "Eyes Closed"))
         #expect(PlayerWords.parts(of: "Push-Up") == ("Push-Up", nil))
+    }
+
+    /// Better than last time comes first, then something new, then the hardest. A drill is never named when there was real work.
+    @Test func theEndNamesWhatMeansMost() throws {
+        func item(_ id: String, _ amounts: [Int], _ unit: Dose.Unit = .reps) -> WorkItem {
+            var item = WorkItem.example(id, engine: engine, dose: Dose(sets: amounts.count, amount: amounts.max() ?? 1, unit: unit))
+            item.performed = amounts.map { SetResult(amount: $0, atTempo: true) }
+            return item
+        }
+        func session(_ blocks: [(Block.Kind, [WorkItem])], day: Int) -> Session {
+            var session = Session.example([])
+            session.id = UUID()
+            session.blocks = blocks.map { Block(kind: $0.0, items: $0.1) }
+            session.date = Setup.now.addingTimeInterval(Double(day) * 86_400)
+            return session
+        }
+        func deed(_ today: Session, _ history: [Session]) -> String? { SessionSummary(today, history: history + [today], engine: engine).deed }
+        let drill = item("rope-handle-rhythm", [40, 40, 40, 40], .seconds), warmUp = item("ankle-rocks", [10, 10, 10])
+        let row = item("dumbbell-row", [8, 8]), press = item("dumbbell-floor-press", [10, 10, 10])
+
+        // The hardest, whatever has more sets. On the first day nothing is called new.
+        let first = session([(.warmUp, [warmUp]), (.spring, [drill]), (.core, [press, row])], day: 0)
+        #expect(deed(first, []) == "16 reps of One-Arm Dumbbell Row on each side")
+        // Nothing better and nothing new: again the hardest.
+        let same = session([(.warmUp, [warmUp]), (.spring, [drill]), (.core, [press, row])], day: 2)
+        #expect(deed(same, [first]) == "16 reps of One-Arm Dumbbell Row on each side")
+        // Something new, and the hardest of it.
+        let new = session([(.spring, [drill]), (.core, [press, row, item("split-squat-full", [6, 6]), item("hip-thrust", [12])])], day: 4)
+        #expect(deed(new, [first, same]) == "For the first time: Split Squat (Full Depth), 12 reps on each side")
+        // Better than last time, though something harder is new.
+        let better = session([(.core, [item("dumbbell-floor-press", [12, 11]), row, item("split-squat-full", [6, 6])])], day: 6)
+        #expect(deed(better, [first, same]) == "One-Arm Floor Press: 12 reps in a set, 2 more than last time")
+        // Compared with the last time it was done, not with the best ever, and one more set counts as well.
+        let more = session([(.core, [item("dumbbell-floor-press", [12, 12, 12])])], day: 8)
+        #expect(deed(more, [first, better]) == "One-Arm Floor Press: 3 sets, 1 more than last time")
+        #expect(deed(session([(.core, [item("dumbbell-floor-press", [11, 11])])], day: 9), [first, better]) == "22 reps of One-Arm Floor Press on each side")
+        // Only drills and warm-up: then they are what was done. More of a drill is not progress.
+        let easy = session([(.warmUp, [warmUp]), (.spring, [drill])], day: 1)
+        #expect(deed(session([(.warmUp, [item("ankle-rocks", [20])]), (.spring, [drill])], day: 3), [easy])?.contains("last time") == false)
+    }
+
+    /// A rest says "Next" exactly when another exercise comes, and the words beside the number say what to do.
+    @Test func aRestSaysWhenAnotherExerciseComes() {
+        var (new, same) = (0, 0)
+        for (name, session) in Runs.all {
+            var run = Runs.run(session)
+            var last: String?
+            while !run.isFinished {
+                let words = PlayerWords(run, engine: engine)
+                if words.mode == .rest {
+                    #expect(words.isNew == (last != nil && last != run.item.exerciseID) && words.beside == "Rest", "\(name)")
+                    #expect(words.spoken.hasPrefix("Rest, ") && words.spoken.contains("Next: \(words.title)") == words.isNew && !words.label.contains("Rest"))
+                    if words.isNew { new += 1 } else { same += 1 }
+                } else {
+                    #expect(!words.isNew)
+                }
+                if run.step.kind.isWork { last = run.item.exerciseID }
+                run.advance(by: 0.5)
+            }
+        }
+        #expect(new > 20 && same > 20)
+    }
+
+    /// On an iPhone 12 the figure stands where it is largest, or nearly so.
+    @Test func theFigureStandsWhereItIsLargest() {
+        var beside = 0
+        for exercise in engine.library.exercises {
+            guard let motion = Motions[exercise.id] else { continue }
+            let framing = Framing(exercise.id, tempo: exercise.tempo, angle: motion.view.angle)
+            let (above, right) = (min(390 / framing.width, 312 / framing.height), min(194 / framing.width, 480 / framing.height))
+            #expect((framing.isUpright ? right : above) > max(above, right) * 0.9, "\(exercise.id)")
+            if framing.isUpright { beside += 1 }
+        }
+        #expect(beside > 30)
     }
 
     /// Saved often enough that a crash costs seconds, and never at every picture.

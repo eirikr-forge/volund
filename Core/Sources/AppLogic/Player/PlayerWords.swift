@@ -18,6 +18,8 @@ public struct PlayerWords: Hashable, Sendable {
     public var label: String
     /// The exercise. In a rest, the one that comes next.
     public var title: String
+    /// In a rest: the exercise that comes next is another one than before.
+    public var isNew: Bool
     /// Which form of it, from the brackets in its name: "Eyes Closed".
     public var variant: String?
     /// "Left side". Nil when both work at once.
@@ -42,6 +44,7 @@ public struct PlayerWords: Hashable, Sendable {
         (title, variant) = PlayerWords.parts(of: exercise?.name ?? item.exerciseID)
         side = step.side.map { $0 == .left ? "Left side" : "Right side" }
         timeLeft = SessionOutline.clock(run.secondsLeft)
+        isNew = false
         let place: String = if let round = block.interval {
             "Round \(round.round) of \(round.rounds)" + (block.items.count > 1 ? " · Station \(step.place.item + 1) of \(block.items.count)" : "")
         } else {
@@ -58,9 +61,8 @@ public struct PlayerWords: Hashable, Sendable {
         case .running:
             switch step.kind {
             case .getReady: (mode, label, line) = (.getReady, "Get ready", PlayerWords.join(dose, cue))
-            case .transition: (mode, label, line) = (.rest, "Next", PlayerWords.join(dose, cue))
-            case .rest: (mode, label, line) = (.rest, "Rest · \(isInterval ? "Next" : place)", cue)
-            case .roundRest: (mode, label, line) = (.rest, "Rest · Next: \(place.prefix(1).lowercased() + place.dropFirst())", cue)
+            case .transition: (mode, label, line, isNew) = (.rest, place, PlayerWords.join(dose, cue), run.changesExercise)
+            case .rest, .roundRest: (mode, label, line, isNew) = (.rest, place, cue, run.changesExercise)
             case .sideSwitch: (mode, label, line) = (.switchSides, "Switch sides", cue)
             case .work:
                 (mode, label, line) = (.work, place, cue)
@@ -72,7 +74,7 @@ public struct PlayerWords: Hashable, Sendable {
         isLastSeconds = mode == .countingIn || (mode != .held && mode != .finished && run.remaining <= 3 && (!step.kind.isWork || item.dose.unit == .seconds))
     }
 
-    /// The large words beside the number: what is counted during work, and what is happening at any other time. Nobody has to
+    /// The large words with the number: what is counted during work, and what is happening at any other time. Nobody has to
     /// tell from a colour whether to move.
     public var beside: String {
         switch mode {
@@ -87,7 +89,7 @@ public struct PlayerWords: Hashable, Sendable {
 
     /// The same for VoiceOver, in one sentence.
     public var spoken: String {
-        [label, title, variant, side, mode == .held || mode == .finished ? nil : "\(number) \(unit)", line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        [mode == .rest ? "Rest" : nil, label, isNew ? "Next: \(title)" : title, variant, side, mode == .held || mode == .finished ? nil : "\(number) \(unit)", line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Why it stands still, the strongest reason first.
@@ -104,6 +106,14 @@ public struct PlayerWords: Hashable, Sendable {
     }
 
     private static func join(_ dose: String, _ cue: String?) -> String { [dose, cue].compactMap { $0 }.joined(separator: " · ") }
+}
+
+extension SessionRun {
+    /// The exercise of this step is another one than the last that was worked on.
+    fileprivate var changesExercise: Bool {
+        guard let last = steps[..<index].last(where: { $0.kind.isWork }) else { return false }
+        return item(at: last.place).exerciseID != item.exerciseID
+    }
 }
 
 /// Where the rep stands, for the light that moves with it. Read anew for every picture.

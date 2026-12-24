@@ -83,6 +83,9 @@ final class SetupTests: XCTestCase {
         // Now there is something to lose, so it asks once about a folder for the copies.
         for _ in 0..<3 where !app.buttons["Choose a folder"].isHittable { app.swipeUp() }
         XCTAssertTrue(app.buttons["Choose a folder"].exists, "the backup is not offered")
+        // Xcode calls a button hittable that is still under the one at the foot.
+        let (later, foot) = (app.buttons["Not now"].firstMatch, app.descendants(matching: .any)["foot"].firstMatch)
+        for _ in 0..<3 where later.frame.maxY > foot.frame.minY { app.swipeUp() }
         press("Not now", in: app)
         XCTAssertTrue(app.buttons["Choose a folder"].waitForNonExistence(timeout: 10))
 

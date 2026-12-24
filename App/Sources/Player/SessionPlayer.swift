@@ -14,16 +14,23 @@ struct PlayerFace: Hashable {
     /// Whether this step is work or a rest, for what the skip button is called.
     var isWork: Bool
     var mayAddRest: Bool
+    /// The work of a round of intervals: its number needs the middle of the screen. The rest between two stations looks like any
+    /// other, because it shows what comes next.
+    var isRound: Bool { words.isInterval && words.mode == .work }
+    /// The figure stands beside the number, and not above it.
+    var isUpright: Bool
     /// "Undo skip", for a few seconds after it.
     var undo: String?
 
-    init(_ run: SessionRun, engine: Engine, undo: Undo? = nil) {
+    init(_ run: SessionRun, engine: Engine, isUpright: Bool, undo: Undo? = nil) {
         words = PlayerWords(run, engine: engine)
         progress = run.progress
         isCold = run.isCold(at: .now)
         isWork = run.step.kind.isWork
         mayAddRest = run.mayAddRest
+        self.isUpright = isUpright
         self.undo = undo?.words
+        if isRound { self.isUpright = false }
     }
 }
 
@@ -43,8 +50,14 @@ final class SessionPlayer: NSObject {
     var isTurned = false
     private(set) var isVoiceOff: Bool
     private(set) var isSoundOff: Bool
-    /// Where the figure belongs on the screen.
-    @ObservationIgnored var window = CGRect.zero
+    /// The place above the number, over the whole width, and the free place beside the number.
+    @ObservationIgnored var above = CGRect.zero
+    @ObservationIgnored var beside = CGRect.zero
+    /// Where the figure belongs on the screen: an upright one has the full height beside the number.
+    private var window: CGRect {
+        guard face.isUpright, !isOver, !beside.isEmpty else { return above }
+        return CGRect(x: beside.minX, y: above.minY, width: beside.width, height: beside.maxY - above.minY)
+    }
 
     @ObservationIgnored private(set) var run: SessionRun
     @ObservationIgnored private let engine: Engine
@@ -80,9 +93,10 @@ final class SessionPlayer: NSObject {
         self.speed = speed
         self.keep = keep
         self.done = done
-        director = FigureDirector(library: engine.library)
+        var director = FigureDirector(library: engine.library)
         conductor = Conductor(library: engine.library)
-        face = PlayerFace(run, engine: engine)
+        face = PlayerFace(run, engine: engine, isUpright: director.isUpright(in: run))
+        self.director = director
         super.init()
     }
 
@@ -171,7 +185,7 @@ final class SessionPlayer: NSObject {
     }
 
     private func refresh() {
-        var next = PlayerFace(run, engine: engine, undo: undo)
+        var next = PlayerFace(run, engine: engine, isUpright: director.isUpright(in: run), undo: undo)
         // The line at the top moves on together with the words, not with every picture.
         let progress = next.progress
         next.progress = face.progress

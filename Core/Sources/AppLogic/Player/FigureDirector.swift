@@ -127,6 +127,12 @@ public struct FigureDirector: Sendable {
             centre: Vec(centre.x.value, centre.y.value, centre.z.value), width: size.width.value, height: size.height.value)
     }
 
+    /// Whether the figure stands beside the number. It depends on the exercise alone, so nothing moves between a set and its rest,
+    /// or when the figure is turned.
+    public mutating func isUpright(in run: SessionRun) -> Bool {
+        framing(Look(exerciseID: run.item.exerciseID, view: Motions[run.item.exerciseID]?.view ?? .side), tempo: run.item.tempo).isUpright
+    }
+
     // MARK: What it does
 
     private static func part(of run: SessionRun) -> Scene.Part {

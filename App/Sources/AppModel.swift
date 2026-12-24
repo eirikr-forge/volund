@@ -352,7 +352,7 @@ private enum FrameLogFile {
             case "setup": screen = .setup
             case "workshop": screen = .workshop
             case "debug": screen = .debugSession
-            case "player-work", "player-rest", "player-interval", "player-held": stand(name, engine)
+            case "player-work", "player-wide", "player-rest", "player-next", "player-interval", "player-held": stand(name, engine)
             case "finish", "morning", "home-done": end(name, engine)
             default: screen = .failed("There is no screen named \(name).")
             }
@@ -367,8 +367,13 @@ private enum FrameLogFile {
                 ? engine.makeSession(for: record, choosing: WorkoutChoices(style: .intervals, length: .standard, intervals: .even), request: request)
                 : engine.makeSession(for: record, request: request)
             guard var run = SessionRun(made.session, clock: engine.clock, at: .now) else { return }
+            var director = FigureDirector(library: engine.library)
             func isThere() -> Bool {
                 switch name {
+                // An exercise on the floor, whose figure needs the whole width.
+                case "player-wide": run.step.kind == .work && run.elapsed > 3 && !director.isUpright(in: run)
+                // The rest before another exercise.
+                case "player-next": run.step.kind == .transition && run.elapsed > 2
                 case "player-rest": run.step.kind == .rest && run.elapsed > 14
                 case "player-interval": run.step.kind == .work && run.session.blocks[run.step.place.block].interval != nil && run.elapsed > 12
                 default: run.step.kind == .work && run.item.dose.unit == .reps && run.step.set == 1 && run.doneNow == 4

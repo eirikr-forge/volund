@@ -101,7 +101,8 @@ final class FigureStage {
         return descriptor
     }
 
-    /// A strong light from the forge's roof, a warm one from the fire behind, and the glow of the room in the steel.
+    /// A strong light from the forge's roof, a warm one from the fire behind, a soft one from the side of whoever is looking, and the
+    /// glow of the room in the steel. The soft one lights what faces the user: without it the torso and the arms are lost in the dark.
     private func lights() {
         func light(_ color: StageColor, _ intensity: Float, from place: SIMD3<Float>) {
             let entity = Entity()
@@ -112,6 +113,7 @@ final class FigureStage {
         light(.roofLight, 2_600, from: SIMD3(1.0, 1.7, 1.4))
         light(.fireLight, 2_200, from: SIMD3(-1.8, 1.1, -1.0))
         light(.windowLight, 900, from: SIMD3(1.6, 0.5, -1.4))
+        light(.roofLight, 700, from: SIMD3(-0.5, 0.35, 2.0))
     }
 
     private func light(_ entity: Entity) {
@@ -259,7 +261,9 @@ final class FigureStage {
     private func look(at shot: FigureShot, in window: CGRect, after seconds: Double) {
         guard size.width > 1, size.height > 1 else { return }
         // Before the player has been on the screen, for example when a session comes back from the disk and waits.
-        let window = window.isEmpty ? CGRect(x: 0, y: size.height * 0.2, width: size.width, height: size.height * 0.45) : window
+        let free = window.isEmpty ? CGRect(x: 0, y: size.height * 0.2, width: size.width, height: size.height * 0.45) : window
+        // Where words leave next to nothing it still has a size, and stands behind them.
+        let window = free.insetBy(dx: 0, dy: min(0, (free.height - 90) / 2))
         let share = seconds <= 0 ? 1 : 1 - exp(-seconds / 0.22)
         let now = frame ?? window
         func glide(_ a: CGFloat, _ b: CGFloat) -> CGFloat { abs(a - b) < 0.05 ? b : a + (b - a) * share }
@@ -427,14 +431,15 @@ private enum Steel {
         var material = PhysicallyBasedMaterial()
         switch zone {
         case .plate:
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.plate)), 0.75, 0.42)
+            // More metal than this mirrors the dark of the room, and the plate is darker than its colour.
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.plate)), 0.4, 0.42)
         case .muscle:
             // Steel in the fire: brighter with every set.
             let heat = Float(level) / Float(levels)
             let warm = StageColor.plate.color(in: theme).mixed(with: StageColor.hot.color(in: theme), Double(heat)).uiColor
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm), .init(floatLiteral: 0.75 - 0.45 * heat), 0.42)
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm), .init(floatLiteral: 0.4 - 0.1 * heat), 0.42)
             material.emissiveColor = .init(color: color(.hotGlow))
-            material.emissiveIntensity = 1.1 * heat * heat
+            material.emissiveIntensity = 0.8 * heat * heat
         case .bearing: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.bearing)), 0.3, 0.5)
         case .seam: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.seam)), 0.1, 0.8)
         case .visor:

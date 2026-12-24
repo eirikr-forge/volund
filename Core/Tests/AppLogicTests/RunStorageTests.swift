@@ -110,6 +110,70 @@ import Testing
         #expect(again.state == next && again.state?.record.sessions.count == 3)
     }
 
+    /// The version that is on a phone now wrote these rows, for sixty people with other answers each, a fifth of them still in the
+    /// setup. This version opens every one, keeps every single value, and trains with it.
+    @Test func everyAnswerOfThePhonesVersionIsKept() throws {
+        struct Phone: Decodable {
+            struct Row: Decodable { var kind, key, payload: String }
+            var rows: [Row]
+            var expected: String
+        }
+        let url = try #require(Bundle.module.url(forResource: "stage2-phones", withExtension: "json"))
+        let phones = try JSONDecoder().decode([Phone].self, from: Data(contentsOf: url))
+        #expect(phones.count == 60)
+        var values = 0
+        /// Everything in `old` is in `new`, with the same value. `new` may have more.
+        func compare(_ old: Any, _ new: Any?, _ path: String) {
+            switch old {
+            case let old as [String: Any]:
+                let new = new as? [String: Any]
+                for (key, value) in old { compare(value, new?[key], path + "." + key) }
+            case let old as [Any]:
+                guard let new = new as? [Any], new.count == old.count else { Issue.record("\(path) is lost or has another length"); return }
+                // Tools, goals and days are sets, and a set has no order.
+                if !old.contains(where: { $0 is [String: Any] || $0 is [Any] }) {
+                    return compare(old.map { "\($0)" }.sorted().joined(separator: "|"), new.map { "\($0)" }.sorted().joined(separator: "|"), path)
+                }
+                for (index, value) in old.enumerated() { compare(value, new[index], path + "[\(index)]") }
+            default:
+                values += 1
+                #expect("\(old)" == new.map { "\($0)" }, "\(path): \(old) became \(new ?? "nothing")")
+            }
+        }
+        for (number, phone) in phones.enumerated() {
+            let rows = try phone.rows.map { StoredRow(id: .init(kind: try #require(StoredRow.Kind(rawValue: $0.kind)), key: $0.key), payload: Data($0.payload.utf8), changedAt: Setup.now) }
+            let loaded = try Storage.load(rows)
+            #expect(loaded.damaged.isEmpty && (loaded.state != nil) == (phone.expected == "state") && (loaded.draft != nil) == (phone.expected == "draft"), "\(number)")
+            var written: [StoredRow] = []
+            if let state = loaded.state { written = try Storage.changes(from: nil, to: state, on: Setup.now).save }
+            if let draft = loaded.draft { written.append(try Storage.row(for: draft, on: Setup.now)) }
+            #expect(Set(written.map(\.id)) == Set(rows.map(\.id)))
+            for row in rows {
+                let new = try #require(written.first { $0.id == row.id })
+                compare(try JSONSerialization.jsonObject(with: row.payload), try JSONSerialization.jsonObject(with: new.payload), "\(number) \(row.id.kind)")
+            }
+
+            guard let state = loaded.state else { continue }
+            #expect(state.settings.theme == nil && state.settings.isSoundOff == nil && state.settings.isVoiceOff == nil && state.run == nil)
+            // Opening it writes nothing, and the first session on top of it leaves every answer as it was.
+            #expect(try Storage.changes(from: state, to: state, on: Setup.now) == Storage.Changes(save: [], delete: []))
+            guard number % 6 == 0 else { continue }
+            var next = state
+            let start = try #require(state.settings.noticeReadOn).addingTimeInterval(86_400)
+            let made = SessionStart(for: state.record).withoutPain.make(for: state.record, engine: Setup.engine, now: start, timeZone: Setup.utc)
+            let begun = next.begin(made, engine: Setup.engine, at: start)
+            var run = try #require(begun)
+            run.advance(by: 300)
+            next.keep(run)
+            let changes = try Storage.changes(from: state, to: next, on: start)
+            #expect(changes.delete.isEmpty && changes.save.allSatisfy { [.base, .session, .run].contains($0.id.kind) })
+            let old = Set(changes.save.map(\.id))
+            let again = try Storage.load(rows.filter { !old.contains($0.id) } + changes.save)
+            #expect(again.state == next && next.record.profile == state.record.profile && next.settings == state.settings && next.record.tests == state.record.tests)
+        }
+        #expect(values > 1_500, "compared \(values)")
+    }
+
     // MARK: Check-ins
 
     private func trained(_ days: [Int]) -> AppState {

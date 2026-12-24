@@ -227,7 +227,7 @@ struct FinishView: View {
                 if isAsking {
                     question.background(ForgeGround()).transition(.opacity)
                 } else {
-                    Moment(summary: SessionSummary(session, engine: engine), session: session) {
+                    Moment(summary: SessionSummary(session, history: model.state?.record.sessions ?? [], engine: engine), session: session) {
                         // Without an injury there is nothing to rate, so the answer is one tap away.
                         if form?.joints.isEmpty == true {
                             MainButton(title: "Nothing hurts") { save() }
@@ -295,7 +295,7 @@ private struct Moment<Footer: View>: View {
                         if hasRoom {
                             Color.clear
                                 .frame(minWidth: 128, maxWidth: 128, minHeight: 200, maxHeight: .infinity)
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.player?.window = $0 }
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.player?.above = $0 }
                                 .accessibilityHidden(true)
                         }
                     }

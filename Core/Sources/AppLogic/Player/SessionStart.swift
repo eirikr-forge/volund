@@ -113,7 +113,7 @@ extension AppState {
 public struct SessionSummary: Hashable, Sendable {
     public var title: String
     public var detail: String
-    /// The one thing to remember: "30 reps of Split Squat on each side". Nil when nothing was done.
+    /// The one thing to remember: "Split Squat: 10 reps in a set, 2 more than last time". Nil when nothing was done.
     public var deed: String?
     public var minutes: Int
     public var sets: Int
@@ -121,11 +121,12 @@ public struct SessionSummary: Hashable, Sendable {
     /// "25 min · 20 sets"
     public var size: String { "\(minutes) min · " + (sets == 1 ? "1 set" : "\(sets) sets") }
 
-    public init(_ session: Session, engine: Engine) {
+    /// - Parameter history: what it is compared with. The session itself may be in it already.
+    public init(_ session: Session, history: [Session], engine: Engine) {
         let done = session.items.filter { !$0.performed.isEmpty }
         minutes = Int((session.elapsedSeconds / 60).rounded())
         sets = done.reduce(0) { $0 + $1.performed.count }
-        deed = SessionSummary.deed(in: session, library: engine.library)
+        deed = Deed(session, history: history, library: engine.library).words
         if session.completedFully {
             (title, detail) = ("Forged", "You did every set, from the first to the last.")
         } else if engine.countsTowardStreak(session) {
@@ -133,40 +134,6 @@ public struct SessionSummary: Hashable, Sendable {
         } else {
             (title, detail) = ("Saved", "What you did is saved. Seven minutes are enough for the day to count.")
         }
-    }
-
-    /// The exercise with the most sets, and of two the first. Warm-up and mobility count only when there was nothing else.
-    private static func deed(in session: Session, library: ExerciseLibrary) -> String? {
-        let isWork: (Block) -> Bool = { $0.kind != .warmUp && $0.kind != .mobility }
-        let work = session.blocks.filter(isWork).flatMap(\.items), rest = session.blocks.filter { !isWork($0) }.flatMap(\.items)
-        for items in [work, rest] {
-            var ids: [String] = [], sets: [String: Int] = [:], amounts: [String: Int] = [:], first: [String: WorkItem] = [:]
-            for item in items where item.performed.contains(where: { $0.amount > 0 }) {
-                if first[item.exerciseID] == nil {
-                    ids.append(item.exerciseID)
-                    first[item.exerciseID] = item
-                }
-                // The same exercise can be counted in another way elsewhere in the session. That part is left out.
-                guard first[item.exerciseID]?.dose.unit == item.dose.unit else { continue }
-                sets[item.exerciseID, default: 0] += item.performed.count
-                amounts[item.exerciseID, default: 0] += item.performed.reduce(0) { $0 + $1.amount }
-            }
-            guard let most = sets.values.max(), let id = ids.first(where: { sets[$0] == most }), let item = first[id], let amount = amounts[id] else { continue }
-            let name = PlayerWords.parts(of: library[id]?.name ?? id).title
-            let much = switch item.dose.unit {
-            case .reps: amount == 1 ? "1 rep" : "\(amount) reps"
-            case .footContacts: amount == 1 ? "1 landing" : "\(amount) landings"
-            case .seconds: time(amount)
-            }
-            return "\(much) of \(name)" + (item.sides == 2 ? " on each side" : "")
-        }
-        return nil
-    }
-
-    private static func time(_ seconds: Int) -> String {
-        func count(_ number: Int, _ unit: String) -> String { "\(number) \(unit)" + (number == 1 ? "" : "s") }
-        if seconds < 120 { return count(seconds, "second") }
-        return count(seconds / 60, "minute") + (seconds % 60 == 0 ? "" : " " + count(seconds % 60, "second"))
     }
 }
 

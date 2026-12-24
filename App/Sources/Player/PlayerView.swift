@@ -19,11 +19,21 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 0) {
                     PlayerHead(face: face)
-                    stage.overlay(alignment: .bottom) { if let undo = face.undo { UndoButton(title: undo) { player.takeBack() } } }
+                    stage.overlay(alignment: .bottomLeading) { if let undo = face.undo { UndoButton(title: undo) { player.takeBack() } } }
                         .animated(.settle, value: face.undo)
-                    PlayerWordsView(face: face, isVoiceOff: player.isVoiceOff, addRest: { player.addRest() }).stopsAndGoesOn(player)
-                    PlayerButtons(isWork: face.isWork, swap: { swap() }, pause: { player.pause() }, skip: { player.skip() })
+                    PlayerWordsView(face: face, isVoiceOff: player.isVoiceOff) {
+                        touchable
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { player.beside = $0 }
+                            .accessibilityHidden(true)
+                    }
+                    .stopsAndGoesOn(player)
+                    PlayerButtons(
+                        isWork: face.isWork, swap: { swap() }, pause: { player.pause() },
+                        addRest: face.mayAddRest && face.words.mode == .rest ? { player.addRest() } : nil, skip: { player.skip() })
+                        .animated(.settle, value: face.words.mode == .rest)
                 }
+                // These words are very large from the start. Beyond this size they would take the place of the figure.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .transition(.opacity)
             }
         }
@@ -37,8 +47,8 @@ struct PlayerView: View {
         #endif
     }
 
-    /// The part of the screen that belongs to the figure. A tap turns it, a swipe skips.
-    private var stage: some View {
+    /// Where the figure is. A tap turns it, a swipe skips.
+    private var touchable: some View {
         Color.clear
             .contentShape(.rect)
             .onTapGesture { player.turn() }
@@ -47,12 +57,18 @@ struct PlayerView: View {
                     if drag.translation.width < -70, abs(drag.translation.width) > abs(drag.translation.height) * 2 { player.skip() }
                 }
             )
+    }
+
+    /// The part of the screen between the name and the number.
+    private var stage: some View {
+        touchable
             .onGeometryChange(for: CGRect.self) { space in
                 // The view behind it is as large as the screen, so the bar at the top counts as well.
                 space.frame(in: .global)
-            } action: { player.window = $0 }
-            // High up, where nothing of a body that lies on the floor can be behind it.
-            .overlay(alignment: .topTrailing) { TempoRod(rod: player.rod).padding(.trailing, Spacing.regular) }
+            } action: { player.above = $0 }
+            // High up, where nothing of a body that lies on the floor can be behind it, and over the number when the figure stands
+            // beside it.
+            .overlay { TempoRod(rod: player.rod, isLeading: player.face.isUpright).padding(.horizontal, Spacing.regular) }
             .accessibilityElement()
             .accessibilityLabel("Figure")
             .accessibilityValue(player.isTurned ? "Turned" : "")
@@ -93,7 +109,12 @@ private struct PlayerHead: View {
             }
             .frame(minHeight: Spacing.large)
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(face.words.label).role(.bodyStrong, .textQuiet).lineLimit(1).minimumScaleFactor(0.4)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                    // What comes is another exercise: said as large as the side.
+                    if face.words.isNew { Text("Next").role(.far, .actionText).fixedSize() }
+                    Text(face.words.label).role(.bodyStrong, .textQuiet).minimumScaleFactor(0.4)
+                }
+                .lineLimit(1)
                 // "Step-Up" stays on one line.
                 Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(2).minimumScaleFactor(0.6)
                     // The words come first and the figure takes what is left, or a long name is cut at the largest text.
@@ -116,7 +137,7 @@ private struct PlayerHead: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.regular)
         .padding(.top, Spacing.small)
-        .padding(.bottom, Spacing.large)
+        .padding(.bottom, Spacing.medium)
         .background { Shade(isTop: true) }
         .animated(.settle, value: face.words.title)
         .animated(.settle, value: face.words.side)
@@ -137,72 +158,53 @@ private struct Shade: View {
     }
 }
 
-/// The number of the moment on its plate, as large as it can be. In a round of intervals it is read from across the room.
-private struct PlayerWordsView: View {
+/// The number of the moment on its plate, as large as it can be. During the work of a round it is read from across the room.
+private struct PlayerWordsView<Place: View>: View {
     let face: PlayerFace
     let isVoiceOff: Bool
-    let addRest: () -> Void
+    /// The free place beside the number, for an upright figure.
+    @ViewBuilder let place: Place
     private var words: PlayerWords { face.words }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            if words.isInterval {
-                VStack(spacing: Spacing.small) {
-                    // In a round only the number stands there: everybody knows it is seconds.
-                    if words.mode != .work {
-                        HStack(spacing: Spacing.regular) {
-                            beside
-                            moreRest
-                        }
-                    }
-                    NumberPlate(words: words, size: 208).spoken(words)
+            if face.isRound {
+                // Only the number: everybody knows it is seconds.
+                NumberPlate(words: words, size: 208).spoken(words).frame(maxWidth: .infinity)
+            } else if face.isUpright {
+                VStack(alignment: .leading, spacing: 0) {
+                    NumberPlate(words: words, size: 132).spoken(words)
+                    // One line of one height, so the plate stands still while the words change.
+                    beside.lineLimit(1).frame(width: 172, height: 60, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Up to the edge of the screen.
+                .overlay { place.padding(.leading, 180).padding(.trailing, -Spacing.regular) }
             } else {
                 HStack(spacing: Spacing.regular) {
                     NumberPlate(words: words, size: 132).spoken(words)
-                    VStack(alignment: .leading, spacing: Spacing.small) {
-                        beside
-                        moreRest
-                    }
+                    beside.lineLimit(2).frame(maxHeight: 128)
                 }
             }
             if let line {
-                Text(line).role(.action).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                Text(line).role(.action).lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
                     .id(line)
                     .transition(.opacity)
-                    .frame(maxWidth: .infinity, alignment: words.isInterval ? .center : .leading)
-                    .multilineTextAlignment(words.isInterval ? .center : .leading)
+                    .frame(maxWidth: .infinity, alignment: face.isRound ? .center : .leading)
+                    .multilineTextAlignment(face.isRound ? .center : .leading)
                     .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.regular)
-        .padding(.top, Spacing.regular)
-        .background { Shade(isTop: false) }
+        .padding(.top, Spacing.medium)
+        // Beside the number the figure is in front of nothing, and nothing may darken it.
+        .background { if !face.isUpright { Shade(isTop: false) } }
         .animated(.settle, value: line)
     }
 
-    private var beside: some View { Text(words.beside).role(.far).lineLimit(2).minimumScaleFactor(0.6).accessibilityHidden(true) }
-
-    /// Hit from the floor, by someone who is out of breath.
-    @ViewBuilder private var moreRest: some View {
-        if face.mayAddRest, words.mode == .rest {
-            Button(action: addRest) {
-                Text("+20 s")
-                    .role(.action, .actionText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, Spacing.large)
-                    .frame(minHeight: 56)
-                    .background(ColorToken.surface.color, in: .capsule)
-                    .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
-                    .contentShape(.capsule)
-            }
-            .buttonStyle(PressedStyle())
-            .accessibilityLabel("20 seconds more rest")
-        }
-    }
+    /// As large as the name of the exercise: whether to work or to rest is read from two metres as well.
+    private var beside: some View { Text(words.beside).role(.farTitle).minimumScaleFactor(0.4).accessibilityHidden(true) }
 
     /// During the work the voice says how. It is written only when the voice is off.
     private var line: String? { words.mode == .work && !isVoiceOff ? nil : words.line }
@@ -278,6 +280,8 @@ private struct PlayerButtons: View {
     let isWork: Bool
     let swap: () -> Void
     let pause: () -> Void
+    /// Nil when there is no rest, or when it is as long as it may be.
+    let addRest: (() -> Void)?
     let skip: () -> Void
 
     var body: some View {
@@ -294,6 +298,23 @@ private struct PlayerButtons: View {
             }
             .buttonStyle(PressedStyle())
             .accessibilityLabel("Pause")
+            // Pressed from the floor, by someone who is out of breath. The middle of the row stays the pause.
+            if let addRest {
+                Button(action: addRest) {
+                    Text("+20 s")
+                        .role(.action, .actionText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, Spacing.small)
+                        .frame(width: 84, height: 64)
+                        .background(ColorToken.surface.color, in: .capsule)
+                        .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(PressedStyle())
+                .accessibilityLabel("20 seconds more rest")
+                .transition(.opacity)
+            }
             round("forward.end.fill", isWork ? "Skip this set" : "Skip rest", skip)
         }
         .padding(.horizontal, Spacing.regular)
@@ -320,30 +341,40 @@ private struct PlayerButtons: View {
 /// A bead that glides along a rod in step with the rep: down on the way down, up on the way up. Its arrow says which way.
 private struct TempoRod: View {
     let rod: SessionPlayer.Rod
-    private static let length = 168.0, bead = 40.0
+    let isLeading: Bool
+    private static let longest = 168.0, bead = 40.0
 
     var body: some View {
+        // Shorter where large text leaves little room, and gone where it could not glide any more.
+        GeometryReader { space in
+            let length = min(Self.longest, space.size.height)
+            if length > Self.bead * 1.5 { bar(length).frame(maxWidth: .infinity, alignment: isLeading ? .leading : .trailing) }
+        }
+        .allowsHitTesting(false)
+        // The voice and the hand give the same rhythm.
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func bar(_ length: Double) -> some View {
         if let light = rod.light {
             ZStack(alignment: .bottom) {
-                Capsule().fill(ColorToken.edge.color).frame(width: 6, height: Self.length)
+                Capsule().fill(ColorToken.edge.color).frame(width: 6, height: length)
                 Image(systemName: symbol(light.way))
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(ColorToken.onEffort.color)
                     .frame(width: Self.bead, height: Self.bead)
                     .background(ColorToken.effort.color, in: .circle)
                     .overlay { Circle().strokeBorder(ColorToken.edge.color, lineWidth: 2) }
-                    .offset(y: -(Self.length - Self.bead) * light.height)
+                    .offset(y: -(length - Self.bead) * light.height)
             }
-            .allowsHitTesting(false)
-            // The voice and the hand give the same rhythm.
-            .accessibilityHidden(true)
         }
     }
 
     private func symbol(_ way: TempoLight.Way) -> String {
         switch way {
         case .down: "arrow.down"
-        case .still: "pause.fill"
+        // A level bar between the two arrows. The sign for a pause belongs to the button that stops the session.
+        case .still: "minus"
         case .up: "arrow.up"
         }
     }

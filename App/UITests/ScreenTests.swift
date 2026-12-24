@@ -21,6 +21,8 @@ final class ScreenTests: XCTestCase {
     @MainActor func testHomeAfterTheSession() throws { try check("home-done") }
     @MainActor func testStart() throws { try check("start") }
     @MainActor func testWork() throws { try check("player-work", isPlayer: true) }
+    @MainActor func testWide() throws { try check("player-wide", isPlayer: true) }
+    @MainActor func testNext() throws { try check("player-next", isPlayer: true) }
     @MainActor func testRest() throws { try check("player-rest", isPlayer: true) }
     @MainActor func testInterval() throws { try check("player-interval", isPlayer: true) }
     @MainActor func testHeld() throws { try check("player-held", isPlayer: true) }
@@ -34,6 +36,8 @@ final class ScreenTests: XCTestCase {
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
 
+    /// Pages whose audit never came to its end, in all tests of this run.
+    @MainActor private static var unanswered = 0
     /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size.
     @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat)] = [:]
 
@@ -133,7 +137,7 @@ final class ScreenTests: XCTestCase {
     ///
     /// Xcode sometimes says of a word that it hardly grows although it does: of all words beside Apple's time wheel, and of single
     /// ones elsewhere. So the heights at the two sizes are compared instead.
-    @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool, isSecondTry: Bool = false) throws {
+    @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool, tries: Int = 1) throws {
         let head = app.descendants(matching: .any)["head"].firstMatch, foot = app.descendants(matching: .any)["foot"].firstMatch
         let top = head.exists ? head.frame.maxY : 47
         let bottom = (foot.exists ? foot.frame.minY : app.frame.maxY) - 36
@@ -146,6 +150,12 @@ final class ScreenTests: XCTestCase {
                 // in words that grow. The buttons for the length grow as well, but stand in other places then, and Xcode loses them.
                 if issue.auditType == .dynamicType, let label = issue.element?.label, label == "min" || Int(label) != nil {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | drawn") { _ in }
+                    return true
+                }
+                // The player's words are huge from the start and stop growing at the second accessibility size, to leave room for the
+                // figure. Whether they grow at all is still compared.
+                if issue.auditType == .dynamicType, name.hasPrefix("player"), name.hasSuffix("largest") {
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | grown as far as they go") { _ in }
                     return true
                 }
                 if issue.auditType == .dynamicType, hasWheel || !name.hasSuffix("largest") && issue.compactDescription.contains("partially") {
@@ -174,9 +184,16 @@ final class ScreenTests: XCTestCase {
                 XCTFail("AUDIT \(finding)")
                 return true
             }
-        } catch where !isSecondTry {
-            // The audit sometimes runs out of time on a busy Mac.
-            try audit(app, name, hasWheel: hasWheel, isSecondTry: true)
+        } catch let error as NSError where error.domain.contains("accessibilityAudit") && error.code == -56 {
+            // On a busy Mac the audit sometimes runs out of time. That says nothing about the app, so it gets a pause and another
+            // try. Two pages of a whole run may stay without an answer, and the log names them. More than that is a failure.
+            if tries < 4 {
+                Thread.sleep(forTimeInterval: 5)
+                return try audit(app, name, hasWheel: hasWheel, tries: tries + 1)
+            }
+            Self.unanswered += 1
+            XCTContext.runActivity(named: "NOT JUDGED \(name): the audit ran out of time four times") { _ in }
+            XCTAssertLessThanOrEqual(Self.unanswered, 2, "too many pages without an audit")
         }
     }
 

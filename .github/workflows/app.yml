@@ -107,8 +107,8 @@ jobs:
             TEST_RUNNER_LOOK=$look run "$look" test-without-building "$@" -resultBundlePath "$RUNNER_TEMP/$look.xcresult" || result=1
           }
           # Apple's 3D engine stops at its very start on an Intel Mac, so everything with the figure in it needs an Apple chip.
-          figure="ScreenTests/testStart ScreenTests/testWork ScreenTests/testRest ScreenTests/testInterval ScreenTests/testHeld
-            ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug SetupTests"
+          figure="ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testNext ScreenTests/testInterval
+            ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug SetupTests"
           list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
             dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
