@@ -244,6 +244,11 @@ struct FinishView: View {
                 model.player?.afterglow()
                 if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) }
             }
+            // The question covers the figure. Once it does, the figure rests as well: it costs power, seen or not.
+            .task(id: isAsking) {
+                guard isAsking, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                model.player?.close()
+            }
             .onDisappear { model.player?.close() }
         }
     }
@@ -302,6 +307,8 @@ private struct Moment<Footer: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        // Large words may move up behind the clock.
+        .safeAreaInset(edge: .top) { if typeSize > .large { Color.clear.frame(height: 0).background(TopLight()) } }
         .safeAreaInset(edge: .bottom) { Foot { footer } }
         .background { if !hasRoom { ForgeGround() } }
     }

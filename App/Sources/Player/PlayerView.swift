@@ -96,6 +96,8 @@ private struct PlayerHead: View {
                 Text(face.words.label).role(.bodyStrong, .textQuiet).lineLimit(1).minimumScaleFactor(0.4)
                 // "Step-Up" stays on one line.
                 Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(2).minimumScaleFactor(0.6)
+                    // The words come first and the figure takes what is left, or a long name is cut at the largest text.
+                    .fixedSize(horizontal: false, vertical: true)
                     .id(face.words.title)
                     .transition(.opacity)
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
@@ -140,7 +142,6 @@ private struct PlayerWordsView: View {
     let face: PlayerFace
     let isVoiceOff: Bool
     let addRest: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
     private var words: PlayerWords { face.words }
 
     var body: some View {
@@ -167,7 +168,7 @@ private struct PlayerWordsView: View {
                 }
             }
             if let line {
-                Text(line).role(.action).lineLimit(typeSize.isAccessibilitySize ? 2 : 3).minimumScaleFactor(0.7)
+                Text(line).role(.action).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     .id(line)
                     .transition(.opacity)
                     .frame(maxWidth: .infinity, alignment: words.isInterval ? .center : .leading)

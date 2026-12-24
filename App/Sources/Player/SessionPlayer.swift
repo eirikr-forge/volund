@@ -66,7 +66,8 @@ final class SessionPlayer: NSObject {
     @ObservationIgnored private let done: (SessionRun, FrameLog.Entry) -> Void
     /// The session is over. The figure stays for the last screen.
     @ObservationIgnored private var isOver = false
-    @ObservationIgnored private var isClosed = false
+    /// The figure is not needed any more, and nothing draws it.
+    private(set) var isClosed = false
 
     init(
         _ run: SessionRun, engine: Engine, isVoiceOff: Bool, isSoundOff: Bool, speed: Double = 1, keep: @escaping (SessionRun) -> Void,

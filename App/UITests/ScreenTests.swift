@@ -34,8 +34,8 @@ final class ScreenTests: XCTestCase {
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
 
-    /// What Xcode says does not grow with the text, with its height at the standard size.
-    @MainActor private var doubted: [String: CGFloat] = [:]
+    /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size.
+    @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat)] = [:]
 
     /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
     @MainActor func testThemes() throws {
@@ -73,7 +73,7 @@ final class ScreenTests: XCTestCase {
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
-            if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
+            if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
             if isPlayer || isAlwaysDark { Thread.sleep(forTimeInterval: 6) }
             let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(more.joined())\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
             var last: Data?
@@ -91,10 +91,10 @@ final class ScreenTests: XCTestCase {
                     keep(picture, as: "\(name)-\(page)")
                     if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark" || isPlayer || isAlwaysDark, "\(name) has the wrong ground") }
                     if page <= 2 { try audit(app, name, hasWheel: hasWheel) }
-                    if largeText, page == 1 {
-                        for (label, height) in doubted {
-                            let grown = app.descendants(matching: .any)[label].firstMatch
-                            XCTAssertTrue(grown.exists && grown.frame.height > height * 1.2, "\(name): '\(label)' does not grow")
+                    if largeText {
+                        for (label, small) in doubted {
+                            let large = app.descendants(matching: small.kind).matching(NSPredicate(format: "label == %@", label)).firstMatch
+                            if large.exists, large.frame.height > small.height * 1.2 { doubted[label] = nil }
                         }
                     }
                 }
@@ -109,6 +109,7 @@ final class ScreenTests: XCTestCase {
                 Thread.sleep(forTimeInterval: 1.5)
             }
         }
+        XCTAssertTrue(doubted.isEmpty, "\(screen): these words do not grow: \(doubted.keys.sorted())")
     }
 
     /// How bright the ground is, from 0 to 1, at the left edge just above the end of the screen.
@@ -130,8 +131,8 @@ final class ScreenTests: XCTestCase {
     /// top and the foot, where they fade out, and parts Xcode cannot name, which were always rows cut by the foot. The second
     /// page audits most of them in full view, and AppLogic tests every pair of colours. The log keeps all that is let through.
     ///
-    /// On the page with Apple's time wheel, Xcode says of every word that it hardly grows, also of those that do on all other
-    /// pages. There the heights at the two sizes are compared instead.
+    /// Xcode sometimes says of a word that it hardly grows although it does: of all words beside Apple's time wheel, and of single
+    /// ones elsewhere. So the heights at the two sizes are compared instead.
     @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool, isSecondTry: Bool = false) throws {
         let head = app.descendants(matching: .any)["head"].firstMatch, foot = app.descendants(matching: .any)["foot"].firstMatch
         let top = head.exists ? head.frame.maxY : 47
@@ -147,8 +148,10 @@ final class ScreenTests: XCTestCase {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | drawn") { _ in }
                     return true
                 }
-                if issue.auditType == .dynamicType, hasWheel {
-                    if let element = issue.element, !element.label.isEmpty, self.doubted[element.label] == nil { self.doubted[element.label] = element.frame.height }
+                if issue.auditType == .dynamicType, hasWheel || !name.hasSuffix("largest") && issue.compactDescription.contains("partially") {
+                    if !name.hasSuffix("largest"), let element = issue.element, !element.label.isEmpty, self.doubted[element.label] == nil {
+                        self.doubted[element.label] = (element.elementType, element.frame.height)
+                    }
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | compared at the two sizes") { _ in }
                     return true
                 }

@@ -54,10 +54,12 @@ private struct ThemeCard: View {
                     }
                 }
                 .aspectRatio(WeekWing.size.width / WeekWing.size.height, contentMode: .fit)
+                // Its check marks would call every theme "selected".
+                .accessibilityHidden(true)
                 HStack(spacing: Spacing.small) {
                     Text(theme.title).font(TypeRole.bodyStrong.font).foregroundStyle(ColorToken.text.color(in: theme))
                     Spacer(minLength: 0)
-                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle((isOn ? ColorToken.actionText : .edge).color(in: theme))
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle((isOn ? ColorToken.actionText : .edge).color(in: theme)).accessibilityHidden(true)
                 }
                 Capsule().fill(ColorToken.action.color(in: theme)).frame(height: Spacing.small)
             }
@@ -72,9 +74,8 @@ private struct ThemeCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressedStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(theme.title)
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// Two days done, today in the fire, the rest still cold.

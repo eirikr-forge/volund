@@ -21,7 +21,7 @@ struct RootView: View {
         ZStack {
             ForgeGround()
             // Behind the start screen already, so that everything is drawn once before the session begins.
-            if model.screen == .start || model.screen.isSession {
+            if model.screen == .start || model.screen.isSession && model.player?.isClosed != true {
                 ZStack {
                     ForgeGround()
                     FigureView(stage: .shared)

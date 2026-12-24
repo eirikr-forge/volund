@@ -131,7 +131,9 @@ final class SetupTests: XCTestCase {
         // The whole app changes its colours at once.
         press("Theme", in: app)
         press("Pine", in: app)
-        XCTAssertTrue(app.buttons["Pine"].isSelected)
+        let pine = app.buttons.matching(NSPredicate(format: "label == 'Pine' AND selected == true"))
+        XCTAssertTrue(pine.firstMatch.waitForExistence(timeout: 10), "the theme is not chosen")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label IN {'Midnight', 'Charcoal', 'Pine', 'Dusk'} AND selected == true")).count, 1)
         press("Done", in: app)
         // Kept, and asked about before the next session.
         app.terminate()

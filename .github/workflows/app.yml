@@ -1,7 +1,7 @@
 # Checks one part of Völund on one cloud Mac. build.yml calls it.
 #   dark:   makes the app file, then opens, audits and photographs every screen in dark
-#   light:  the same screens in light, the walk through the whole app, and the rules
-#   figure: only the screens with the 3D figure or a sheet, and the walk through the whole app
+#   light:  the same screens in light, and the rules
+#   figure: the screens with the 3D figure, and the walk through the whole app, on a Mac with an Apple chip
 name: App
 
 on:
@@ -106,13 +106,15 @@ jobs:
             xcrun simctl ui "$SIMULATOR" appearance "$look"
             TEST_RUNNER_LOOK=$look run "$look" test-without-building "$@" -resultBundlePath "$RUNNER_TEMP/$look.xcresult" || result=1
           }
-          one=-only-testing:VolundUITests
+          # Apple's 3D engine stops at its very start on an Intel Mac, so everything with the figure in it needs an Apple chip.
+          figure="ScreenTests/testStart ScreenTests/testWork ScreenTests/testRest ScreenTests/testInterval ScreenTests/testHeld
+            ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug SetupTests"
+          list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
-            dark) tests dark -skip-testing:VolundUITests/SetupTests ;;
-            light) tests light ;;
+            dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
             figure)
-              tests light "$one/SetupTests" "$one/ScreenTests/testStart"
-              tests dark $(printf "$one/ScreenTests/%s " testInjurySheet testStart testWork testRest testInterval testHeld testSwap testFinish testThemes) ;;
+              tests light $(list only SetupTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug)
+              tests dark $(list only ${figure/ SetupTests/} ScreenTests/testInjurySheet ScreenTests/testLook) ;;
           esac
           echo "Findings that were let through, with the reason:"
           grep -a -h -o -E "(NOT JUDGED|MEASURED) .*" "$RUNNER_TEMP"/dark.log "$RUNNER_TEMP"/light.log 2>/dev/null | sort -u || true

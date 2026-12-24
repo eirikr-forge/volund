@@ -148,10 +148,10 @@ struct SwitchRow: View {
         }
         .buttonStyle(PressedStyle())
         .animated(.strike, value: isOn)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(isOn ? "On" : "Off")
-        .accessibilityAddTraits([.isButton, .isToggle])
+        .accessibilityHint(detail ?? "")
+        .accessibilityAddTraits(.isToggle)
     }
 
     private var track: some View {
