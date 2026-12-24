@@ -5,6 +5,13 @@ import SwiftUI
 struct OpeningView: View {
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .largeTitle) private var emblem = 168.0
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Its lines break where the sense does. Very large letters need every line in full, so there it flows.
+    private var verse: String {
+        let whole = "“So run, that ye may obtain… I keep under my body, and bring it into subjection.”"
+        return typeSize.isAccessibilitySize ? whole : whole.replacingOccurrences(of: "… ", with: "…\n").replacingOccurrences(of: ", and", with: ",\nand")
+    }
 
     var body: some View {
         GeometryReader { space in
@@ -28,7 +35,7 @@ struct OpeningView: View {
                         GoldRule()
                     }
                     VStack(spacing: Spacing.medium) {
-                        Text("“So run, that ye may obtain… I keep under my body, and bring it into subjection.”").role(.verse)
+                        Text(verse).role(.verse)
                         Text("1 CORINTHIANS 9\u{A0}·\u{A0}24–27").role(.label, .gold).accessibilityLabel("First Corinthians 9, 24 to 27")
                     }
                     .multilineTextAlignment(.center)

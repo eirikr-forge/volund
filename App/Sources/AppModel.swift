@@ -2,6 +2,7 @@ import AppLogic
 import Core
 import Foundation
 import Observation
+import SwiftUI
 import UIKit
 
 @MainActor @Observable
