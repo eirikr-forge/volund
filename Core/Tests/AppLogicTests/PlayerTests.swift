@@ -271,6 +271,9 @@ import Testing
                 if words.mode == .rest {
                     #expect(words.isNew == (last != nil && last != run.item.exerciseID) && words.beside == "Rest", "\(name)")
                     #expect(words.spoken.hasPrefix("Rest, ") && words.spoken.contains("Next: \(words.title)") == words.isNew && !words.label.contains("Rest"))
+                    if run.step.kind == .transition, let line = words.line {
+                        #expect(line.first?.isNumber == true && ["reps", " rep", " s", "second", "landings", " × "].contains { line.contains($0) }, "\(line)")
+                    }
                     if words.isNew { new += 1 } else { same += 1 }
                 } else {
                     #expect(!words.isNew)

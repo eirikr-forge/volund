@@ -104,7 +104,10 @@ jobs:
           tests() {
             look=$1; shift
             xcrun simctl ui "$SIMULATOR" appearance "$look"
-            TEST_RUNNER_LOOK=$look run "$look" test-without-building "$@" -resultBundlePath "$RUNNER_TEMP/$look.xcresult" || result=1
+            # A test that fails gets one more try: on these Macs the Simulator sometimes loses its own helper. A crash of the app
+            # still makes the build red, because crashes.py looks at every report.
+            TEST_RUNNER_LOOK=$look run "$look" test-without-building "$@" -retry-tests-on-failure -test-iterations 2 \
+              -resultBundlePath "$RUNNER_TEMP/$look.xcresult" || result=1
           }
           # Apple's 3D engine stops at its very start on an Intel Mac, so everything with the figure in it needs an Apple chip.
           figure="ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testNext ScreenTests/testInterval

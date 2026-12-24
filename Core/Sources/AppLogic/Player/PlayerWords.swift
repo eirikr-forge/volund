@@ -50,7 +50,8 @@ public struct PlayerWords: Hashable, Sendable {
         } else {
             SessionOutline.title(of: block, engine.library) + (item.dose.sets > 1 ? " · Set \(step.set + 1) of \(item.dose.sets)" : "")
         }
-        let dose = SessionOutline.dose(of: item).short
+        // "13" alone could mean anything.
+        let dose = item.dose.sets == 1 ? SessionOutline.dose(of: item).spoken : SessionOutline.dose(of: item).short
         let cue = exercise.flatMap { Coach.cue(for: step, $0, block.interval) }
         (number, unit) = (seconds, seconds == 1 ? "second" : "seconds")
 

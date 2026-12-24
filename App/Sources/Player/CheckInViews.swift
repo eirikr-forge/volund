@@ -282,7 +282,7 @@ private struct Moment<Footer: View>: View {
                     VStack(alignment: .leading, spacing: Spacing.small) {
                         Text("SESSION OVER").role(.label, .actionText).accessibilityLabel("Session over")
                         Text(summary.title).role(.title).accessibilityAddTraits(.isHeader)
-                        Text(summary.detail).role(.body, .textQuiet)
+                        Text(summary.detail).role(.body, .textQuiet).fixedSize(horizontal: false, vertical: true)
                     }
                     if let home = model.home(now: .now) { WeekWingPicture(home: home, cooling: session.day.weekday) }
                     HStack(alignment: .top, spacing: Spacing.medium) {

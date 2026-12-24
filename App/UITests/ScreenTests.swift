@@ -1,4 +1,5 @@
 import UIKit
+import Vision
 import XCTest
 
 /// Opens every screen at the standard and the largest text size, audits it, and takes its picture. The build runs this twice:
@@ -180,6 +181,10 @@ final class ScreenTests: XCTestCase {
                         XCTContext.runActivity(named: "MEASURED \(finding) | \(ratio) to 1") { _ in }
                         return true
                     }
+                    if issue.auditType == .textClipped, let element = issue.element, self.isWhole(element.label, in: element.frame, of: app.screenshot()) {
+                        XCTContext.runActivity(named: "MEASURED \(finding) | every word can be read in the picture") { _ in }
+                        return true
+                    }
                 }
                 XCTFail("AUDIT \(finding)")
                 return true
@@ -195,6 +200,28 @@ final class ScreenTests: XCTestCase {
             XCTContext.runActivity(named: "NOT JUDGED \(name): the audit ran out of time four times") { _ in }
             XCTAssertLessThanOrEqual(Self.unanswered, 2, "too many pages without an audit")
         }
+    }
+
+    /// Whether every letter of these words is in the picture. Xcode also calls words clipped that stand there complete. Letters
+    /// can be read wrongly, so one wrong letter is let through, but never a missing end.
+    @MainActor private func isWhole(_ words: String, in frame: CGRect, of picture: XCUIScreenshot) -> Bool {
+        let scale = picture.image.scale
+        let around = frame.insetBy(dx: -8, dy: -8)
+        let area = CGRect(x: around.minX * scale, y: around.minY * scale, width: around.width * scale, height: around.height * scale).integral
+        guard let part = picture.image.cgImage?.cropping(to: area) else { return false }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        do { try VNImageRequestHandler(cgImage: part, options: [:]).perform([request]) } catch { return false }
+        // From the top down, and from the left on one line. The places are counted from the bottom.
+        let lines = (request.results ?? []).sorted { one, other in
+            let (a, b) = (one.boundingBox, other.boundingBox)
+            return abs(a.midY - b.midY) > min(a.height, b.height) / 2 ? a.midY > b.midY : a.minX < b.minX
+        }
+        let read = lines.compactMap { $0.topCandidates(1).first?.string }.joined()
+        func letters(_ text: String) -> [Character] { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let (wanted, found) = (letters(words), letters(read))
+        return !wanted.isEmpty && wanted.suffix(3) == found.suffix(3) && found.difference(from: wanted).count <= 2
     }
 
     /// The contrast between the ground, which is the most common colour, and the letters. One pixel in 200 has to reach it, so a

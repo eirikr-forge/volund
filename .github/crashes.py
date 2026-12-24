@@ -1,4 +1,7 @@
-"""Prints where the app stopped, from the crash reports of a test run, and keeps the reports. Usage: crashes.py OUT FOLDER..."""
+"""Prints where the app stopped, from the crash reports of a test run, and keeps the reports. Usage: crashes.py OUT FOLDER...
+
+Fails when the app itself crashed. `SimMetalHost` draws for the Simulator on the Mac; when that stops, the app is stopped with it.
+An iPhone has no such helper, so this alone is no fault of the app, but its own report is printed as well."""
 import json
 import shutil
 import sys
@@ -6,6 +9,7 @@ from pathlib import Path
 
 out = Path(sys.argv[1])
 seen = set()
+ours = 0
 for folder in map(Path, sys.argv[2:]):
     for file in sorted(folder.rglob("*.ips")) if folder.is_dir() else []:
         try:
@@ -14,8 +18,12 @@ for folder in map(Path, sys.argv[2:]):
             report = json.loads(body)
         except ValueError:
             continue
-        if report.get("procName") != "Volund":
+        program = report.get("procName")
+        if program not in ("Volund", "SimMetalHost"):
             continue
+        why = json.dumps((report.get("exception", {}), report.get("termination", {}), report.get("asi", {})))
+        if program == "Volund" and "Connection to SimMetalHost" not in why:
+            ours += 1
         out.mkdir(parents=True, exist_ok=True)
         shutil.copy(file, out / file.name)
         images = report.get("usedImages", [])
@@ -26,8 +34,8 @@ for folder in map(Path, sys.argv[2:]):
         if tuple(lines[:12]) in seen:
             continue
         seen.add(tuple(lines[:12]))
-        why = report.get("exception", {}), report.get("termination", {}), report.get("asi", {})
-        print("\nCRASH", report.get("captureTime"), json.dumps(why)[:800])
+        print("\nCRASH of", program, report.get("captureTime"), why[:800])
         print("on", thread.get("queue") or thread.get("name") or "a thread without a name")
         print("\n".join("  " + line for line in lines))
-print(len(seen), "different crashes")
+print(len(seen), "different crashes,", ours, "reports of the app itself")
+sys.exit(1 if ours else 0)

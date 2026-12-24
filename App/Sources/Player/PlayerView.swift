@@ -112,7 +112,7 @@ private struct PlayerHead: View {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
                     // What comes is another exercise: said as large as the side.
                     if face.words.isNew { Text("Next").role(.far, .actionText).fixedSize() }
-                    Text(face.words.label).role(.bodyStrong, .textQuiet).minimumScaleFactor(0.4)
+                    Text(face.words.label).role(.bodyStrong, .textQuiet).minimumScaleFactor(0.4).fixedSize(horizontal: false, vertical: true)
                 }
                 .lineLimit(1)
                 // "Step-Up" stays on one line.
@@ -164,6 +164,7 @@ private struct PlayerWordsView<Place: View>: View {
     let isVoiceOff: Bool
     /// The free place beside the number, for an upright figure.
     @ViewBuilder let place: Place
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var words: PlayerWords { face.words }
 
     var body: some View {
@@ -175,7 +176,7 @@ private struct PlayerWordsView<Place: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     NumberPlate(words: words, size: 132).spoken(words)
                     // One line of one height, so the plate stands still while the words change.
-                    beside.lineLimit(1).frame(width: 172, height: 60, alignment: .leading)
+                    beside.lineLimit(1).frame(width: 172, height: typeSize.isAccessibilitySize ? 80 : 60, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Up to the edge of the screen.
@@ -198,8 +199,17 @@ private struct PlayerWordsView<Place: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.regular)
         .padding(.top, Spacing.medium)
-        // Beside the number the figure is in front of nothing, and nothing may darken it.
-        .background { if !face.isUpright { Shade(isTop: false) } }
+        // Beside the number nothing may darken the figure, so only the floor below its feet fades into the row of buttons.
+        .background(alignment: .bottom) {
+            if face.isUpright {
+                LinearGradient(colors: [ColorToken.ground.color.opacity(0.92), ColorToken.ground.color.opacity(0)], startPoint: .bottom, endPoint: .top)
+                    .frame(height: 36)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else {
+                Shade(isTop: false)
+            }
+        }
         .animated(.settle, value: line)
     }
 
