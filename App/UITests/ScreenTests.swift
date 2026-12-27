@@ -30,7 +30,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testSwap() throws { try check("player-held", sheet: true, isPlayer: true) }
     @MainActor func testFinish() throws { try check("finish", isAlwaysDark: true) }
     @MainActor func testMorning() throws { try check("morning") }
-    @MainActor func testSetup() throws { try check("setup") }
+    @MainActor func testSetup() throws { try check("setup", more: ["-coaches"]) }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }

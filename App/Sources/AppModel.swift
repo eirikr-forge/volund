@@ -222,6 +222,7 @@ final class AppModel {
 
     private func play(_ run: SessionRun, speed: Double? = nil) {
         guard let engine else { return }
+        Voice.shared.choose(state?.settings.coach ?? .man)
         player = SessionPlayer(
             run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true, speed: speed ?? self.speed,
             keep: { [weak self] run in self?.update { $0.keep(run) } },
@@ -244,6 +245,7 @@ final class AppModel {
     }
 
     func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
+    func setCoach(_ who: CoachVoice) { update { $0.settings.coach = who } }
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
     func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }

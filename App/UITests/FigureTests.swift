@@ -70,8 +70,10 @@ final class FigureTests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-screen", "home"] + fault
             app.launch()
-            try begin(app, .quick, "fault\(fault.joined(separator: "-"))", isLate: true)
+            let name = "fault\(fault.joined(separator: "-"))"
+            try begin(app, .quick, name, isLate: true)
             finish(app)
+            writeDownTheNotes(app, name)
             app.terminate()
         }
     }
@@ -94,12 +96,11 @@ final class FigureTests: XCTestCase {
         let steel = try look(app, "figure-asked-after-dark")
         XCTAssertGreaterThan(steel, 15, "NO FIGURE after the button, \(steel)")
         finish(app)
-        press("Setup", in: app)
-        press("Technical details", in: app)
-        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'parts built'"))
-        XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 10), "there is no note about the figure")
-        for index in 0..<min(3, notes.count) { XCTContext.runActivity(named: "MEASURED note \(notes.element(boundBy: index).label)") { _ in } }
-        notes.firstMatch.swipeUp()
+        writeDownTheNotes(app, "asked")
+        // The app finds the body where it has to be, so it would notice if it were not there.
+        let good = NSPredicate(format: "label MATCHES %@", "(?s).*the screen shows (100|[6-9][0-9]) % of the body.*")
+        XCTAssertTrue(app.descendants(matching: .any).matching(good).firstMatch.exists, "the app does not find the figure on its own screen")
+        app.swipeUp()
         _ = try look(app, "figure-notes-dark")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'You asked for it'")).firstMatch.exists)
     }
@@ -132,6 +133,15 @@ final class FigureTests: XCTestCase {
         XCTContext.runActivity(named: "MEASURED figure \(words)") { _ in }
         if !isLate { XCTAssertGreaterThan(early, 15, "NO FIGURE at first, \(words)") }
         XCTAssertGreaterThan(late, 15, "NO FIGURE, \(words)")
+    }
+
+    /// What the page with the technical details says about the last session, for the log of the build.
+    @MainActor private func writeDownTheNotes(_ app: XCUIApplication, _ name: String) {
+        press("Setup", in: app)
+        press("Technical details", in: app)
+        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'parts built'"))
+        XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 10), "there is no note about the figure")
+        for index in 0..<min(4, notes.count) { XCTContext.runActivity(named: "MEASURED note \(name) \(index): \(notes.element(boundBy: index).label)") { _ in } }
     }
 
     @MainActor private func leave(_ app: XCUIApplication) {

@@ -30,6 +30,10 @@ targets:
       - App/Assets.xcassets
       - path: App/Fonts
         buildPhase: resources
+      # Kept as a folder, because both voices use the same names.
+      - path: App/Voices
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: Core
         product: Core

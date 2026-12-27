@@ -124,7 +124,9 @@ jobs:
           case "${{ inputs.part }}" in
             dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
             figure)
-              tests light $(list only SetupTests FigureTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug)
+              # The cold starts belong to the released app below. Here they would leave no new user for SetupTests.
+              tests light $(list only SetupTests FigureTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug) \
+                $(list skip FigureTests/testAfterEveryColdStart)
               tests dark $(list only ${figure/ SetupTests FigureTests/} ScreenTests/testInjurySheet ScreenTests/testLook)
               released ;;
           esac

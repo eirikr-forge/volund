@@ -39,6 +39,13 @@ struct SetupView: View {
         }
     }
 
+    private var showsCoaches: Bool {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-coaches") { return true }
+        #endif
+        return Recordings.areThere
+    }
+
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
         StepScreen(label: "Völund", title: "Setup", detail: "A change counts from your next session.") {
             ChoiceList {
@@ -54,6 +61,14 @@ struct SetupView: View {
                     model.setSounds(isOff: !$0)
                 }
             }
+            if state.settings.isVoiceOff != true, showsCoaches {
+                Text("Coach’s voice").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
+                ChoiceList {
+                    ForEach(CoachVoice.allCases, id: \.self) { who in
+                        CoachRow(who: who, isOn: who == state.settings.coach ?? .man) { model.setCoach(who) }
+                    }
+                }
+            }
             if hasSimpleVoice, state.settings.isVoiceOff != true {
                 NoteCard(
                     symbol: "waveform", tint: .steel, title: "A smoother voice is free",
@@ -65,6 +80,27 @@ struct SetupView: View {
             .buttonStyle(PressedStyle())
         } footer: {
             MainButton(title: "Done") { model.show(.home) }
+        }
+    }
+}
+
+/// One of the two voices: a tap chooses it, and the button beside it lets it speak.
+private struct CoachRow: View {
+    let who: CoachVoice
+    let isOn: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.small) {
+            ForgedRow(title: who.title, isOn: isOn, action: choose)
+            Button { Voice.shared.hear(who) } label: {
+                Image(systemName: "play.fill").foregroundStyle(ColorToken.actionText.color)
+                    .frame(width: Spacing.tapTarget + Spacing.small, height: Spacing.tapTarget + Spacing.small)
+                    .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressedStyle())
+            .accessibilityLabel("Hear the \(who.title.lowercased())")
         }
     }
 }

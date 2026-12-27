@@ -1,8 +1,9 @@
 import AVFoundation
 import AppLogic
+import Core
 
-/// The coach's voice. Every line is spoken into memory a few steps ahead and then played like a recording, so a number comes
-/// exactly when the rep is done.
+/// The coach's voice: a recording of every line, or a voice of the iPhone where there is none. Each line is in memory a few steps
+/// ahead, so a number comes exactly when the rep is done.
 ///
 /// The sounds of the session go through the same engine, so a word can wait for the end of a sound.
 ///
@@ -26,6 +27,11 @@ final class Voice: @unchecked Sendable {
     private let writer = AVSpeechSynthesizer()
     private let live = AVSpeechSynthesizer()
     private var voice: AVSpeechSynthesisVoice?
+    private var isChosen = false
+    private var who = CoachVoice.man
+    private var sample: AVAudioPlayer?
+    /// Goes up with every sample, so an old plan to give the speaker back does nothing.
+    private var samplesHeard = 0
     private var format: AVAudioFormat?
     private var lines: [String: Line] = [:]
     /// Still to be written, the next one first. One is written at a time, so the line that is needed soonest can go to the front.
@@ -69,7 +75,7 @@ final class Voice: @unchecked Sendable {
         queue.async { [self] in
             starts += 1
             isOn = true
-            if voice == nil { chooseVoice() }
+            if !isChosen { chooseVoice() }
             if isLoud { wake() }
         }
     }
@@ -118,7 +124,7 @@ final class Voice: @unchecked Sendable {
     func prepare(_ texts: [String], isLater: Bool = false) {
         queue.async { [self] in
             guard speaks else { return }
-            if voice == nil { chooseVoice() }
+            if !isChosen { chooseVoice() }
             let missing = texts.filter { lines[$0] == nil && $0 != writing }
             waiting = isLater ? waiting + missing.filter { !waiting.contains($0) } : missing + waiting.filter { !missing.contains($0) }
             writeNext()
@@ -130,10 +136,44 @@ final class Voice: @unchecked Sendable {
 
     private func chooseVoice() {
         let best = Voice.best()
-        guard best?.identifier != voice?.identifier || voice == nil else { return }
-        (voice, format, lines) = (best, nil, [:])
+        guard best?.identifier != voice?.identifier || !isChosen else { return }
+        (voice, isChosen) = (best, true)
+        forget()
+    }
+
+    /// Who coaches in the next session. Never changed in the middle of one.
+    func choose(_ who: CoachVoice) {
+        queue.async { [self] in
+            guard who != self.who, !isOn else { return }
+            self.who = who
+            forget()
+        }
+    }
+
+    private func forget() {
+        // The recordings have a rate of their own, and whatever the iPhone says in between is brought to it.
+        (format, lines) = (Recordings.areThere ? AVAudioFormat(standardFormatWithSampleRate: Recordings.rate, channels: 1) : nil, [:])
         if speaker.engine != nil { engine.detach(speaker) }
         speaker = AVAudioPlayerNode()
+    }
+
+    /// The same words from each of them, for the choice in the setup.
+    func hear(_ who: CoachVoice) {
+        queue.async { [self] in
+            guard !isOn, let url = Recordings.url(Phrase.farewell, who), let player = try? AVAudioPlayer(contentsOf: url) else { return }
+            sample?.stop()
+            sample = player
+            samplesHeard += 1
+            let this = samplesHeard
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers])
+            try? AVAudioSession.sharedInstance().setActive(true)
+            player.play()
+            queue.asyncAfter(deadline: .now() + player.duration + 0.4) { [self] in
+                guard samplesHeard == this else { return }
+                sample = nil
+                if !isOn { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+            }
+        }
     }
 
     /// The sound first, and the words once it is over.
@@ -268,7 +308,13 @@ final class Voice: @unchecked Sendable {
     }
 
     private func writeNext() {
-        guard writing == nil, !waiting.isEmpty else { return }
+        guard writing == nil, let next = waiting.first else { return }
+        if lines[next] == nil, let recorded = Recordings.samples(next, who) {
+            waiting.removeFirst()
+            keep(next, recorded.samples, recorded.rate)
+            // One at a time, so a word that is due in the meantime does not wait for all of them.
+            return queue.async { [self] in writeNext() }
+        }
         guard !live.isSpeaking else { return queue.asyncAfter(deadline: .now() + 0.5) { [self] in writeNext() } }
         let text = waiting.removeFirst()
         guard lines[text] == nil else { return writeNext() }
@@ -291,14 +337,20 @@ final class Voice: @unchecked Sendable {
             guard let self, let whole = pieces.add(buffer) else { return }
             queue.async { [self] in
                 // Written with the voice before this one: written again.
-                if name != voice?.identifier { waiting.insert(text, at: 0) } else { keep(text, whole.samples, whole.rate) }
+                if name != voice?.identifier { waiting.insert(text, at: 0) } else { write(down: text, whole.samples, whole.rate) }
                 written(text)
             }
         }
     }
 
-    private func keep(_ text: String, _ samples: [Float], _ rate: Double) {
-        guard let line = SpokenLine.ready(samples, rate: rate), let made = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1), format == nil || format == made,
+    /// What the iPhone said is cut and made as loud as every other line. A recording is that already.
+    private func write(down text: String, _ samples: [Float], _ rate: Double) {
+        if let line = SpokenLine.ready(samples, rate: rate) { keep(text, line, rate) }
+    }
+
+    private func keep(_ text: String, _ samples: [Float], _ own: Double) {
+        let rate = format?.sampleRate ?? own, line = SpokenLine.resampled(samples, from: own, to: rate)
+        guard !line.isEmpty, let made = format ?? AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
             let buffer = AVAudioPCMBuffer(pcmFormat: made, frameCapacity: AVAudioFrameCount(line.count)), let channel = buffer.floatChannelData?[0]
         else { return }
         for index in line.indices { channel[index] = line[index] }
@@ -340,11 +392,16 @@ final class Voice: @unchecked Sendable {
     }
 
     /// Whether this iPhone has only the simple voices it came with. They sound like a machine, and better ones are free.
-    static func isSimple() async -> Bool { await Task.detached { best()?.quality == .default }.value }
+    static func isSimple() async -> Bool { await Task.detached { !Recordings.areThere && best()?.quality == .default }.value }
 
     /// The voice in use, by its name.
-    static func name() async -> String {
+    static func name(_ who: CoachVoice, _ library: ExerciseLibrary?) async -> String {
         await Task.detached {
+            if Recordings.areThere, let library {
+                let lines = Phrase.all(library)
+                let missing = lines.filter { Recordings.url($0, who) == nil }.count
+                return "\(who.title), \(missing == 0 ? "all \(lines.count) lines" : "\(missing) of \(lines.count) lines missing")"
+            }
             guard let best = best() else { return "None" }
             return "\(best.name), \(best.quality == .premium ? "premium" : best.quality == .enhanced ? "enhanced" : "simple")"
         }.value

@@ -116,6 +116,9 @@ public enum Body {
     /// The weight of the dumbbell, as a share of the body's: 8 kg for 80.
     static let dumbbell = 0.10
 
+    /// A place in the middle of a part, from its own joint. Whoever looks at it from anywhere sees steel there.
+    public static func middle(of part: Part) -> Vec { mass(part).middle }
+
     /// Share of the body's weight, and where its middle lies along the piece, from its own joint.
     static func mass(_ part: Part) -> (share: Double, middle: Vec) {
         switch part {

@@ -26,15 +26,15 @@ struct SpeechTests {
                     let wait = max(played.cue.sound?.seconds ?? 0, isFirst ? speech.busy(at: now) : 0) + (isFirst ? 0.25 : 0)
                     let start = speech.start(of: text, seconds: seconds, at: now, after: wait)
                     if played.cue.feel == .count { (counts, counted) = (counts + 1, counted + (start == nil ? 0 : 1)) }
-                    if Int(text) == nil, text != Coach.go {
+                    if Int(text) == nil, text != Phrase.go {
                         sentences += 1
                         if let start { (kept, late) = (kept + 1, max(late, start)) }
                     }
-                    if text == Coach.go { #expect(start == played.cue.sound?.seconds ?? 0, "\(name): Go is late") }
+                    if text == Phrase.go { #expect(start == played.cue.sound?.seconds ?? 0, "\(name): Go is late") }
                     if let start { heard.append((text, now + start, now + start + seconds)) }
                 }
             }
-            for (one, next) in zip(heard, heard.dropFirst()) where next.text != Coach.go && Int(one.text) == nil && one.text != Coach.go {
+            for (one, next) in zip(heard, heard.dropFirst()) where next.text != Phrase.go && Int(one.text) == nil && one.text != Phrase.go {
                 #expect(next.from >= one.to - 1e-6, "\(name): \(next.text) cuts off \(one.text)")
             }
         }
@@ -50,7 +50,7 @@ struct SpeechTests {
         #expect(speech.start(of: "4", seconds: 0.4, at: 11) == nil)
         #expect(speech.start(of: "5", seconds: 0.4, at: 12) == 12.2 - 12)
         #expect(speech.start(of: "Last one.", seconds: 1, at: 12.3) != 0)
-        #expect(speech.start(of: Coach.go, seconds: 0.4, at: 12.5) == 0)
+        #expect(speech.start(of: Phrase.go, seconds: 0.4, at: 12.5) == 0)
         _ = speech.start(of: "Keep the heel down.", seconds: 2, at: 20)
         speech.stop()
         #expect(speech.start(of: "4", seconds: 0.4, at: 20.1) == 0)
@@ -69,7 +69,7 @@ struct SpeechTests {
         let quiet = try #require(SpokenLine.ready(hum(0.05, 0.4), rate: rate)), loud = try #require(SpokenLine.ready(hum(0.6, 3), rate: rate))
         let sharp = try #require(SpokenLine.ready(hum(0.2, 1, crack: 4.5), rate: rate))
         for line in [quiet, loud, sharp] {
-            #expect(abs(power(line) - 0.2) < 0.03 && line.allSatisfy { abs($0) <= 0.95 && $0.isFinite })
+            #expect(abs(power(line) - SpokenLine.loudness) < 0.02 && line.allSatisfy { abs($0) <= 0.95 && $0.isFinite })
             #expect(abs(line[0]) < 0.001 && abs(line[line.count - 1]) < 0.001)
         }
         #expect(abs(Double(quiet.count) / rate - 0.4) < 0.12 && abs(Double(loud.count) / rate - 3) < 0.12)

@@ -602,7 +602,7 @@ final class FigureStage {
         var since = 0.0
         /// When the picture on the screen is looked at. Nil when that is done.
         var pictureAt: Double?
-        /// How often nothing was seen on it.
+        /// How often the body was not on it.
         var empty = 0
         var repairs: [String] = []
         /// More than this does not help, and the session matters more.
@@ -610,8 +610,9 @@ final class FigureStage {
         /// Every repair gets twice the time of the one before, so a slow iPhone is not kept busy with new views.
         var patience: Double { 0.9 * pow(2, Double(repairs.count)) }
 
-        /// Until everything is drawn that a new view needs.
+        /// Until everything is drawn that a new view needs, and that a new part needs.
         static let settling = 2.0
+        static let drawing = 1.0
 
         /// Everything stands still at the start of a session, so the look at the picture costs nothing that is seen.
         init(drawn: Double = 0, repairs: [String] = []) {
@@ -650,6 +651,8 @@ final class FigureStage {
         // After a break, in which nothing was drawn, everything gets its time first.
         let isBreak = now - care.looked > 1.5
         care.looked = now
+        // What has only just been built is not on the screen yet.
+        if building != nil, let due = care.pictureAt { care.pictureAt = max(due, now + Care.drawing) }
         let sight = inSight
         let fault: String? = if isBreak { nil }
             else if !isWhole && building == nil { hasBody ? "the light was missing" : "a part was missing" }
@@ -667,19 +670,21 @@ final class FigureStage {
         return false
     }
 
-    private func putRight(_ fault: String, at now: Double, picture: Double? = nil) {
+    /// - Parameters:
+    ///   - seen: what was on the screen, when that is how it was noticed.
+    ///   - isPlain: the lit steel has been tried often enough.
+    private func putRight(_ fault: String, at now: Double, seen: FigureLook? = nil, isPlain: Bool = false) {
         guard care.repairs.count < Care.most else { return }
-        note("Put right by itself: \(fault)", picture: picture)
+        note("Put right by itself: \(fault)", seen)
         care.repairs.append(fault)
         (care.fault, care.pictureAt) = (nil, now + Care.settling)
         if !isWhole {
             Task { await prepare() }
-        } else if picture == nil {
+        } else if seen == nil {
             FigureDoor.shared.number += 1
         } else {
-            // All is where it belongs, and still nothing is seen: everything is made anew, and not only the view. When that does not
-            // help either, the steel is drawn as the floor is.
-            Self.startOver(isPlain: care.empty > 1)
+            // All is where it belongs, and still it is not seen: everything is made anew, and not only the view.
+            Self.startOver(isPlain: isPlain)
         }
     }
 
@@ -687,35 +692,53 @@ final class FigureStage {
     /// screen.
     private func lookAtThePicture(_ now: Double) {
         care.pictureAt = nil
-        let picture = steelOnTheScreen()
+        let look = lookAtTheScreen()
         frames.pause()
         let moment = care.repairs.isEmpty ? "At the start" : "After that"
-        guard let steel = picture, steel < 0.01 else {
-            if picture != nil { FigureDiaryFile.isBlind = false }
-            return note(moment, picture: picture)
+        guard let look, look.finding != .figure else {
+            if look != nil { FigureDiaryFile.isBlind = false }
+            return note(moment, look)
         }
-        // Where nothing brought it back, this iPhone does not find the figure on its own screen, and it is not tried again and again.
-        if care.empty > 1 { FigureDiaryFile.isBlind = true }
-        guard !FigureDiaryFile.isBlind else { return note("\(moment), nothing to be seen", picture: steel) }
         care.empty += 1
-        putRight(care.empty == 1 ? "nothing was to be seen" : "the steel was not drawn", at: now, picture: steel)
+        if look.finding == .onlyTheFloor {
+            // A body that does not come out twice is drawn as the floor is, which does come out.
+            guard care.empty < 4 else { return note("\(moment), only the floor", look) }
+            putRight(care.empty == 1 ? "the body was not drawn" : "the steel was not drawn", at: now, seen: look, isPlain: care.empty > 1)
+        } else {
+            // Where a new start brings nothing back, this iPhone leaves 3D out of a picture of its screen. That is remembered, so it is
+            // not tried in every session.
+            if care.empty > 2 { FigureDiaryFile.isBlind = true }
+            guard !FigureDiaryFile.isBlind else { return note("\(moment), nothing to be seen", look) }
+            putRight("nothing was to be seen", at: now, seen: look, isPlain: Steel.isPlain)
+        }
     }
 
-    /// How much of the figure's place on the screen is light steel, from 0 to 1. The ground and the floor are far darker.
-    private func steelOnTheScreen() -> Double? {
+    /// Looks at the places on the screen where the body and the floor have to be. Nil when there is no picture.
+    private func lookAtTheScreen() -> FigureLook? {
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        guard let window = windows.first(where: \.isKeyWindow), let place = frame?.intersection(window.bounds), place.isUsable, place.width > 40, place.height > 40 else { return nil }
+        guard let window = windows.first(where: \.isKeyWindow), let lens = camera.components[PerspectiveCameraComponent.self], let hips = pieces[.pelvis] else { return nil }
+        let (eye, turn, size) = (Vec(camera.position(relativeTo: nil)), camera.orientation(relativeTo: nil), seen)
+        func places(_ points: [Vec]) -> [CGPoint] {
+            let all = FigureSight.places(
+                of: points, from: eye, right: Vec(turn.act(SIMD3(1, 0, 0))), above: Vec(turn.act(SIMD3(0, 1, 0))), angle: Double(lens.fieldOfViewInDegrees), width: Double(size.width / size.height))
+            return (all ?? []).compactMap { $0 }
+        }
+        let body = places(pieces.map { part, piece in
+            Vec(piece.entity.position(relativeTo: nil) + piece.entity.orientation(relativeTo: nil).act(SIMD3<Float>(Body.middle(of: part))))
+        })
+        let floor = places(FigureLook.floorPoints(round: Vec(hips.entity.position(relativeTo: nil)), Lens(angle: shownAngle)))
         let format = UIGraphicsImageRendererFormat()
         (format.scale, format.preferredRange) = (0.5, .standard)
-        var isWhole = false
-        let picture = UIGraphicsImageRenderer(size: place.size, format: format).image { _ in
-            isWhole = window.drawHierarchy(in: CGRect(x: -place.minX, y: -place.minY, width: window.bounds.width, height: window.bounds.height), afterScreenUpdates: false)
+        var isDrawn = false
+        let picture = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
+            isDrawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
-        return isWhole ? picture.cgImage.flatMap(Pictures.steel(in:)) : nil
+        guard isDrawn, let light = picture.cgImage.flatMap(Pictures.light(in:)) else { return nil }
+        return FigureLook(body: body.map { light($0, 3) }, floor: floor.map { light($0, 0) }, ground: ColorToken.ground.color(.dark, in: theme).light)
     }
 
     /// Writes down how the figure is at this moment.
-    private func note(_ why: String, picture: Double? = nil) {
+    private func note(_ why: String, _ look: FigureLook? = nil) {
         let now = CACurrentMediaTime()
         let sinceDrawn: Double = care.drawn == 0 ? .infinity : now - care.drawn
         let built: Double = building == nil ? buildSeconds : buildSeconds + now - begun
@@ -723,7 +746,7 @@ final class FigureStage {
         FigureDiaryFile.add(
             FigureNote(
                 date: .now, why: why, parts: parts, allParts: allParts, isRoomReady: hasGround && hasGlow, isInView: root.scene != nil, sinceDrawn: sinceDrawn, inSight: inSight,
-                picture: picture, width: Int(size.width), height: Int(size.height), buildSeconds: built, wasLeft: wasLeft, waited: waited, hasBroken: hasBroken))
+                look: look, width: Int(size.width), height: Int(size.height), buildSeconds: built, wasLeft: wasLeft, waited: waited, hasBroken: hasBroken))
     }
 }
 
@@ -938,8 +961,8 @@ private enum Pictures {
         CGGradient(colorsSpace: space, colors: stops.map(\.1) as CFArray, locations: stops.map { CGFloat($0.0) })!
     }
 
-    /// How much of a picture is as light as the figure's steel.
-    static func steel(in picture: CGImage) -> Double? {
+    /// How light a picture is at a place in it, from 0 to 765: the lightest point that is at most so many points of the picture away.
+    static func light(in picture: CGImage) -> ((CGPoint, Int) -> Int)? {
         let (width, height) = (picture.width, picture.height)
         guard width > 0, height > 0 else { return nil }
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
@@ -951,9 +974,17 @@ private enum Pictures {
             return true
         }
         guard isDrawn else { return nil }
-        var light = 0
-        for at in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2]) > 270 { light += 1 }
-        return Double(light) / Double(width * height)
+        return { [bytes] place, round in
+            let (x, y) = (min(max(Int(place.x * CGFloat(width)), 0), width - 1), min(max(Int(place.y * CGFloat(height)), 0), height - 1))
+            var most = 0
+            for row in max(0, y - round)...min(height - 1, y + round) {
+                for column in max(0, x - round)...min(width - 1, x + round) {
+                    let at = (row * width + column) * 4
+                    most = max(most, Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2]))
+                }
+            }
+            return most
+        }
     }
 
     /// Light from above, as on every screen, and flat from the middle down.

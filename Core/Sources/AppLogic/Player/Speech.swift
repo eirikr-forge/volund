@@ -26,7 +26,7 @@ public struct Speech: Sendable {
     public mutating func start(of text: String, seconds: Double, at now: Double, after wait: Double = 0) -> Start {
         let busy = busy(at: now)
         var start = max(0, wait)
-        if text == Coach.go {
+        if text == Phrase.go {
             // The one word that is always on time, whatever is being said.
         } else if Int(text) != nil {
             // The hand feels the rep and the screen shows it, so the sentence goes on and the number stays silent.
@@ -37,7 +37,7 @@ public struct Speech: Sendable {
             start = max(start, busy)
         }
         ends = now + start + seconds
-        isSentence = Int(text) == nil && text != Coach.go
+        isSentence = Int(text) == nil && text != Phrase.go
         return start
     }
 
@@ -45,7 +45,7 @@ public struct Speech: Sendable {
     public mutating func began(at now: Double, seconds: Double) { ends = max(ends, now + seconds) }
 
     /// Whether this word is said at once, even into a sentence.
-    public static func isUrgent(_ text: String) -> Bool { text == Coach.go }
+    public static func isUrgent(_ text: String) -> Bool { text == Phrase.go }
 
     /// Nobody speaks any more.
     public mutating func stop() { (ends, isSentence) = (0, false) }
@@ -53,6 +53,10 @@ public struct Speech: Sendable {
 
 /// What the voice wrote into memory, made ready to be heard.
 public enum SpokenLine {
+    /// How loud the words are: 16 dB below the highest a phone can play. The recordings come at this loudness, so they are played as they
+    /// are, and a line of the iPhone's own voice among them does not stand out.
+    static let loudness: Float = 0.158
+
     /// Cuts the silence off, makes every line equally loud for the ear, and lets it begin and end softly.
     /// - Returns: nil when there is nothing to hear.
     public static func ready(_ samples: [Float], rate: Double) -> [Float]? {
@@ -65,12 +69,26 @@ public enum SpokenLine {
         // As loud as it sounds, not as high as its highest point: a short word would shout otherwise.
         let heard = line.filter { abs($0) > peak * 0.05 }
         let power = (heard.reduce(Float(0)) { $0 + $1 * $1 } / Float(max(1, heard.count))).squareRoot()
-        let gain = min(8, 0.2 / max(power, 0.000_1))
+        let gain = min(8, loudness / max(power, 0.000_1))
         for index in line.indices { line[index] = soft(line[index] * gain) }
         let (rise, fall) = (min(line.count / 4, Int(rate * 0.008)), min(line.count / 4, Int(rate * 0.04)))
         for index in 0..<rise { line[index] *= Float(index) / Float(rise) }
         for index in 0..<fall { line[line.count - 1 - index] *= Float(index) / Float(fall) }
         return line
+    }
+
+    /// The same sound at another rate: a curve through the four points around each new one.
+    public static func resampled(_ samples: [Float], from old: Double, to new: Double) -> [Float] {
+        guard old != new, old > 0, new > 0, !samples.isEmpty else { return samples }
+        let step = old / new
+        func at(_ index: Int) -> Float { samples[min(max(index, 0), samples.count - 1)] }
+        return (0..<Int(Double(samples.count) / step)).map { index in
+            let place = Double(index) * step
+            let whole = Int(place), share = Float(place - Double(whole))
+            let (a, b, c, d) = (at(whole - 1), at(whole), at(whole + 1), at(whole + 2))
+            let bend = share * (2 * a - 5 * b + 4 * c - d + share * (3 * (b - c) + d - a))
+            return b + 0.5 * share * (c - a + bend)
+        }
     }
 
     /// Bends the highest points instead of cutting them, which would crackle.
