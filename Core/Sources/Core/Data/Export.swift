@@ -23,18 +23,26 @@ public struct RecordArchive: Codable, Hashable, Sendable {
         var version: Int
     }
 
-    public func json() throws -> Data {
+    public func json() throws -> Data { try RecordArchive.encoder.encode(self) }
+
+    /// For everything that adds fields of its own to this file.
+    package static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         // One odd number must never stop a backup.
         encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
-        return try encoder.encode(self)
+        return encoder
+    }
+
+    package static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        return decoder
     }
 
     /// Throws `ArchiveRefused` when the file is not an export, or comes from a newer version of the app.
     public init(json data: Data) throws {
-        let decoder = JSONDecoder()
-        decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        let decoder = RecordArchive.decoder
         guard let header = try? decoder.decode(Header.self, from: data), header.format == RecordArchive.format else {
             throw ArchiveRefused(reason: Reason(.record, "This file is not a Völund export"))
         }
@@ -59,7 +67,7 @@ public enum SpreadsheetExport {
         var rows = [[
             "day", "started_utc", "session", "door", "planned_minutes", "finished", "block", "round", "exercise", "track", "set",
             "unit", "sides", "planned", "done", "at_tempo", "foot_contacts_in_exercise", "swapped_from", "pain_before", "pain_after",
-            "pain_next_morning", "energy_before",
+            "pain_next_morning", "energy_before", "felt_1_to_5",
         ]]
         for session in record.sessions.sorted(by: { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }) {
             func pain(_ checkIn: CheckIn?) -> String { checkIn.map { String($0.highestPain) } ?? "" }
@@ -69,6 +77,7 @@ public enum SpreadsheetExport {
             ]
             let end = [
                 pain(session.preCheckIn), pain(session.postCheckIn), pain(session.nextMorningCheckIn), String(session.preCheckIn.energy),
+                session.feeling.map { String($0.rawValue) } ?? "",
             ]
             if session.items.isEmpty { rows.append(start + Array(repeating: "", count: 12) + end) }
             for block in session.blocks {

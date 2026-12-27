@@ -62,9 +62,7 @@ extension SessionGenerator {
     func own(_ workout: OwnWorkout, plan: CorePlan, random: inout SeededRandom) -> SessionOffer {
         if let problem = workout.problems(library: library).first { return .unavailable(problem) }
         var notes: [Reason] = []
-        if isLighterWeek {
-            notes.append(Reason(.lighterWeek, "This is the lighter week of your 4-week block. Your own workout stays as you wrote it; fewer sets are fine"))
-        }
+        if let easing { notes.append(easing.reason(forOwn: true)) }
         let written = Set(workout.entries.map(\.exerciseID))
         var swappedIn: Set<String> = []
         var contacts = 0

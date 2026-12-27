@@ -140,7 +140,7 @@ enum Setup {
 
     @Test func theFormsAreTheMonthlyTests() {
         #expect(Set(BaselineTest.all.map(\.kind)) == Set(TestKind.allCases.filter(\.isMonthly)))
-        for form in BaselineTest.all { #expect(engine.library[form.exerciseID] != nil) }
+        for form in BaselineTest.all { #expect(form.exerciseID.flatMap { engine.library[$0] } != nil) }
     }
 
     @Test func aTestIsOfferedOnlyWhenItsExerciseIsSafe() {

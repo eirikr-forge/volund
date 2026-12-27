@@ -49,7 +49,10 @@ struct OpeningView: View {
         }
         .safeAreaInset(edge: .top) { Color.clear.frame(height: 0).background(TopLight()) }
         .safeAreaInset(edge: .bottom) {
-            Foot { MainButton(title: "Begin") { model.goOn() } }
+            Foot {
+                MainButton(title: "Begin") { model.goOn() }
+                QuietButton(title: "Bring back your training") { model.show(.restore) }
+            }
         }
     }
 }

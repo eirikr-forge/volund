@@ -120,14 +120,30 @@ jobs:
             TEST_RUNNER_LOOK=light run released test-without-building -configuration Release -only-testing:VolundUITests/FigureTests/testAfterEveryColdStart \
               -resultBundlePath "$RUNNER_TEMP/released.xcresult" || result=1
           }
+          # Trains, deletes the app, installs it again and brings the training back from its copy. A second try begins from nothing too.
+          restored() {
+            xcrun simctl ui "$SIMULATOR" appearance light
+            for try in 1 2; do
+              ok=1
+              for half in testBeforeTheAppIsDeleted testAfterAFreshInstall; do
+                [ "$ok" = 1 ] || continue
+                xcrun simctl uninstall "$SIMULATOR" dev.eirikr.volund || true
+                TEST_RUNNER_LOOK=light run "restore-$half-$try" test-without-building "-only-testing:VolundUITests/RestoreTests/$half" \
+                  -resultBundlePath "$RUNNER_TEMP/restore-$half-$try.xcresult" || ok=0
+              done
+              [ "$ok" = 1 ] && return
+            done
+            result=1
+          }
           list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
-            dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
+            dark | light) tests "${{ inputs.part }}" $(list skip $figure RestoreTests) ;;
             figure)
               # The cold starts belong to the released app below. Here they would leave no new user for SetupTests.
               tests light $(list only SetupTests FigureTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug) \
                 $(list skip FigureTests/testAfterEveryColdStart)
               tests dark $(list only ${figure/ SetupTests FigureTests/} ScreenTests/testInjurySheet ScreenTests/testLook)
+              restored
               released ;;
           esac
           echo "Findings that were let through, with the reason:"
@@ -137,12 +153,13 @@ jobs:
       - name: Collect the pictures and the crash reports
         if: ${{ !cancelled() }}
         run: |
-          for look in dark light released; do
-            [ -d "$RUNNER_TEMP/$look.xcresult" ] || continue
+          for bundle in "$RUNNER_TEMP"/*.xcresult; do
+            [ -d "$bundle" ] || continue
+            look=$(basename "$bundle" .xcresult)
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$look.xcresult" --output-path "$RUNNER_TEMP/raw-$look"
             python3 .github/collect_pictures.py "$RUNNER_TEMP/raw-$look" "$RUNNER_TEMP/pictures"
           done
-          python3 .github/crashes.py "$RUNNER_TEMP/pictures/crashes" "$RUNNER_TEMP/raw-dark" "$RUNNER_TEMP/raw-light" "$RUNNER_TEMP/raw-released" ~/Library/Logs
+          python3 .github/crashes.py "$RUNNER_TEMP/pictures/crashes" "$RUNNER_TEMP"/raw-* ~/Library/Logs
 
       - name: Keep the pictures
         if: ${{ !cancelled() }}

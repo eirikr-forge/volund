@@ -34,8 +34,8 @@ public struct SetupEditor: Sendable {
         }
     }
 
-    private let engine: Engine
-    private let now: Date
+    let engine: Engine
+    let now: Date
     private let today: LocalDay
 
     public init(engine: Engine, now: Date, timeZone: TimeZone) {

@@ -21,6 +21,14 @@ public struct CheckIn: Codable, Hashable, Sendable {
     public var highestPain: Int { painByRegion.values.max() ?? 0 }
 }
 
+/// How a session felt, in one tap. It steers variety and can make the next session easier. It never makes one
+/// harder, and it is no answer about pain.
+public enum Feeling: Int, CaseIterable, Codable, Comparable, Sendable {
+    case unpleasant = 1, poor, fine, good, great
+
+    public static func < (a: Feeling, b: Feeling) -> Bool { a.rawValue < b.rawValue }
+}
+
 public enum SessionLength: Int, CaseIterable, Codable, Sendable {
     case minimum = 7
     case short = 15
@@ -152,6 +160,8 @@ public struct Session: Codable, Hashable, Identifiable, Sendable {
     /// What was allowed when the session was made. Records count only against this.
     public var limits: Limits?
     public var program: ProgramTag?
+    /// Nil when it was not asked or not answered, and in every session from before the question.
+    public var feeling: Feeling? = nil
 
     public init(
         id: UUID, date: Date, day: LocalDay, length: SessionLength, style: SessionStyle = .full, blocks: [Block],

@@ -28,8 +28,11 @@ public struct Backup: Sendable {
 
         init(day: String, number: Int) { (self.day, self.number) = (day, number) }
 
-        /// Nil for every file that is not a copy of this app.
+        /// Nil for every file that is not a copy of this app. iCloud Drive may have put a stand-in for a file it keeps to itself:
+        /// ".Volund 2026-12-23.json.icloud".
         init?(file: String) {
+            var file = file
+            if let real = file.wholeMatch(of: /\.(.+)\.icloud/)?.1 { file = String(real) }
             guard let found = file.wholeMatch(of: /Volund (\d{4}-\d\d-\d\d)(?: (\d+))?\.json/) else { return nil }
             (day, number) = (String(found.1), found.2.flatMap { Int($0) } ?? 1)
             guard self.file == file else { return nil }
@@ -41,21 +44,22 @@ public struct Backup: Sendable {
     /// Writes the record as today's copy, reads it back, and then lets go of the oldest copies.
     /// - Returns: the name of the file.
     @discardableResult
-    public func write(_ record: TrainingRecord, at date: Date, timeZone: TimeZone) throws -> String {
-        let data = try RecordArchive(record: record, exportedAt: date).json()
+    public func write(_ record: TrainingRecord, settings: AppSettings? = nil, at date: Date, timeZone: TimeZone) throws -> String {
+        let data = try BackupFile(record: record, settings: settings, writtenAt: date).json()
         var name = Name(day: LocalDay(date, in: timeZone).description, number: 1)
-        while FileManager.default.fileExists(atPath: place(name).path), !holdsNothingElse(place(name), than: record) { name.number += 1 }
+        let taken = Set(names())
+        while taken.contains(name), !holdsNothingElse(place(name), than: record) { name.number += 1 }
         try data.write(to: place(name), options: .atomic)
-        guard try Data(contentsOf: place(name)) == data, (try? RecordArchive(json: data)) != nil else { throw Failure.notReadBack }
+        guard try Data(contentsOf: place(name)) == data, (try? BackupFile(json: data)) != nil else { throw Failure.notReadBack }
         tidy(record)
         return name.file
     }
 
-    private func place(_ name: Name) -> URL { folder.appendingPathComponent(name.file, isDirectory: false) }
+    func place(_ name: Name) -> URL { folder.appendingPathComponent(name.file, isDirectory: false) }
 
     /// Every copy there is, the newest first.
     func names() -> [Name] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).compactMap(Name.init(file:)).sorted(by: >)
+        ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).compactMap(Name.init(file:)).reduce(into: Set()) { $0.insert($1) }.sorted(by: >)
     }
 
     private func tidy(_ record: TrainingRecord) {

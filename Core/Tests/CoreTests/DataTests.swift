@@ -97,7 +97,7 @@ import Testing
         #expect(config.overload.maximumPain == 2 && config.overload.sessionsBeforeIncrease == 2)
         #expect(config.rope.firstWeekContacts == 300 && config.rope.weeklyGrowthPercent == 10)
         #expect(config.rotation.blockDays == 28 && config.rotation.accessoryGapSessions == 3)
-        #expect(config.streak == .init(graceDays: 2, windowDays: 14, minimumSessionSeconds: 420))
+        #expect(config.streak == .init(graceDays: 2, windowDays: 14, minimumSessionSeconds: 420, comebackDays: 2, comebackEveryDays: 30))
     }
 
     @Test(arguments: [

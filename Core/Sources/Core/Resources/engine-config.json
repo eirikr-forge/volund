@@ -53,7 +53,8 @@
     "standard": { "warmUp": { "low": 187, "aim": 240, "high": 295 }, "balance": { "low": 126, "aim": 150, "high": 175 }, "accessories": 2, "maximumAccessories": 3 },
     "long":     { "warmUp": { "low": 187, "aim": 250, "high": 295 }, "balance": { "low": 126, "aim": 165, "high": 175 }, "accessories": 4, "maximumAccessories": 5 }
   },
-  "streak": { "graceDays": 2, "windowDays": 14, "minimumSessionSeconds": 420 },
+  "streak": { "graceDays": 2, "windowDays": 14, "minimumSessionSeconds": 420, "comebackDays": 2, "comebackEveryDays": 30 },
+  "feeling": { "remembersSessions": 6, "usualWeight": 4, "likedWeight": 6, "dislikedWeight": 1 },
   "trends": {
     "testEveryDays": 30,
     "meaningfulChange": {

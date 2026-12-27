@@ -27,6 +27,8 @@ struct CorePlanner {
     let day: LocalDay
     let now: Date
     var program: ProgramShape?
+    /// The last session felt unpleasant, so the plan stays as it is this time.
+    var isEased = false
 
     /// The fourth week of the block: about two thirds of the sets, no bigger dose and no harder exercise.
     static func isLighterWeek(_ plan: CorePlan?, day: LocalDay, config: EngineConfig) -> Bool {
@@ -63,6 +65,7 @@ struct CorePlanner {
                     + "harder. This is when your body catches up"))
             return (plan, reasons)
         }
+        if isEased { return (plan, reasons + [Feelings.reason]) }
         for index in plan.slots.indices {
             let taken = Set(plan.slots.map(\.exerciseID))
             let (slot, reason) = progress(plan.slots[index], taken: taken)

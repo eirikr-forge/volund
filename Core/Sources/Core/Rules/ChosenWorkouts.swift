@@ -33,8 +33,7 @@ extension SessionGenerator {
         if choices.style != nil { attempts.append((nil, area)) }
         if area != nil { attempts.append((nil, nil)) }
 
-        var notes: [Reason] = isLighterWeek
-            ? [Reason(.lighterWeek, "This is the lighter week of your 4-week block, so this workout has about two thirds of the sets")] : []
+        var notes: [Reason] = easing.map { [$0.reason()] } ?? []
         for (index, attempt) in attempts.enumerated() {
             var trial = random
             let isLast = index == attempts.count - 1

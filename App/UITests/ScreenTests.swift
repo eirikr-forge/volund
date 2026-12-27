@@ -34,6 +34,13 @@ final class ScreenTests: XCTestCase {
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
+    @MainActor func testProgress() throws { try check("progress") }
+    @MainActor func testProgressWithAnOpenGate() throws { try check("progress-open") }
+    @MainActor func testLockedExercises() throws { try check("progress", more: ["-locks"], pages: 4) }
+    @MainActor func testMonthlyTest() throws { try check("progress", more: ["-test", "kneeToWall"]) }
+    @MainActor func testGateTest() throws { try check("progress", more: ["-test", "painFreeWalk"]) }
+    @MainActor func testRestore() throws { try check("restore") }
+    @MainActor func testAfterTheSession() throws { try check("feeling") }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
 

@@ -1,15 +1,15 @@
 import Core
 import Foundation
 
-/// One of the monthly capability tests, as onboarding asks for it. Every one is optional.
+/// One test the user takes and writes down: a monthly capability test, all of them optional, or one that opens a phase.
 public struct BaselineTest: Hashable, Identifiable, Sendable {
     public let kind: TestKind
     /// How to do it, in one or two sentences.
     public let how: String
     public let range: ClosedRange<Double>
     public let step: Double
-    /// Doing the test is doing this exercise, so the same limits decide whether it is safe today.
-    let exerciseID: String
+    /// Doing the test is doing this exercise, so the same limits decide whether it is safe today. Nil for a walk.
+    let exerciseID: String?
 
     public var id: TestKind { kind }
     public var sides: [Side?] { kind.isPerSide ? Side.allCases.map(Optional.some) : [nil] }
@@ -39,14 +39,33 @@ public struct BaselineTest: Hashable, Identifiable, Sendable {
             range: 0...120, step: 1, exerciseID: "vertical-jump"),
     ]
 
-    private init(kind: TestKind, how: String, range: ClosedRange<Double>, step: Double, exerciseID: String) {
+    /// The tests that only open a phase. Onboarding never asks for them.
+    public static let gates: [BaselineTest] = [
+        BaselineTest(
+            kind: .painFreeWalk,
+            how: "Walk for ten minutes on flat ground, at your normal pace. It counts when you do not limp and nothing hurts.",
+            range: 0...1, step: 1, exerciseID: nil),
+        BaselineTest(
+            kind: .singleLegBalanceEyesOpen,
+            how: "Stand on one foot on a firm floor beside a wall, eyes open. Count the seconds until your foot moves or you touch something.",
+            range: 0...120, step: 1, exerciseID: "single-leg-balance-eyes-open"),
+        BaselineTest(
+            kind: .singleLegHops,
+            how: "Hop in place on one foot, low and quiet, beside a wall. Stop at once if it hurts or you lose control. Count the hops.",
+            range: 0...60, step: 1, exerciseID: "pogo-hops-single-leg"),
+    ]
+
+    private init(kind: TestKind, how: String, range: ClosedRange<Double>, step: Double, exerciseID: String?) {
         (self.kind, self.how, self.range, self.step, self.exerciseID) = (kind, how, range, step, exerciseID)
     }
 
     public init?(_ kind: TestKind) {
-        guard let found = BaselineTest.all.first(where: { $0.kind == kind }) else { return nil }
+        guard let found = (BaselineTest.all + BaselineTest.gates).first(where: { $0.kind == kind }) else { return nil }
         self = found
     }
+
+    /// Answered with yes or no, not with a number.
+    public var isYesOrNo: Bool { kind == .painFreeWalk }
 
     /// To the nearest step inside the range.
     public func fit(_ value: Double) -> Double {
@@ -55,11 +74,23 @@ public struct BaselineTest: Hashable, Identifiable, Sendable {
 
     /// Why this test has to wait, in plain words. Nil when it is safe to do now.
     public func lock(for draft: OnboardingDraft, engine: Engine, now: Date) -> String? {
+        lock(for: draft.record(day: LocalDay(serial: 0)), today: nil, engine: engine, now: now)
+    }
+
+    /// The same once training has begun: the pain of the last sessions counts, and so does what was answered today.
+    public func lock(for record: TrainingRecord, engine: Engine, now: Date, timeZone: TimeZone) -> String? {
+        let today = LocalDay(now, in: timeZone)
+        let last = record.sessions.filter { $0.day == today }.max { $0.date < $1.date }
+        return lock(for: record, today: last.map { $0.postCheckIn ?? $0.preCheckIn }, engine: engine, now: now)
+    }
+
+    private func lock(for record: TrainingRecord, today: CheckIn?, engine: Engine, now: Date) -> String? {
+        guard let exerciseID else { return nil }
         guard let exercise = engine.library[exerciseID] else { return "This test is not available" }
-        var record = draft.record(day: LocalDay(serial: 0))
+        var record = record
         // A result can never vouch for the test it came from.
         record.tests.removeAll { $0.kind == kind }
-        let blockers = engine.limits(for: record, now: now).blockers(for: exercise)
+        let blockers = engine.limits(for: record, today: today, now: now).blockers(for: exercise)
         guard let first = blockers.first else { return nil }
         // An injury is the reason to show: passing the readiness tests would not open the jump then.
         guard first == .readiness else { return "Not yet: \(first.phrase)" }

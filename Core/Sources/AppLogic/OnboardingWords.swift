@@ -183,6 +183,7 @@ extension OnboardingDraft {
 extension BaselineTest {
     /// A result with its unit, as short as it can be: "12 cm", "3 of 5".
     public func words(_ value: Double) -> String {
+        if isYesOrNo { return value >= 1 ? "Walked normally" : "Not yet" }
         let number = value == value.rounded() ? "\(Int(value))" : "\(value)"
         return kind.unit.isEmpty ? number : "\(number) \(kind.unit)"
     }

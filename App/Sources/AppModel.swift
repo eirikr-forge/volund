@@ -8,7 +8,7 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
     enum Screen: Hashable {
-        case onboarding, home, start, player, finish, checkIn, setup, workshop, debugSession
+        case onboarding, home, start, player, finish, checkIn, setup, progress, restore, workshop, debugSession
         case failed(String)
 
         /// Where the figure is on the screen.
@@ -40,6 +40,9 @@ final class AppModel {
     private var later: Set<OpenCheckIn> = []
     @ObservationIgnored private var reminderTask: Task<Void, Never>?
     @ObservationIgnored private var homeMade: (record: TrainingRecord, day: LocalDay, home: HomeToday)?
+    @ObservationIgnored private var progressMade: (record: TrainingRecord, at: Date, page: ProgressPage)?
+    /// Said once on the home screen, after a copy was brought back.
+    private(set) var restored: String?
     /// Real time, except in tests.
     @ObservationIgnored private var speed = 1.0
 
@@ -65,7 +68,10 @@ final class AppModel {
         load()
     }
 
-    func show(_ screen: Screen) { self.screen = screen }
+    func show(_ screen: Screen) {
+        restored = nil
+        self.screen = screen
+    }
 
     // MARK: On disk
 
@@ -118,7 +124,7 @@ final class AppModel {
         state = next
         // A session in progress is on this iPhone after every set. The copy is made once it is over, even when its end changes
         // nothing more in the history.
-        if next.run == nil, before.run != nil || next.record != before.record { backup.write(next.record) }
+        if next.run == nil, before.run != nil || next.record != before.record || next.settings != before.settings { backup.write(next) }
         // The iPhone may put the app to sleep at any moment. This asks for the second it takes to finish writing.
         let task = UIApplication.shared.beginBackgroundTask(withName: "save")
         store.write(next) { [weak self] error in
@@ -176,7 +182,8 @@ final class AppModel {
 
     func syncReminders() {
         guard let state else { return }
-        let plan = Reminder.plan(days: SetupEditor.days(of: state.record.profile), at: state.settings.reminder)
+        guard let engine else { return }
+        let plan = Reminder.plan(for: state.record, at: state.settings.reminder, engine: engine, now: .now, timeZone: .current)
         // The time changes many times while the user looks for the right one. Only the last one counts.
         reminderTask?.cancel()
         reminderTask = Task {
@@ -242,6 +249,8 @@ final class AppModel {
         }
         finished = run.session
         screen = .finish
+        // Today's reminder is no longer needed.
+        syncReminders()
     }
 
     func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
@@ -273,7 +282,9 @@ final class AppModel {
         // What could not be built while the app was away.
         FigureStage.returned()
         if screen == .home { askAboutTheMorning() }
-        if let state, state.run == nil { backup.catchUp(state.record) }
+        if let state, state.run == nil { backup.catchUp(state) }
+        // The reminders reach some weeks ahead, and each return adds the days after them.
+        if screen == .home { syncReminders() }
     }
 
     /// The app is no longer on the screen: the iPhone is locked, or another app is in front.
@@ -295,7 +306,69 @@ final class AppModel {
         return home
     }
 
+    // MARK: Progress
+
+    /// Made again when the record is another one, and once a minute: pain fades with time, and a test opens with it.
+    func progress(now: Date) -> ProgressPage? {
+        guard let record = state?.record, let engine else { return nil }
+        if let made = progressMade, made.record == record, (0..<60).contains(now.timeIntervalSince(made.at)) { return made.page }
+        let page = ProgressPage(record: record, now: now, timeZone: .current, engine: engine)
+        progressMade = (record, now, page)
+        return page
+    }
+
+    /// The form for a test, with what was written down today already in it.
+    func form(for test: BaselineTest) -> TestForm? { state?.form(for: test, now: .now, timeZone: .current) }
+
+    func log(_ form: TestForm) {
+        update { $0.log(form, now: .now, timeZone: .current) }
+        HapticPlayer.shared.play(.strike)
+    }
+
+    /// True when the gate was open and the joint is now one phase up.
+    func moveUp(_ joint: Joint) -> Bool {
+        var hasMoved = false
+        edit { editor, state in
+            hasMoved = editor.moveUp(joint, in: &state) != nil
+            return hasMoved
+        }
+        if hasMoved { HapticPlayer.shared.play(.strike) }
+        return hasMoved
+    }
+
+    func setCleared(_ isCleared: Bool, _ joint: Joint) { edit { $0.setCleared(isCleared, joint, in: &$1) } }
+
+    // MARK: Bringing training back
+
+    /// Brings a copy back. On an iPhone that knows nothing yet it becomes the whole app, and its folder goes on being used.
+    /// - Returns: false when it could not be saved. Nothing has changed then.
+    func restore(_ file: BackupFile, from folder: BackupKeeper.Folder) -> Bool {
+        let before = state
+        if state == nil {
+            let first = AppState(restoring: file)
+            guard let store, attempt({ try store.finish(with: first) }) else { return false }
+            state = first
+        } else {
+            var isDone = false
+            update { isDone = $0.restore(file) }
+            guard isDone else { return false }
+        }
+        if let state, before == nil || backup.status == nil { backup.use(folder, for: state) }
+        HapticPlayer.shared.play(.strike)
+        screen = .home
+        restored = BackupCopy.gained(file, over: before?.record)
+        guard before == nil, state?.settings.reminder != nil else { return true }
+        // A new installation has no permission to remind yet.
+        Task {
+            await reminders.askPermission()
+            syncReminders()
+        }
+        return true
+    }
+
     // MARK: How it feels
+
+    func feel(_ feeling: Feeling, about session: Session.ID) { update { $0.feel(feeling, about: session) } }
 
     /// What is still to be asked about pain.
     var openCheckIn: OpenCheckIn? { state.flatMap { OpenCheckIn.find(in: $0, now: .now, timeZone: .current) } }
@@ -340,9 +413,11 @@ private enum FrameLogFile {
             draft.goals = [.bounce, .strength]
             draft.noticeReadOn = .now
             for tool in [Equipment.dumbbell, .rope] { draft.toggle(tool) }
+            // The page about progress needs a phase that has been going on for some time.
+            let began = name.hasPrefix("progress") || name == "restore" ? Date.now.addingTimeInterval(-86_400 * 200) : .now
             draft.ropeMinutes = 10
             if name != "rope", let table = engine.tables.tables.first(where: { $0.group == .ankle }) {
-                draft.setInjury(InjuryDraft(joint: .leftAnkle, injuryType: table.injuryType, startingPhase: .rebuild, on: .now), engine: engine)
+                draft.setInjury(InjuryDraft(joint: .leftAnkle, injuryType: table.injuryType, startingPhase: .rebuild, on: began), engine: engine)
             }
             if let step = OnboardingDraft.Step(rawValue: name) { return draft.step = step }
             // Every day is a training day here, so the pictures do not depend on the date.
@@ -355,12 +430,63 @@ private enum FrameLogFile {
             case "home": screen = .home
             case "start": screen = .start
             case "setup": screen = .setup
+            case "progress", "progress-open": grow(name, engine)
+            case "restore": lay(engine)
             case "workshop": screen = .workshop
             case "debug": screen = .debugSession
             case "player-work", "player-wide", "player-rest", "player-next", "player-interval", "player-held": stand(name, engine)
-            case "finish", "morning", "home-done": end(name, engine)
+            case "finish", "feeling", "morning", "home-done": end(name, engine)
             default: screen = .failed("There is no screen named \(name).")
             }
+        }
+
+        /// Some months of training: a way with one test left, or one that is open.
+        private func grow(_ name: String, _ engine: Engine) {
+            guard let record = state?.record else { return }
+            let today = LocalDay(.now, in: .current)
+            func date(_ daysAgo: Int) -> Date { .now.addingTimeInterval(-86_400 * Double(daysAgo) - 60) }
+            guard var run = SessionRun(SessionStart(for: record).make(for: record, engine: engine, now: .now, timeZone: .current).session, clock: engine.clock, at: .now)
+            else { return }
+            while !run.isFinished { run.advance(by: 1) }
+            let sessions = [1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 16, 17, 19, 20, 22, 23].map { daysAgo in
+                var session = run.session
+                (session.id, session.date, session.day) = (UUID(), date(daysAgo), today + -daysAgo)
+                (session.postCheckIn, session.nextMorningCheckIn) = (session.preCheckIn, session.preCheckIn)
+                return session
+            }
+            let isOpen = name == "progress-open"
+            func results(_ kind: TestKind, _ side: Side?, _ values: [Double], every days: Int = 31) -> [TestResult] {
+                values.enumerated().map { TestResult(kind: kind, side: side, value: $1, pain: 0, date: date((values.count - 1 - $0) * days + 2)) }
+            }
+            let tests =
+                results(.kneeToWall, .left, [4, 5.5, 7, 8.5, 9]) + results(.kneeToWall, .right, [11, 11, 11.5, 12, 12])
+                + results(.singleLegCalfRaises, .left, [6, 9, 13, isOpen ? 24 : 17]) + results(.singleLegCalfRaises, .right, [18, 21, 22, 25])
+                + results(.singleLegBalanceEyesClosed, .left, [8, 14]) + results(.singleLegBalanceEyesClosed, .right, [22, 26])
+                + results(.singleLegBalanceEyesOpen, .left, [isOpen ? 45 : 22]) + results(.singleLegBalanceEyesOpen, .right, [60]) + results(.painFreeWalk, nil, [1])
+            update { state in
+                state.record.sessions = sessions
+                state.record.tests = tests
+            }
+            screen = .progress
+        }
+
+        /// A folder with some copies in it, one of them broken.
+        private func lay(_ engine: Engine) {
+            grow("progress", engine)
+            let place = FileManager.default.temporaryDirectory.appending(path: "Training", directoryHint: .isDirectory)
+            try? FileManager.default.removeItem(at: place)
+            try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            guard let whole = state?.record else { return }
+            for daysAgo in [6, 2, 0] {
+                var old = whole
+                let day = Date.now.addingTimeInterval(-86_400 * Double(daysAgo))
+                old.sessions.removeAll { $0.date > day }
+                _ = try? Backup(folder: place).write(old, at: day, timeZone: .current)
+            }
+            try? Data("{".utf8).write(to: place.appending(path: "Volund 2026-01-05.json"))
+            backup.sample = BackupKeeper.folder(at: place)
+            update { $0.record.sessions.removeFirst(4) }
+            screen = .restore
         }
 
         /// One moment of a session, standing still.
@@ -398,7 +524,7 @@ private enum FrameLogFile {
             guard var run = SessionRun(made.session, clock: engine.clock, at: day) else { return }
             while !run.isFinished { run.advance(by: 1) }
             update { $0.keep(run) }
-            guard name == "finish" else { return screen = name == "morning" ? .checkIn : .home }
+            guard name == "finish" else { return screen = name == "home-done" ? .home : .checkIn }
             play(run, speed: 0)
             finished = run.session
             screen = .finish

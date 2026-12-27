@@ -2,7 +2,7 @@
 public struct Reason: Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case swap, lock, selection, progress, hold, adaptation, advice, gate, budget, filler, streak, trend
-        case choice, lighterWeek, intervals, program, record
+        case choice, lighterWeek, intervals, program, record, feeling
     }
 
     public var kind: Kind

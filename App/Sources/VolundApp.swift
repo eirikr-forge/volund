@@ -37,6 +37,8 @@ struct RootView: View {
             case .finish: if let session = model.finished { FinishView(session: session).environment(\.colorScheme, .dark).transition(.opacity) }
             case .checkIn: CheckInView().transition(.opacity)
             case .setup: SetupView().transition(.opacity)
+            case .progress: ProgressScreen().transition(.opacity)
+            case .restore: RestoreView().transition(.opacity)
             case .workshop: WorkshopView().transition(.opacity)
             case .debugSession: DebugSessionView().transition(.opacity)
             case .failed(let reason): FailureView(reason: reason)

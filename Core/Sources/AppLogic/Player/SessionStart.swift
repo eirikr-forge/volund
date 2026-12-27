@@ -56,6 +56,12 @@ public struct SessionStart: Hashable, Sendable {
         length = record.sessions.max { $0.date < $1.date }?.length ?? .standard
     }
 
+    /// The same, and after a gap the shortest session, as an easy way back.
+    public init(for record: TrainingRecord, on day: LocalDay, engine: Engine) {
+        self.init(for: record)
+        if engine.isWayBack(for: record, on: day) { length = .minimum }
+    }
+
     /// "25 min · normal energy"
     public var words: String { "\(length.minutes) min · \(CheckInForm.word(forEnergy: form.energy).lowercased()) energy" }
 
@@ -89,6 +95,14 @@ public struct SessionStart: Hashable, Sendable {
     public static func tools(for session: Session, library: ExerciseLibrary) -> [Equipment] {
         let used = Set(session.items.flatMap { library[$0.exerciseID]?.equipment ?? [] })
         return OnboardingDraft.equipmentChoices.filter(used.contains)
+    }
+}
+
+extension Engine {
+    /// True after a gap: the user has trained before, and no streak is running.
+    public func isWayBack(for record: TrainingRecord, on day: LocalDay) -> Bool {
+        let streak = streak(for: record, today: day)
+        return streak.current == 0 && streak.total > 0
     }
 }
 

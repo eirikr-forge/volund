@@ -198,7 +198,8 @@ private struct KnownInjurySheet: View {
                                 Text("What it takes to reach “\(next.title)”").role(.heading).accessibilityAddTraits(.isHeader)
                                 Text("\(next.explained).").role(.small, .textQuiet)
                             }
-                            ForEach(asks, id: \.self) { AskRow(ask: $0) }
+                            ForEach(asks, id: \.self) { AskRow(isMet: $0.isMet, task: $0.task, standing: $0.standing) }
+                            Text("Take the tests and move up on the Progress page.").role(.small, .textQuiet)
                         }
                     }
                     let ways = editor.waysBack(for: joint, in: state)
@@ -236,22 +237,5 @@ private struct KnownInjurySheet: View {
             return editor.stepBack(joint, to: back, in: &state)
         }
         dismiss()
-    }
-}
-
-private struct AskRow: View {
-    let ask: RequirementStatus
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-            Image(systemName: ask.isMet ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle((ask.isMet ? ColorToken.actionText : .edge).color)
-                .accessibilityLabel(ask.isMet ? "Done" : "Open")
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(ask.task).role(.body)
-                Text(ask.standing).role(.small, .textQuiet)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

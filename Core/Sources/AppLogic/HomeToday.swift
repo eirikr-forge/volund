@@ -19,6 +19,8 @@ public struct HomeToday: Hashable, Sendable {
         /// The exercises that carry it.
         public let main: [String]
         public let tools: [Equipment]
+        /// Why it is gentler than usual, after pain or an unpleasant session. Nil when it is not.
+        public let gentler: String?
         /// Every exercise, for the page behind the card.
         public let outline: SessionOutline
 
@@ -30,6 +32,7 @@ public struct HomeToday: Hashable, Sendable {
             size = "\(session.length.minutes) min · " + (count == 1 ? "1 exercise" : "\(count) exercises")
             main = SessionStart.highlights(of: session, library: engine.library)
             tools = SessionStart.tools(for: session, library: engine.library)
+            gentler = made.advice?.text ?? made.notes.first { $0.kind == .adaptation || $0.kind == .feeling }?.text
             outline = SessionOutline(made, engine: engine)
         }
 
@@ -74,7 +77,7 @@ public struct HomeToday: Hashable, Sendable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         preview = wait.flatMap { calendar.date(byAdding: .day, value: $0, to: now) }.map {
-            Preview(SessionStart(for: record).make(for: record, engine: engine, now: $0, timeZone: timeZone), engine: engine)
+            Preview(SessionStart(for: record, on: LocalDay($0, in: timeZone), engine: engine).make(for: record, engine: engine, now: $0, timeZone: timeZone), engine: engine)
         }
         previewLabel = isOpen ? nil : wait.map { $0 == 1 ? "Next, tomorrow" : "Next, on \((today + $0).weekday.title)" }
         switch week[today.weekday] {
@@ -84,13 +87,20 @@ public struct HomeToday: Hashable, Sendable {
             action = "Do one more session"
         case .today:
             headline = preview?.title ?? "Training day"
-            detail = "Short on time? Seven minutes already count."
+            detail = HomeToday.wayBack(engine.streak(for: record, today: today), today: today) ?? "Short on time? Seven minutes already count."
             action = "Start today’s session"
         default:
             headline = "Rest day"
             detail = "Muscles and tendons get stronger on days like this."
             action = "Train today anyway"
         }
+    }
+
+    /// After a gap: what stays, and the easy way back. Nil when there was no gap.
+    private static func wayBack(_ streak: StreakStatus, today: LocalDay) -> String? {
+        guard streak.current == 0, streak.total > 0 else { return nil }
+        let words = StreakWords(streak, today: today)
+        return "\(words.title) so far. " + (words.comeback ?? "Seven minutes are an easy way back.")
     }
 
     /// Under the wing: what the number in its middle counts, or what is ahead while there is nothing to count.

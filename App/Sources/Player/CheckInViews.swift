@@ -131,7 +131,7 @@ struct StartView: View {
             MainButton(title: "Start") { begin() }.disabled(!isAnswered)
             QuietButton(title: "Back") { model.show(.home) }
         }
-        .onAppear { if start == nil, let record = model.state?.record { start = SessionStart(for: record) } }
+        .onAppear { if start == nil, let record = model.state?.record, let engine = model.engine { start = SessionStart(for: record, on: LocalDay(.now, in: .current), engine: engine) } }
         .onChange(of: start, initial: true) {
             made = make(start)
             planned = make(start.map(\.withoutPain))
@@ -235,13 +235,7 @@ struct FinishView: View {
                     question.background(ForgeGround()).transition(.opacity)
                 } else {
                     Moment(summary: SessionSummary(session, history: model.state?.record.sessions ?? [], engine: engine), session: session) {
-                        // Without an injury there is nothing to rate, so the answer is one tap away.
-                        if form?.joints.isEmpty == true {
-                            MainButton(title: "Nothing hurts") { save() }
-                            QuietButton(title: "Something hurts") { isAsking = true }
-                        } else {
-                            MainButton(title: "Continue") { isAsking = true }
-                        }
+                        MainButton(title: "Continue") { isAsking = true }
                     }
                     .transition(.opacity)
                 }
@@ -264,6 +258,7 @@ struct FinishView: View {
     private var question: some View {
         StepScreen(label: "Session over", title: "How do you feel now?", detail: "Your next session depends on your answer.") {
             if let binding = Binding($form) { PainQuestions(form: binding) }
+            FeelingPad(session: session.id)
         } footer: {
             MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { save() }.disabled(form?.isAnswered != true)
             QuietButton(title: "Not now") { model.putOff(.after(session)) }
@@ -336,6 +331,8 @@ struct CheckInView: View {
             detail: "Your next session depends on your answer."
         ) {
             if let binding = Binding($form) { PainQuestions(form: binding) }
+            // The morning asks about the body only: the session itself was yesterday.
+            if let open, open.moment == .after, let last = open.sessions.last { FeelingPad(session: last) }
         } footer: {
             let isAnswered = form?.isAnswered == true
             MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let open, let form { model.answer(open, with: form) } }

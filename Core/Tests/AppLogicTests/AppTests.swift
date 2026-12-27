@@ -169,15 +169,50 @@ import Testing
 }
 
 @Suite struct ReminderTests {
+    private func plan(_ days: Set<Weekday>, at time: ReminderTime?, hour: Double = 8, trainedToday: Bool = false, in zone: TimeZone = Setup.utc) -> [Reminder] {
+        var record = Runs.record()
+        let today = LocalDay(Setup.now, in: zone)
+        record.profile.schedule = TrainingSchedule(from: today + -30, days: days)
+        if trainedToday {
+            record.sessions = [Session(id: UUID(), date: Setup.now, day: today, length: .minimum, blocks: [], preCheckIn: CheckIn(painByRegion: [:]), completedFully: true)]
+        }
+        return Reminder.plan(for: record, at: time, engine: Setup.engine, now: Setup.now + (hour - 8) * 3_600, timeZone: zone)
+    }
+
+    /// Monday 4 January 2027, 08:00.
     @Test func oneForEachTrainingDayAndNothingElse() {
-        let time = ReminderTime(hour: 18, minute: 15)
-        let plan = Reminder.plan(days: [.sunday, .monday, .saturday], at: time)
-        #expect(plan.map(\.weekday) == [.monday, .saturday, .sunday])
-        #expect(plan.map(\.calendarWeekday) == [2, 7, 1])
-        #expect(Set(plan.map(\.id)).count == 3 && plan.allSatisfy { $0.id.hasPrefix(Reminder.idPrefix) })
-        #expect(Reminder.plan(days: Set(Weekday.allCases), at: nil).isEmpty)
-        #expect(Reminder.plan(days: [], at: time).isEmpty)
+        let time = ReminderTime(hour: 18, minute: 15), today = LocalDay(Setup.now, in: Setup.utc)
+        let some = plan([.sunday, .monday, .saturday], at: time)
+        #expect(some.prefix(4).map { $0.day - today } == [0, 5, 6, 7] && some.count == 24)
+        #expect(Set(some.map(\.id)).count == some.count && some.allSatisfy { $0.id.hasPrefix(Reminder.idPrefix) && $0.time == time })
+        #expect(plan(Set(Weekday.allCases), at: nil).isEmpty && plan([], at: time).isEmpty)
+        // An iPhone forgets the ones after the 64th.
+        #expect(plan(Set(Weekday.allCases), at: time).count == 56)
         #expect(ReminderTime(hour: 30, minute: -4) == ReminderTime(hour: 23, minute: 0))
+    }
+
+    @Test func aDayThatIsDoneOrPastStaysQuiet() {
+        let everyDay = Set(Weekday.allCases), time = ReminderTime(hour: 18, minute: 15), today = LocalDay(Setup.now, in: Setup.utc)
+        #expect(plan(everyDay, at: time, trainedToday: true).first?.day == today + 1)
+        #expect(plan(everyDay, at: time, hour: 18.2).first?.day == today)
+        #expect(plan(everyDay, at: time, hour: 18.25).first?.day == today + 1)
+        // 08:00 at Greenwich is 19:00 in Sydney.
+        let sydney = TimeZone(identifier: "Australia/Sydney")!
+        #expect(plan(everyDay, at: time, in: sydney).first?.day == LocalDay(Setup.now, in: sydney) + 1)
+    }
+
+    /// Varied words, and none about a streak, a missed day or a count.
+    @Test func theWordsChangeAndNeverPress() {
+        let all = plan(Set(Weekday.allCases), at: .usual)
+        for (one, next) in zip(all, all.dropFirst()) { #expect(one.body != next.body) }
+        let mondays = plan([.monday], at: .usual)
+        #expect(Set(mondays.map(\.body)).count == 8)
+        #expect(Set(all.map(\.body)).count == Reminder.bodies.count)
+        for body in Reminder.bodies {
+            let words = body.lowercased()
+            for bad in ["streak", "miss", "lose", "lost", "don't", "must", "last chance", "again"] { #expect(!words.contains(bad), "\(body)") }
+            #expect(body.count <= 80)
+        }
     }
 
     /// The wheel works with dates. Every minute of the day has to come back as it went in.
@@ -370,7 +405,7 @@ import Testing
         let steps = OnboardingDraft.Step.allCases.flatMap { [$0.label, $0.title, $0.detail ?? ""] }
         let choices = Track.allCases.map(\.promise) + StartingLevel.all.flatMap { [$0.title, $0.detail] } + Equipment.allCases.map(\.title)
             + InjuryRegion.StartingPhase.allCases.flatMap { [$0.title, $0.sign] } + Joint.allCases.map(\.title)
-        let texts = BaselineTest.all.map(\.how) + [Reminder.title, Reminder.body, SignatureWatch.step] + Notice.points + steps + choices
+        let texts = (BaselineTest.all + BaselineTest.gates).map(\.how) + Reminder.bodies + Feeling.allCases.map(\.title) + [Reminder.title, SignatureWatch.step] + Notice.points + steps + choices
         for text in texts { for word in words { #expect(!text.localizedCaseInsensitiveContains(word)) } }
     }
 }

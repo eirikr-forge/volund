@@ -57,12 +57,15 @@ struct SessionGenerator {
     let budget: RopeBudget
     let record: TrainingRecord
     let request: SessionRequest
-    var isLighterWeek = false
+    var easing: Easing?
+    var feelings: Feelings?
     var program: ProgramShape?
 
     var substitution: Substitution { Substitution(library: library, availability: availability) }
     var transition: Double { config.clock.transitionSeconds }
     var goals: Set<Track> { program?.tracks ?? record.profile.goals }
+    /// Fewer sets and nothing harder, whatever the cause.
+    var isLighterWeek: Bool { easing != nil }
     var shape: EngineConfig.Shape { config.shapes[request.length] }
     /// Balance work closes the session.
     var needsBalance: Bool {
@@ -74,6 +77,8 @@ struct SessionGenerator {
     func today(plan: CorePlan, planReasons: [Reason], random: inout SeededRandom) -> GeneratedSession {
         var notes = planReasons + (program?.notes ?? [])
         if request.style == .mobilityOnly {
+            // Easy movement has no sets to leave out.
+            notes.removeAll { $0.kind == .feeling }
             return finish(mobilityBlocks(from: warmUpExercises(random: &random)), door: .today, plan: plan, notes: notes)
         }
         if let format = plannedIntervals() {
@@ -128,6 +133,8 @@ struct SessionGenerator {
         var rotating: [WorkItem] = []
         let coreIDs = coreLadder(plan)
         var pool = accessoryPool(coreIDs: coreIDs)
+        // After an unpleasant session nothing among the rotating exercises lands, so this one can never come out harder.
+        if easing == .feeling { pool.removeAll(where: \.hasLandings) }
         let recent = recentAccessories()
 
         let main = programItems(secondsLeft: left * RopeEndurance.shareOfSession)
@@ -389,7 +396,7 @@ struct SessionGenerator {
             let open = fresh.isEmpty ? Track.allCases.filter { track in pool.contains { $0.track == track } } : fresh
             let track = open[random.pick(weights: open.map { goals.contains($0) ? config.rotation.goalWeight : 1 })]
             let candidates = pool.filter { $0.track == track }
-            let wanted = candidates[random.below(candidates.count)]
+            let wanted = candidates[feelings?.weights(for: candidates).map { random.pick(weights: $0) } ?? random.below(candidates.count)]
             pool.removeAll { $0.id == wanted.id }
 
             let resolution = substitution.resolve(wanted, avoiding: taken)

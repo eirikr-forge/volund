@@ -69,7 +69,25 @@ public enum PainQuestion {
     }
 }
 
+extension Feeling {
+    public var title: String {
+        switch self {
+        case .unpleasant: "Unpleasant"
+        case .poor: "Not great"
+        case .fine: "Fine"
+        case .good: "Good"
+        case .great: "Great"
+        }
+    }
+}
+
 extension AppState {
+    /// How a session felt, in one tap. A second tap on the same answer takes it back.
+    public mutating func feel(_ feeling: Feeling, about session: Session.ID) {
+        guard let index = record.sessions.firstIndex(where: { $0.id == session }) else { return }
+        record.sessions[index].feeling = record.sessions[index].feeling == feeling ? nil : feeling
+    }
+
     public mutating func answer(_ open: OpenCheckIn, with checkIn: CheckIn) {
         for index in record.sessions.indices where open.sessions.contains(record.sessions[index].id) {
             switch open.moment {
