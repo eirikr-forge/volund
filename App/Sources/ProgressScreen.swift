@@ -69,6 +69,7 @@ struct ProgressScreen: View {
                     }
                 }
             }
+            ForgedRow(symbol: "calendar", title: "History and records", detail: "Every day, your bests, and your muscles") { model.show(.history) }
             if page.lockedCount > 0 {
                 Text("Still to come").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
                 ForgedRow(
@@ -196,7 +197,7 @@ private struct PhaseChain: View {
 }
 
 /// One thing a gate asks for. A test that can be taken now is a button.
-private struct AskButton: View {
+struct AskButton: View {
     let ask: ProgressPage.Ask
     let take: (BaselineTest) -> Void
     let clear: (Bool) -> Void

@@ -1,0 +1,163 @@
+import XCTest
+
+/// The promises of Stage 4B, counted and timed on the real screens.
+final class WaysTests: XCTestCase {
+    private static let folder = URL(fileURLWithPath: "/tmp/volund-export", isDirectory: true)
+    private var taps = 0
+
+    /// A chosen workout begins at most four taps away from the home screen, the question about pain included.
+    @MainActor func testAChosenWorkoutStartsInFourTaps() {
+        continueAfterFailure = false
+        let app = open(["-screen", "home"])
+        press("More ways to train", in: app)
+        press("ready-Legs", in: app)
+        answerNoPain(in: app)
+        press("Start", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["now"].firstMatch.waitForExistence(timeout: 30), "the session does not begin")
+        XCTAssertLessThanOrEqual(taps, 4)
+        keep(app, as: "chosen-workout-begins")
+    }
+
+    /// Six exercises, saved and started, in less than two minutes. The test looks for each button first, so a person has time to spare.
+    @MainActor func testAnOwnWorkoutOfSixExercises() {
+        continueAfterFailure = false
+        let app = open(["-screen", "home"])
+        XCTAssertTrue(app.buttons["More ways to train"].firstMatch.waitForExistence(timeout: 20))
+        let began = Date.now
+        press("More ways to train", in: app)
+        press("Build a workout", in: app)
+        XCTAssertTrue(app.buttons["picked"].firstMatch.waitForExistence(timeout: 10), "the exercises do not open by themselves")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        var chosen = 0
+        for _ in 0..<12 where chosen < 6 {
+            let foot = app.descendants(matching: .any).matching(identifier: "foot").allElementsBoundByIndex.map(\.frame.minY).min() ?? app.frame.maxY
+            for row in rows.allElementsBoundByIndex where chosen < 6 && row.frame.midY > 120 && row.frame.maxY < foot && !row.isSelected {
+                row.tap()
+                (chosen, taps) = (chosen + 1, taps + 1)
+            }
+            if chosen < 6 { app.swipeUp() }
+        }
+        XCTAssertTrue(app.buttons["Done · 6 exercises"].firstMatch.waitForExistence(timeout: 5), "not six: \(chosen)")
+        keep(app, as: "six-exercises-picked")
+        app.buttons["picked"].firstMatch.tap()
+        press("Save and start", in: app)
+        answerNoPain(in: app)
+        press("Start", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["now"].firstMatch.waitForExistence(timeout: 30), "the session does not begin")
+        XCTAssertLessThan(Date.now.timeIntervalSince(began), 120)
+    }
+
+    /// What is saved comes back after a look at another page, and can be changed and deleted.
+    @MainActor func testAnOwnWorkoutStays() {
+        continueAfterFailure = false
+        let app = open(["-screen", "ways"])
+        press("Change Before work", in: app)
+        XCTAssertTrue(app.buttons["Save and start"].waitForExistence(timeout: 10))
+        press("Delete this workout", in: app)
+        press("Delete", in: app)
+        XCTAssertTrue(app.staticTexts["More ways to train"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Change Before work"].exists)
+    }
+
+    /// Start, pause, go on, leave: each with one tap, and only leaving asks.
+    @MainActor func testAProgramFromStartToEnd() {
+        continueAfterFailure = false
+        let app = open(["-screen", "ways-programs"])
+        press("Start “Strong knees”", in: app)
+        press("Pause the program", in: app)
+        press("Go on with it", in: app)
+        XCTAssertTrue(app.buttons["Pause the program"].waitForExistence(timeout: 10))
+        press("Leave the program", in: app)
+        press("Leave it", in: app)
+        XCTAssertTrue(app.buttons["Start “Strong knees”"].waitForExistence(timeout: 10), "it cannot be started again")
+    }
+
+    /// The exported tables are tables, and the exported copy brings everything back into an app that knows nothing.
+    @MainActor func testExportAndBackAgain() throws {
+        continueAfterFailure = false
+        try? FileManager.default.removeItem(at: Self.folder)
+        var app = open(["-screen", "history", "-export", Self.folder.path])
+        press("Export to Files", in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Exported'")).firstMatch.waitForExistence(timeout: 20))
+        keep(app, as: "exported")
+        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).sorted()
+        XCTAssertEqual(names.count, 3, "\(names)")
+        for name in names where name.hasSuffix(".csv") {
+            let lines = try String(contentsOf: Self.folder.appendingPathComponent(name), encoding: .utf8).split(whereSeparator: \.isNewline)
+            let columns = try XCTUnwrap(lines.first).split(separator: ",", omittingEmptySubsequences: false).count
+            XCTAssertGreaterThan(lines.count, 5, name)
+            XCTAssertGreaterThan(columns, 3, name)
+        }
+        let copy = try XCTUnwrap(names.first { $0.hasSuffix(".json") })
+        let whole = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Self.folder.appendingPathComponent(copy))) as? [String: Any])
+        let sessions = try XCTUnwrap((whole["record"] as? [String: Any])?["sessions"] as? [Any]).count
+
+        app.terminate()
+        app = open(["-screen", "welcome", "-folder", Self.folder.path])
+        press("Bring back your training", in: app)
+        press("Choose the folder", in: app)
+        press("Bring it back", in: app)
+        let news = NSPredicate(format: "label CONTAINS '\(sessions) sessions'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(news).firstMatch.waitForExistence(timeout: 20), "the training is not back")
+        press("More ways to train", in: app)
+        XCTAssertTrue(app.buttons["Change Before work"].firstMatch.waitForExistence(timeout: 10), "the own workout is not back")
+    }
+
+    /// The iPhone's own page for choosing a place opens with the files.
+    @MainActor func testTheFilesPageOpens() {
+        continueAfterFailure = false
+        let app = open(["-screen", "history"])
+        press("Export to Files", in: app)
+        Thread.sleep(forTimeInterval: 6)
+        keep(app, as: "files-page")
+        XCTAssertFalse(app.buttons["Export to Files"].isHittable, "nothing has opened over the page")
+    }
+
+    /// A run ends with one tap, the number is asked for, and the next page says what it means.
+    @MainActor func testARopeRace() {
+        continueAfterFailure = false
+        let app = open(["-screen", "count"])
+        let count = app.descendants(matching: .any)["Jumps"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 20))
+        press("Save the count", in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'more than your best'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Save the count"].exists)
+    }
+
+    @MainActor private func open(_ words: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-still"] + words
+        app.launch()
+        return app
+    }
+
+    @MainActor private func answerNoPain(in app: XCUIApplication) {
+        let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        taps += 1
+        XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
+    }
+
+    /// Moves the page only when the button is not in sight.
+    @MainActor private func press(_ name: String, in app: XCUIApplication) {
+        let button = app.buttons[name].firstMatch
+        let foot = app.descendants(matching: .any)["foot"].firstMatch
+        for _ in 0..<10 {
+            if button.waitForExistence(timeout: 3), !foot.exists || button.frame.midY < foot.frame.minY || foot.buttons[name].exists || button.isHittable { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.35)))
+            Thread.sleep(forTimeInterval: 0.7)
+        }
+        XCTAssertTrue(button.exists, "\(name) is missing")
+        button.tap()
+        taps += 1
+    }
+
+    @MainActor private func keep(_ app: XCUIApplication, as name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "\(name)-\(ProcessInfo.processInfo.environment["LOOK"] ?? "light")"
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+}

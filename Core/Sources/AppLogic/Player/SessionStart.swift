@@ -49,6 +49,8 @@ public struct SessionStart: Hashable, Sendable {
     public var length: SessionLength
     /// Mobility only, when the user takes that advice.
     public var isGentle = false
+    /// The way of training it is for. The time of a chosen workout is `length`, whatever its choices say.
+    public var door: Door = .today
 
     /// Offers the length used last.
     public init(for record: TrainingRecord) {
@@ -63,7 +65,11 @@ public struct SessionStart: Hashable, Sendable {
     }
 
     /// "25 min · normal energy"
-    public var words: String { "\(length.minutes) min · \(CheckInForm.word(forEnergy: form.energy).lowercased()) energy" }
+    public var words: String { (hasLengths ? "\(length.minutes) min · " : "") + energyWords }
+    private var energyWords: String {
+        let words = "\(CheckInForm.word(forEnergy: form.energy).lowercased()) energy"
+        return hasLengths ? words : words.prefix(1).uppercased() + words.dropFirst()
+    }
 
     /// The same request on a day on which nothing hurts.
     public var withoutPain: SessionStart {
@@ -75,13 +81,50 @@ public struct SessionStart: Hashable, Sendable {
         return start
     }
 
-    /// The session as it would be now. Before the answers are in, it is a preview for a day without pain.
-    public func make(for record: TrainingRecord, engine: Engine, now: Date, timeZone: TimeZone) -> GeneratedSession {
+    /// For another way to train than today's session. A chosen workout brings its time along.
+    public init(for record: TrainingRecord, door: Door, on day: LocalDay, engine: Engine) {
+        self.init(for: record, on: day, engine: engine)
+        self.door = door
+        if let length = door.choices?.length { self.length = length }
+    }
+
+    private func request(now: Date, timeZone: TimeZone) -> SessionRequest {
         var form = form
         for joint in form.joints where form.pain[joint] == nil { form.answer(joint, 0) }
-        return engine.makeSession(
-            for: record,
-            request: SessionRequest(length: length, style: isGentle ? .mobilityOnly : .full, date: now, timeZone: timeZone, preCheckIn: form.checkIn))
+        return SessionRequest(length: length, style: isGentle ? .mobilityOnly : .full, date: now, timeZone: timeZone, preCheckIn: form.checkIn)
+    }
+
+    /// The session as it would be now. Before the answers are in, it is a preview for a day without pain.
+    public func make(for record: TrainingRecord, engine: Engine, now: Date, timeZone: TimeZone) -> GeneratedSession {
+        engine.makeSession(for: record, request: request(now: now, timeZone: timeZone))
+    }
+
+    /// The same through any door, or why there is nothing to start today. "Mobility only" is the same gentle session everywhere.
+    public func offer(for record: TrainingRecord, engine: Engine, now: Date, timeZone: TimeZone) -> SessionOffer {
+        let request = request(now: now, timeZone: timeZone)
+        if isGentle { return .ready(engine.makeSession(for: record, request: request)) }
+        switch door {
+        case .today:
+            return .ready(engine.makeSession(for: record, request: request))
+        case .chosen(var choices):
+            choices.length = length
+            return .ready(engine.makeSession(for: record, choosing: choices, request: request))
+        case .own(let id, let name):
+            guard let workout = record.ownWorkouts.first(where: { $0.id == id }) else {
+                return .unavailable(Reason(.choice, "\(name) is no longer there"))
+            }
+            return engine.makeSession(for: record, own: workout, request: request)
+        case .ropeTest(let kind):
+            return engine.makeSession(for: record, ropeTest: kind, request: request)
+        }
+    }
+
+    /// Time can be chosen for today's session and for a chosen workout. The others are as long as they are.
+    public var hasLengths: Bool {
+        switch door {
+        case .today, .chosen: true
+        case .own, .ropeTest: isGentle
+        }
     }
 
     /// The exercises that carry the session, for one line on the screen.

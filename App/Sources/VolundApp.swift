@@ -38,6 +38,8 @@ struct RootView: View {
             case .checkIn: CheckInView().transition(.opacity)
             case .setup: SetupView().transition(.opacity)
             case .progress: ProgressScreen().transition(.opacity)
+            case .ways: WaysView().transition(.opacity)
+            case .history: HistoryView().transition(.opacity)
             case .restore: RestoreView().transition(.opacity)
             case .workshop: WorkshopView().transition(.opacity)
             case .debugSession: DebugSessionView().transition(.opacity)

@@ -17,12 +17,14 @@ struct HomeView: View {
                     NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
                 }
                 if let restored = model.restored { NoteCard(symbol: "checkmark.circle.fill", tint: .actionText, title: "Welcome back", text: restored) }
+                if let news = model.programNews { NoteCard(symbol: "flag.checkered", tint: .actionText, title: "Your program is over", text: news) }
                 if let status = model.backup.status, status.hasFailed {
                     NoteCard(symbol: "externaldrive.fill", tint: .steel, title: "No backup right now", text: status.problem)
                 }
                 if home.isOpen, let question = question(state) { ForgedRow(symbol: "heart.fill", title: question, detail: "Tap to answer") { model.show(.checkIn) } }
                 WeekWingPicture(home: home)
                 if let preview = home.preview { SessionCard(preview: preview, label: home.previewLabel) }
+                if let line = model.doorLine(now: now) { ForgedRow(symbol: "square.grid.2x2.fill", title: "More ways to train", detail: line) { model.openWays() } }
                 if let progress = model.progress(now: now) {
                     ForgedRow(symbol: "chart.line.uptrend.xyaxis", title: "Progress", detail: progress.headline) { model.show(.progress) }
                 }
@@ -30,10 +32,10 @@ struct HomeView: View {
             } footer: {
                 // The strong button is for what helps most now. After the work and on a rest day, that is never more training.
                 if home.isOpen {
-                    MainButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                    MainButton(title: home.action) { model.start(.today) }.accessibilityIdentifier("train")
                 } else {
                     if let question = question(state) { MainButton(title: question) { model.show(.checkIn) } }
-                    QuietButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                    QuietButton(title: home.action) { model.start(.today) }.accessibilityIdentifier("train")
                 }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }

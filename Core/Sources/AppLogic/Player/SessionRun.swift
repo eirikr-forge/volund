@@ -108,6 +108,12 @@ public struct SessionRun: Codable, Hashable, Sendable {
     /// The step after this one. Nil at the end.
     public var next: SessionStep? { steps.indices.contains(index + 1) ? steps[index + 1] : nil }
 
+    /// The rope test this step belongs to, or nil. Nobody counts along, so it runs on time alone.
+    public var ropeTest: RopeRun.Kind? {
+        guard case .ropeTest(let kind) = session.door, session.blocks[step.place.block].kind == .ropeTest else { return nil }
+        return kind
+    }
+
     public func item(at place: ItemPlace) -> WorkItem { session.blocks[place.block].items[place.item] }
 
     /// One step holds the whole set, or it takes two: first the left side, then the right. In intervals it is always one.
@@ -201,7 +207,14 @@ public struct SessionRun: Codable, Hashable, Sendable {
         let item = item
         // The weaker side is what counts, and a side that was never begun is nothing.
         let amount = sidesDone.count < (step.side == nil ? 1 : 2) ? 0 : sidesDone.min() ?? 0
-        if amount < item.dose.amount {
+        if let ropeTest {
+            // How many jumps it was, the user says afterwards. Until then the landings are counted on the safe side. A miss ends the
+            // longest run, so only a speed run can be cut short.
+            let ran = elapsed
+            hasSkipped = hasSkipped || (ropeTest == .speed && ran < step.seconds - 0.5)
+            count(landings: 0, at: step.place, isCut: true)
+            session.blocks[step.place.block].items[step.place.item].ropeRun = RopeRun(kind: ropeTest, jumps: 0, seconds: ran)
+        } else if amount < item.dose.amount {
             hasSkipped = true
             count(landings: 0, at: step.place, isCut: true)
         }
@@ -295,7 +308,8 @@ public struct SessionRun: Codable, Hashable, Sendable {
     /// `Engine.alternatives`; anything today's limits do not allow is refused.
     @discardableResult
     public mutating func swap(to exercise: Exercise, for record: TrainingRecord, engine: Engine, now: Date) -> Bool {
-        guard !isFinished else { return false }
+        // A test is a test: another exercise in its place would be none.
+        guard !isFinished, ropeTest == nil else { return false }
         var changed = self
         let skippedBefore = hasSkipped
         changed.cutWork()
@@ -357,8 +371,16 @@ public struct SessionRun: Codable, Hashable, Sendable {
 
     // MARK: Stops
 
+    /// A run with the rope cannot go on after a stop: it is over where it was stopped. True when it was one.
+    private mutating func endsRopeTest() -> Bool {
+        guard ropeTest != nil, step.kind.isWork, elapsed > 0 else { return false }
+        cutWork()
+        goOn()
+        return true
+    }
+
     public mutating func hold(_ why: Hold, at date: Date) {
-        guard !isFinished, !holds.contains(why) else { return }
+        guard !isFinished, !holds.contains(why), !endsRopeTest() else { return }
         if holds.isEmpty { heldSince = date }
         if step.kind.isWork, elapsed > 0 { isBroken = true }
         holds.insert(why)
@@ -382,7 +404,7 @@ public struct SessionRun: Codable, Hashable, Sendable {
 
     /// Opened again from the disk: it waits for the user, however short it was gone.
     public mutating func reopened(at date: Date) {
-        guard !isFinished else { return }
+        guard !isFinished, !endsRopeTest() else { return }
         if step.kind.isWork, elapsed > 0 { isBroken = true }
         // It was held already, or it stopped when it was last seen.
         if holds.isEmpty { heldSince = lastSeen }

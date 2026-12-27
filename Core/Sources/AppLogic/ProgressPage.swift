@@ -55,6 +55,13 @@ public struct ProgressPage: Hashable, Sendable {
         public let asksClinician: Bool
         let isUntested: Bool
 
+        /// A test that no gate asks for, but a program.
+        init(test kind: TestKind, standing: String, lock: (BaselineTest) -> String?) {
+            (isMet, task, self.standing, asksClinician, isUntested) = (false, kind.title, standing, false, true)
+            test = BaselineTest(kind)
+            self.lock = test.flatMap(lock)
+        }
+
         init(_ status: RequirementStatus, lock: (BaselineTest) -> String?) {
             (isMet, task, standing, asksClinician, isUntested) = (status.isMet, status.task, status.standing, status.asksClinician, status.isUntested)
             test = status.test.flatMap(BaselineTest.init)

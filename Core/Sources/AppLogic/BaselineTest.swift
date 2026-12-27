@@ -55,12 +55,20 @@ public struct BaselineTest: Hashable, Identifiable, Sendable {
             range: 0...60, step: 1, exerciseID: "pogo-hops-single-leg"),
     ]
 
+    /// The tests that only a program asks for.
+    public static let programs: [BaselineTest] = [
+        BaselineTest(
+            kind: .strictPullUps,
+            how: "Hang from the bar with straight arms. Pull until your chin is over it, without swinging, and lower all the way. Count the full ones.",
+            range: 0...30, step: 1, exerciseID: "pull-up")
+    ]
+
     private init(kind: TestKind, how: String, range: ClosedRange<Double>, step: Double, exerciseID: String?) {
         (self.kind, self.how, self.range, self.step, self.exerciseID) = (kind, how, range, step, exerciseID)
     }
 
     public init?(_ kind: TestKind) {
-        guard let found = (BaselineTest.all + BaselineTest.gates).first(where: { $0.kind == kind }) else { return nil }
+        guard let found = (BaselineTest.all + BaselineTest.gates + BaselineTest.programs).first(where: { $0.kind == kind }) else { return nil }
         self = found
     }
 

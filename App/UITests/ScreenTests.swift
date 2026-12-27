@@ -40,6 +40,20 @@ final class ScreenTests: XCTestCase {
     @MainActor func testMonthlyTest() throws { try check("progress", more: ["-test", "singleLegCalfRaises"]) }
     @MainActor func testGateTest() throws { try check("progress", more: ["-test", "painFreeWalk"]) }
     @MainActor func testRestore() throws { try check("restore") }
+    @MainActor func testWays() throws { try check("ways") }
+    @MainActor func testChoosing() throws { try check("ways-choose", pages: 5) }
+    @MainActor func testChoosingIntervals() throws { try check("ways-intervals", pages: 6) }
+    @MainActor func testStartOfAChosenWorkout() throws { try check("ways-start") }
+    @MainActor func testBuilding() throws { try check("ways-build", pages: 6) }
+    @MainActor func testPickingExercises() throws { try check("ways-new", pages: 3) }
+    @MainActor func testPrograms() throws { try check("ways-programs") }
+    @MainActor func testAProgram() throws { try check("ways-program") }
+    @MainActor func testRopeTests() throws { try check("ways-rope") }
+    @MainActor func testOpenRopeTests() throws { try check("ways-race") }
+    @MainActor func testRopeRace() throws { try check("player-rope", isPlayer: true) }
+    @MainActor func testCountingJumps() throws { try check("count", pages: 4) }
+    @MainActor func testHistory() throws { try check("history", pages: 6) }
+    @MainActor func testPastSession() throws { try check("history", sheet: true, pages: 6) }
     @MainActor func testAfterTheSession() throws { try check("feeling") }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
@@ -120,7 +134,7 @@ final class ScreenTests: XCTestCase {
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
-            if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
+            if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one", "Add to your workouts"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
             if isPlayer || isAlwaysDark { Thread.sleep(forTimeInterval: 6) }
             let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(more.joined())\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
             var last: Data?

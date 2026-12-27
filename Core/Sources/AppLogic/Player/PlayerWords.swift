@@ -34,6 +34,8 @@ public struct PlayerWords: Hashable, Sendable {
     public var timeLeft: String
     /// The last three seconds before something starts or ends.
     public var isLastSeconds: Bool
+    /// This step belongs to a rope test. Nothing can stand in for it, and one large button ends its run.
+    public var ropeTest: RopeRun.Kind?
 
     public init(_ run: SessionRun, engine: Engine) {
         let (step, item) = (run.step, run.item)
@@ -51,7 +53,9 @@ public struct PlayerWords: Hashable, Sendable {
             SessionOutline.title(of: block, engine.library) + (item.dose.sets > 1 ? " · Set \(step.set + 1) of \(item.dose.sets)" : "")
         }
         // "13" alone could mean anything.
-        let dose = item.dose.sets == 1 ? SessionOutline.dose(of: item).spoken : SessionOutline.dose(of: item).short
+        let test = run.ropeTest
+        ropeTest = test
+        let dose = test != nil ? RopeWords.short(test ?? .speed) : item.dose.sets == 1 ? SessionOutline.dose(of: item).spoken : SessionOutline.dose(of: item).short
         let cue = exercise.flatMap { Coach.cue(for: step, $0, block.interval) }
         (number, unit) = (seconds, seconds == 1 ? "second" : "seconds")
 
@@ -67,12 +71,17 @@ public struct PlayerWords: Hashable, Sendable {
             case .sideSwitch: (mode, label, line) = (.switchSides, "Switch sides", cue)
             case .work:
                 (mode, label, line) = (.work, place, cue)
-                if item.dose.unit != .seconds {
+                if let test {
+                    // The longest run counts up: nobody knows yet where it ends.
+                    if test == .longest { (number, unit) = (Int(run.elapsed), Int(run.elapsed) == 1 ? "second" : "seconds") }
+                    line = "Count your jumps"
+                    if let rival = item.ropeRival { variant = RopeWords.beside(rival, at: run.elapsed) }
+                } else if item.dose.unit != .seconds {
                     (number, unit) = (run.doneNow, "of \(item.dose.amount)" + (item.dose.unit == .footContacts ? " landings" : ""))
                 }
             }
         }
-        isLastSeconds = mode == .countingIn || (mode != .held && mode != .finished && run.remaining <= 3 && (!step.kind.isWork || item.dose.unit == .seconds))
+        isLastSeconds = mode == .countingIn || (mode != .held && mode != .finished && run.remaining <= 3 && (!step.kind.isWork || item.dose.unit == .seconds || test == .speed))
     }
 
     /// The large words with the number: what is counted during work, and what is happening at any other time. Nobody has to
@@ -87,6 +96,9 @@ public struct PlayerWords: Hashable, Sendable {
         case .held, .finished: ""
         }
     }
+
+    /// What the large button says that ends the run of a rope test. Nil at any other moment.
+    public var stop: String? { mode == .work ? ropeTest.map { $0 == .longest ? "I missed" : "Stop" } : nil }
 
     /// The same for VoiceOver, in one sentence.
     public var spoken: String {

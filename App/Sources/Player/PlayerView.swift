@@ -28,7 +28,7 @@ struct PlayerView: View {
                     }
                     .stopsAndGoesOn(player)
                     PlayerButtons(
-                        isWork: face.isWork, swap: { swap() }, pause: { player.pause() },
+                        stop: face.words.stop, maySwap: face.words.ropeTest == nil, isWork: face.isWork, swap: { swap() }, pause: { player.pause() },
                         addRest: face.mayAddRest && face.words.mode == .rest ? { player.addRest() } : nil, skip: { player.skip() })
                         .animated(.settle, value: face.words.mode == .rest)
                 }
@@ -287,6 +287,9 @@ private struct UndoButton: View {
 }
 
 private struct PlayerButtons: View {
+    /// Ends the run of a rope test, instead of all the others.
+    let stop: String?
+    let maySwap: Bool
     let isWork: Bool
     let swap: () -> Void
     let pause: () -> Void
@@ -296,10 +299,9 @@ private struct PlayerButtons: View {
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
-            round("arrow.triangle.2.circlepath", "Swap exercise", swap)
+            if stop == nil, maySwap { round("arrow.triangle.2.circlepath", "Swap exercise", swap) }
             Button(action: pause) {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 28, weight: .bold))
+                Group { if let stop { Text(stop).role(.farTitle).lineLimit(1).minimumScaleFactor(0.6) } else { Image(systemName: "pause.fill").font(.system(size: 28, weight: .bold)) } }
                     .foregroundStyle(ColorToken.text.color)
                     .frame(maxWidth: .infinity, minHeight: 72)
                     .background(ColorToken.raised.color, in: .capsule)
@@ -307,7 +309,7 @@ private struct PlayerButtons: View {
                     .contentShape(.capsule)
             }
             .buttonStyle(PressedStyle())
-            .accessibilityLabel("Pause")
+            .accessibilityLabel(stop ?? "Pause")
             // Pressed from the floor, by someone who is out of breath. The middle of the row stays the pause.
             if let addRest {
                 Button(action: addRest) {
@@ -325,7 +327,7 @@ private struct PlayerButtons: View {
                 .accessibilityLabel("20 seconds more rest")
                 .transition(.opacity)
             }
-            round("forward.end.fill", isWork ? "Skip this set" : "Skip rest", skip)
+            if stop == nil { round("forward.end.fill", isWork ? "Skip this set" : "Skip rest", skip) }
         }
         .padding(.horizontal, Spacing.regular)
         .padding(.top, Spacing.regular)
@@ -433,7 +435,7 @@ private struct HeldView: View {
                             MainButton(title: "Finish here") { player.finishHere() }
                         } else {
                             MainButton(title: "Resume") { player.goOn() }.stopsAndGoesOn(player)
-                            ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap)
+                            if words.ropeTest == nil { ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap) }
                             ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { if player.isLastExercise { isEnding = true } else { player.skipExercise() } }
                             SwitchRow(symbol: "waveform", title: "Voice", isOn: !player.isVoiceOff) {
                                 player.setVoice(isOff: !$0)

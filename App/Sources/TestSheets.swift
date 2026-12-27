@@ -100,7 +100,7 @@ struct TestSheet: View {
         ZStack {
             ForgeGround()
             if let open = $form.whileOpen {
-                TestFormPage(label: test.kind.isMonthly ? "Monthly test" : "Test for the next phase", form: open) {
+                TestFormPage(label: test.kind.isMonthly ? "Monthly test" : BaselineTest.programs.contains(test) ? "Test for your program" : "Test for the next phase", form: open) {
                     model.log(open.wrappedValue)
                     // The picture with the new result in it is the reward for a monthly test.
                     if test.kind.isMonthly { form = nil } else { dismiss() }

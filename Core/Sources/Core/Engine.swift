@@ -96,6 +96,15 @@ public struct Engine: Sendable {
         return check
     }
 
+    /// For the list the user picks exercises from: why one would be swapped today, by the same rules that swap it. An exercise
+    /// that is allowed is not in it.
+    public func reasonsAgainst(for record: TrainingRecord, day: LocalDay, now: Date) -> [String: Reason] {
+        let availability = availability(state(for: record, today: nil, day: day, now: now), record: record)
+        return library.exercises.reduce(into: [:]) { found, exercise in
+            if let first = availability.blockers(for: exercise).first { found[exercise.id] = Reason(.lock, first.phrase) }
+        }
+    }
+
     /// The dose to suggest for an exercise in the user's own workout: the planned one, or the usual one.
     public func suggestedDose(for exerciseID: String, in record: TrainingRecord) -> Dose? {
         record.plan?.slots.first { $0.exerciseID == exerciseID }?.dose ?? library[exerciseID]?.defaultDose
@@ -290,6 +299,16 @@ public struct Engine: Sendable {
     /// Where the active or paused program stands. Nil without one.
     public func programStatus(for record: TrainingRecord, day: LocalDay, now: Date) -> ProgramStatus? {
         record.currentProgram.map { ProgramRules(engine: self, record: record, now: now, day: day).status(of: $0) }
+    }
+
+    /// Where a program stood when it ended, with its first and its last result. The current one as it stands now.
+    public func programStatus(of run: ProgramRun, in record: TrainingRecord, day: LocalDay, now: Date) -> ProgramStatus {
+        guard let ended = run.ended else { return ProgramRules(engine: self, record: record, now: now, day: day).status(of: run) }
+        // What came after it is not its doing.
+        var past = record
+        past.sessions.removeAll { $0.date > ended }
+        past.tests.removeAll { $0.date > ended }
+        return ProgramRules(engine: self, record: past, now: ended, day: day).status(of: run)
     }
 
     /// Closes the program once its finish line is reached or its weeks are done and tested. Otherwise nothing changes.

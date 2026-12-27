@@ -8,7 +8,7 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
     enum Screen: Hashable {
-        case onboarding, home, start, player, finish, checkIn, setup, progress, restore, workshop, debugSession
+        case onboarding, home, start, player, finish, checkIn, setup, progress, ways, history, restore, workshop, debugSession
         case failed(String)
 
         /// Where the figure is on the screen.
@@ -28,7 +28,7 @@ final class AppModel {
     /// The session on the screen.
     private(set) var player: SessionPlayer?
     /// The session that has just ended, for the screen that says what was done.
-    private(set) var finished: Session?
+    var finished: Session?
     /// How smoothly the last sessions ran.
     private(set) var frameLog = FrameLog()
     /// Nil only when the bundled data is broken, and then nothing but the failure screen shows.
@@ -43,6 +43,12 @@ final class AppModel {
     @ObservationIgnored private var progressMade: (record: TrainingRecord, at: Date, page: ProgressPage)?
     /// Said once on the home screen, after a copy was brought back.
     private(set) var restored: String?
+    /// What the start screen is for, and where the user stands behind the second door.
+    var starting = Door.today
+    var waysPage = WaysPage.all
+    /// Said once, when a program has come to its end.
+    var programNews: String?
+    @ObservationIgnored let pages = PageStore()
     /// Real time, except in tests.
     @ObservationIgnored private var speed = 1.0
 
@@ -70,6 +76,7 @@ final class AppModel {
 
     func show(_ screen: Screen) {
         restored = nil
+        if self.screen == .home { programNews = nil }
         self.screen = screen
     }
 
@@ -227,7 +234,7 @@ final class AppModel {
         if let run { play(run) }
     }
 
-    private func play(_ run: SessionRun, speed: Double? = nil) {
+    func play(_ run: SessionRun, speed: Double? = nil) {
         guard let engine else { return }
         Voice.shared.choose(state?.settings.coach ?? .man)
         player = SessionPlayer(
@@ -249,6 +256,7 @@ final class AppModel {
         }
         finished = run.session
         screen = .finish
+        settleProgram()
         // Today's reminder is no longer needed.
         syncReminders()
     }
@@ -322,6 +330,7 @@ final class AppModel {
 
     func log(_ form: TestForm) {
         update { $0.log(form, now: .now, timeZone: .current) }
+        settleProgram()
         HapticPlayer.shared.play(.strike)
     }
 
@@ -381,6 +390,7 @@ final class AppModel {
 
     func answer(_ open: OpenCheckIn, with form: CheckInForm) {
         update { $0.answer(open, with: form.checkIn) }
+        settleProgram()
         HapticPlayer.shared.play(.strike)
         screen = .home
     }
@@ -414,9 +424,9 @@ private enum FrameLogFile {
             draft.noticeReadOn = .now
             for tool in [Equipment.dumbbell, .rope] { draft.toggle(tool) }
             // The page about progress needs a phase that has been going on for some time.
-            let began = name.hasPrefix("progress") || name == "restore" ? Date.now.addingTimeInterval(-86_400 * 200) : .now
+            let began = ["progress", "restore", "ways", "history"].contains(where: name.hasPrefix) ? Date.now.addingTimeInterval(-86_400 * 200) : .now
             draft.ropeMinutes = 10
-            if name != "rope", let table = engine.tables.tables.first(where: { $0.group == .ankle }) {
+            if !["rope", "ways-race", "player-rope", "count"].contains(name), let table = engine.tables.tables.first(where: { $0.group == .ankle }) {
                 draft.setInjury(InjuryDraft(joint: .leftAnkle, injuryType: table.injuryType, startingPhase: .rebuild, on: began), engine: engine)
             }
             if let step = OnboardingDraft.Step(rawValue: name) { return draft.step = step }
@@ -429,6 +439,8 @@ private enum FrameLogFile {
             switch name {
             case "home": screen = .home
             case "start": screen = .start
+            case "ways-race", "player-rope", "count": openRopeForTests(name)
+            case let name where name.hasPrefix("ways") || name.hasPrefix("history"): openWaysForTests(name)
             case "setup": screen = .setup
             case "progress", "progress-open": grow(name, engine)
             case "restore": lay(engine)
@@ -441,7 +453,7 @@ private enum FrameLogFile {
         }
 
         /// Some months of training: a way with one test left, or one that is open.
-        private func grow(_ name: String, _ engine: Engine) {
+        func grow(_ name: String, _ engine: Engine) {
             guard let record = state?.record else { return }
             let today = LocalDay(.now, in: .current)
             func date(_ daysAgo: Int) -> Date { .now.addingTimeInterval(-86_400 * Double(daysAgo) - 60) }

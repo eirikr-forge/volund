@@ -93,6 +93,8 @@ public struct WorkItem: Codable, Hashable, Sendable {
     public var countedContacts: Int? = nil
     /// For a rope test or a race.
     public var ropeRun: RopeRun? = nil
+    /// The user's best run at the time, to race against. Nil when there was none.
+    public var ropeRival: RopeRun? = nil
 
     public var completedAsPrescribed: Bool {
         performed.count >= dose.sets && performed.allSatisfy { $0.amount >= dose.amount && $0.atTempo }

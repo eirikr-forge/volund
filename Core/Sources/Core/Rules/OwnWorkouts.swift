@@ -17,8 +17,8 @@ public struct OwnWorkoutCheck: Hashable, Sendable {
 }
 
 extension OwnWorkout {
-    static let sets = 1...10
-    static func amounts(_ unit: Dose.Unit) -> ClosedRange<Int> {
+    public static let sets = 1...10
+    public static func amounts(_ unit: Dose.Unit) -> ClosedRange<Int> {
         switch unit {
         case .reps: 1...100
         case .seconds: 5...600
@@ -48,7 +48,7 @@ extension OwnWorkout {
 }
 
 extension Dose.Unit {
-    var phrase: String {
+    public var phrase: String {
         switch self {
         case .reps: "reps"
         case .seconds: "seconds"

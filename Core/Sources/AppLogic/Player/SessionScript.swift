@@ -89,7 +89,9 @@ public enum SessionScript {
             guard item.dose.sets > firstSet else { continue }
             rest(isFirst && start == nil ? .getReady : .transition, place, set: firstSet, seconds: isFirst && start == nil ? getReadySeconds : clock.transitionSeconds)
             let sides: [Side?] = item.sides == 2 ? [.left, .right] : [nil]
-            let oneSide = Double(item.dose.amount) * (item.dose.unit == .seconds ? 1 : item.tempo.secondsPerRep)
+            // A speed test lasts its 30 seconds. The longest run lasts until a miss, or until today's landings are used up.
+            let oneSide = block.kind == .ropeTest && session.door == .ropeTest(kind: .speed)
+                ? RopeRun.speedSeconds : Double(item.dose.amount) * (item.dose.unit == .seconds ? 1 : item.tempo.secondsPerRep)
             for set in firstSet..<item.dose.sets {
                 if set > firstSet { rest(.rest, place, set: set, seconds: item.restSeconds) }
                 for (number, side) in sides.enumerated() {
