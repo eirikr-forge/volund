@@ -42,10 +42,12 @@ public struct FrameLog: Codable, Hashable, Sendable {
         public var screen: FrameMonitor
         /// The pictures of the 3D figure, which the phone draws apart from the rest.
         public var figure: FrameMonitor
+        /// What the figure had to put right by itself. Older entries have none.
+        public var repairs: String?
         public var id: Date { date }
 
-        public init(date: Date, seconds: Double, screen: FrameMonitor, figure: FrameMonitor) {
-            (self.date, self.seconds, self.screen, self.figure) = (date, seconds, screen, figure)
+        public init(date: Date, seconds: Double, screen: FrameMonitor, figure: FrameMonitor, repairs: String? = nil) {
+            (self.date, self.seconds, self.screen, self.figure, self.repairs) = (date, seconds, screen, figure, repairs)
         }
     }
 

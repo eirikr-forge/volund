@@ -85,6 +85,7 @@ public struct Coach: Sendable {
     }
 
     public static let farewell = "That was the last one. Well done."
+    static let go = "Go."
 
     /// Whether the user has not done this exercise yet in this session.
     private func isNew(_ step: SessionStep, _ timing: IntervalTiming?) -> Bool { step.set == 0 && (timing?.round ?? 1) == 1 }
@@ -129,7 +130,7 @@ public struct Coach: Sendable {
 
     private func work(_ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, into sheet: inout Sheet) {
         let length = step.seconds
-        sheet.add(Cue(at: 0, say: "Go.", feel: timing == nil ? .workStarts : .roundWork, sound: timing == nil ? nil : .work))
+        sheet.add(Cue(at: 0, say: Coach.go, feel: timing == nil ? .workStarts : .roundWork, sound: timing == nil ? nil : .work))
         sheet.add(Cue(at: length, feel: timing != nil ? .roundRest : item.sides == 2 && step.side == .left ? .sideDone : .setDone))
         let cue = Coach.cue(for: step, exercise, timing)
 

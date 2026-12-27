@@ -60,6 +60,7 @@ final class FigureStage {
     }
 
     private func build() async {
+        await Fault.wait("-late-stage")
         root.addChild(camera)
         root.addChild(rig)
         root.addChild(floor)
@@ -85,6 +86,7 @@ final class FigureStage {
         let places = Dictionary(uniqueKeysWithValues: used.enumerated().map { ($0.element, UInt32($0.offset)) })
         var descriptor = descriptor(mesh, name)
         descriptor.materials = .perFace(mesh.zones.map { places[$0] ?? 0 })
+        if Fault.losesPart() { return nil }
         guard let resource = try? await MeshResource(from: [descriptor]) else { return nil }
         let zones = used.map { Zone.all[Int($0)] }
         let entity = ModelEntity(mesh: resource, materials: zones.map { Steel.material($0, level: 0) })
@@ -122,6 +124,7 @@ final class FigureStage {
     }
 
     private func room() async {
+        await Fault.wait("-late-room")
         if let picture = Pictures.surroundings(theme), let resource = try? await EnvironmentResource(equirectangular: picture, withName: "forge") {
             var component = ImageBasedLightComponent(source: .single(resource), intensityExponent: 0.6)
             component.inheritsRotation = true
@@ -390,6 +393,33 @@ final class FigureStage {
     func pauseFrames() { frames.pause() }
 }
 
+/// What can go wrong on a slower iPhone, brought about by the tests.
+@MainActor
+enum Fault {
+    #if DEBUG
+        private static func value(_ name: String) -> Double {
+            let words = ProcessInfo.processInfo.arguments
+            return words.firstIndex(of: name).flatMap { words.indices.contains($0 + 1) ? Double(words[$0 + 1]) : nil } ?? 0
+        }
+
+        private static var lost = 0.0
+
+        static func wait(_ name: String) async {
+            let seconds = value(name)
+            if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+        }
+
+        /// The first few parts cannot be built.
+        static func losesPart() -> Bool {
+            lost += 1
+            return lost <= value("-lost-parts")
+        }
+    #else
+        static func wait(_ name: String) async {}
+        static func losesPart() -> Bool { false }
+    #endif
+}
+
 /// The view the figure is seen in. It fills the screen, and there is only ever one of it.
 struct FigureView: View {
     let stage: FigureStage
@@ -402,6 +432,7 @@ struct FigureView: View {
             content.renderingEffects.depthOfField = .disabled
             content.renderingEffects.cameraGrain = .disabled
             content.renderingEffects.antialiasing = .multisample4X
+            await Fault.wait("-late-view")
             content.add(stage.root)
             // RealityKit calls this on the main thread, but does not promise it. Counting pictures is not worth a crash.
             watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage] _ in

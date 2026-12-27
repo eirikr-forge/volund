@@ -160,6 +160,11 @@ import Testing
         for index in 0..<30 { log.add(FrameLog.Entry(date: Setup.now + Double(index), seconds: 1_500, screen: FrameMonitor(), figure: FrameMonitor())) }
         #expect(log.entries.count == FrameLog.kept && log.entries.first?.date == Setup.now + 29)
         #expect(try JSONDecoder().decode(FrameLog.self, from: JSONEncoder().encode(log)) == log)
+        // An entry written before repairs were noted has no word about them, and still reads.
+        let text = try #require(String(data: JSONEncoder().encode(log), encoding: .utf8))
+        #expect(!text.contains("repairs"))
+        log.add(FrameLog.Entry(date: Setup.now + 99, seconds: 1_500, screen: FrameMonitor(), figure: FrameMonitor(), repairs: "a part was missing"))
+        #expect(try JSONDecoder().decode(FrameLog.self, from: JSONEncoder().encode(log)).entries.first?.repairs == "a part was missing")
     }
 }
 
