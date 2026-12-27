@@ -268,6 +268,8 @@ final class AppModel {
     /// The app is in front again.
     func returned() {
         if screen == .player { player?.returned() }
+        // What could not be built while the app was away.
+        FigureStage.returned()
         if screen == .home { askAboutTheMorning() }
         if let state, state.run == nil { backup.catchUp(state.record) }
     }
@@ -275,6 +277,7 @@ final class AppModel {
     /// The app is no longer on the screen: the iPhone is locked, or another app is in front.
     func left() {
         saveDraft()
+        FigureStage.left()
         if screen == .player { player?.hold(.away) }
     }
 

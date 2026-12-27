@@ -34,6 +34,11 @@ struct HomeView: View {
             }
             .onChange(of: phase) { if phase == .active { now = .now } }
             .task { model.syncReminders() }
+            // The figure is built while the user looks at the week, once everything here has come to rest.
+            .task(id: phase) {
+                guard phase == .active, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                await FigureStage.buildEarly()
+            }
         }
     }
 

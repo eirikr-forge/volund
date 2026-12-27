@@ -10,7 +10,7 @@ name: Build
 
 on:
   push:
-    branches: [experiment]
+    branches: [main]
     paths-ignore: ["**.md", "Brand/**"]
   workflow_dispatch:
 
@@ -22,6 +22,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dark1:
+    name: Dark, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: dark
+      mac: macos-26-intel
+  dark2:
+    name: Dark, try 2
+    needs: [dark1]
+    if: ${{ !cancelled() && needs.dark1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: dark
+      mac: macos-26-intel
+  dark3:
+    name: Dark, try 3
+    needs: [dark1, dark2]
+    if: ${{ !cancelled() && needs.dark1.outputs.started != 'true' && needs.dark2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: dark
+      mac: macos-26-intel
+  light1:
+    name: Light, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      mac: macos-26-intel
+  light2:
+    name: Light, try 2
+    needs: [light1]
+    if: ${{ !cancelled() && needs.light1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      mac: macos-26-intel
+  light3:
+    name: Light, try 3
+    needs: [light1, light2]
+    if: ${{ !cancelled() && needs.light1.outputs.started != 'true' && needs.light2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      mac: macos-26-intel
   figure1:
     name: Figure, try 1
     uses: ./.github/workflows/app.yml
@@ -84,3 +128,37 @@ jobs:
     with:
       part: figure
       mac: macos-26
+  next1:
+    name: Next, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next2:
+    name: Next, try 2
+    needs: [next1]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next3:
+    name: Next, try 3
+    needs: [next1, next2]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next4:
+    name: Next, try 4
+    needs: [next1, next2, next3]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"

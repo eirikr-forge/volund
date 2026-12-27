@@ -8,6 +8,8 @@ struct WorkshopView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var frames = FrameWatch()
+    @State private var voice = ""
+    @State private var diary = FigureDiary()
 
     var body: some View {
         StepScreen(label: "Technical details", title: "How Völund runs", detail: "Scroll up and down for a while, then read the first card.") {
@@ -26,6 +28,19 @@ struct WorkshopView: View {
                             Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)), \(Int((entry.seconds / 60).rounded())) min").role(.bodyStrong)
                             Text(dropped("Screen", entry.screen)).role(.small, .textQuiet)
                             Text(dropped("Figure", entry.figure)).role(.small, .textQuiet)
+                            if let repairs = entry.repairs { Text("Put right: \(repairs)").role(.small, .caution) }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            if !diary.notes.isEmpty {
+                Card {
+                    Text("The figure").role(.heading).accessibilityAddTraits(.isHeader)
+                    ForEach(diary.notes.prefix(6)) { note in
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            Text("\(note.date.formatted(date: .abbreviated, time: .standard)): \(note.why)").role(.bodyStrong)
+                            Text(note.words).role(.small, .textQuiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -39,6 +54,7 @@ struct WorkshopView: View {
                 Text("Saved on this iPhone").role(.heading).accessibilityAddTraits(.isHeader)
                 fact("Sessions", "\(model.state?.record.sessions.count ?? 0)")
                 fact("Tests", "\(model.state?.record.tests.count ?? 0)")
+                fact("Voice", voice)
                 if !model.damaged.isEmpty {
                     Text("\(model.damaged.count) saved entries cannot be read. They are kept as they are.").role(.small, .caution)
                 }
@@ -47,7 +63,11 @@ struct WorkshopView: View {
             QuietButton(title: "Example session") { model.show(.debugSession) }
             QuietButton(title: "Back") { model.show(.setup) }
         }
-        .onAppear { frames.start() }
+        .onAppear {
+            frames.start()
+            diary = FigureDiaryFile.read()
+        }
+        .task { voice = await Voice.name() }
         .onDisappear { frames.stop() }
         .onChange(of: phase) { if phase != .active { frames.pause() } }
     }

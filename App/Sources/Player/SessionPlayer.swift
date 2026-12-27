@@ -61,7 +61,7 @@ final class SessionPlayer: NSObject {
 
     @ObservationIgnored private(set) var run: SessionRun
     @ObservationIgnored private let engine: Engine
-    @ObservationIgnored private let stage = FigureStage.shared
+    @ObservationIgnored private var stage: FigureStage { .shared }
     @ObservationIgnored private let voice = Voice.shared
     @ObservationIgnored private var surroundings: Surroundings?
     @ObservationIgnored private var director: FigureDirector
@@ -98,6 +98,15 @@ final class SessionPlayer: NSObject {
         face = PlayerFace(run, engine: engine, isUpright: director.isUpright(in: run))
         self.director = director
         super.init()
+    }
+
+    /// Writes the first lines while the user still answers how they feel, so the session begins with a voice that is ready.
+    static func prepareVoice(for session: Session, engine: Engine) {
+        guard let run = SessionRun(session, clock: engine.clock, at: .now) else { return }
+        var conductor = Conductor(library: engine.library)
+        Voice.shared.lookForABetterVoice()
+        Voice.shared.prepare(conductor.linesAhead(of: run))
+        Voice.shared.prepare(Conductor.commonLines, isLater: true)
     }
 
     // MARK: From the first picture to the last
@@ -160,9 +169,23 @@ final class SessionPlayer: NSObject {
         // After a hitch the session goes on where it was, instead of jumping ahead.
         let seconds = min(0.25, link.timestamp - (last ?? link.timestamp))
         last = link.timestamp
-        move(seconds * speed)
+        if isWaitingForTheFigure(seconds) {
+            stage.show(director.shot(of: run, after: seconds, isTurned: isTurned), in: window, after: seconds)
+        } else {
+            move(seconds * speed)
+        }
+        // The app looks at its own screen once, before the first set. That one gap says nothing about how smoothly a session runs.
+        if speed > 0, stage.lookAfterItself(isOpen: run.state != .held && !isOver) { frames.pause() }
         // A screen that stands still for its picture is done once everything is drawn.
         if speed == 0, frames.framesShown > 240 { link.isPaused = true }
+    }
+
+    /// No exercise begins without the figure. It is built on the home screen already, so this is for the day when that did not work,
+    /// and it never holds a session back for longer than a breath.
+    private func isWaitingForTheFigure(_ seconds: Double) -> Bool {
+        guard speed > 0, !isOver, run.state != .held, stage.waited < 3, !stage.hasBody else { return false }
+        stage.waited += seconds
+        return true
     }
 
     private func move(_ seconds: Double) {
@@ -211,12 +234,20 @@ final class SessionPlayer: NSObject {
 
     private func finish() {
         guard !isOver else { return }
-        let entry = FrameLog.Entry(date: .now, seconds: run.activeSeconds, screen: frames, figure: stage.frames)
+        let entry = FrameLog.Entry(date: .now, seconds: run.activeSeconds, screen: frames, figure: stage.frames, repairs: stage.repairs)
         letGo()
         done(run, entry)
     }
 
     // MARK: What the user does
+
+    /// The user says the figure is missing: everything about it is made anew, and how it was is noted for the technical details.
+    func showTheFigureAgain() {
+        HapticPlayer.shared.play(.step)
+        FigureStage.startAgain()
+        let session = run.session
+        Task { await stage.prepare(for: session) }
+    }
 
     func pause() {
         HapticPlayer.shared.play(.step)
@@ -322,7 +353,7 @@ final class SessionPlayer: NSObject {
 
     private func tellTheVoice() {
         voice.set(speaks: !isVoiceOff && speed == 1, rings: !isSoundOff && speed == 1)
-        voice.prepare(Conductor.commonLines)
+        voice.prepare(Conductor.commonLines, isLater: true)
     }
 
     // MARK: What happens round it

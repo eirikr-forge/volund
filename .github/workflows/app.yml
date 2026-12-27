@@ -106,7 +106,7 @@ jobs:
             xcrun simctl ui "$SIMULATOR" appearance "$look"
             # A test that fails gets one more try: on these Macs the Simulator sometimes loses its own helper. A crash of the app
             # still makes the build red, because crashes.py looks at every report.
-            TEST_RUNNER_LOOK=$look run "$look" test-without-building "$@" \
+            TEST_RUNNER_LOOK=$look run "$look" test-without-building "$@" -retry-tests-on-failure -test-iterations 2 \
               -resultBundlePath "$RUNNER_TEMP/$look.xcresult" || result=1
           }
           # Apple's 3D engine stops at its very start on an Intel Mac, so everything with the figure in it needs an Apple chip.
@@ -122,9 +122,10 @@ jobs:
           }
           list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
-            dark | light) ;;
+            dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
             figure)
-              tests light $(list only FigureTests/testWhenSomethingGoesWrong)
+              tests light $(list only SetupTests FigureTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug)
+              tests dark $(list only ${figure/ SetupTests FigureTests/} ScreenTests/testInjurySheet ScreenTests/testLook)
               released ;;
           esac
           echo "Findings that were let through, with the reason:"

@@ -137,7 +137,11 @@ struct StartView: View {
             planned = make(start.map(\.withoutPain))
         }
         // The figure gets ready while the user answers, so the session begins at once.
-        .task(id: made?.session.id) { if let made, let engine = model.engine { await FigureStage.shared.wait(for: made.session, engine: engine) } }
+        .task(id: made?.session.id) {
+            guard let made, let engine = model.engine else { return }
+            if model.state?.settings.isVoiceOff != true { SessionPlayer.prepareVoice(for: made.session, engine: engine) }
+            await FigureStage.shared.wait(for: made.session, engine: engine)
+        }
     }
 
     private func make(_ start: SessionStart?) -> GeneratedSession? {
@@ -220,6 +224,8 @@ struct FinishView: View {
     let session: Session
     @State private var form: CheckInForm?
     @State private var isAsking = false
+    /// The session that ended here. By the time this screen is gone, the next one may have begun.
+    @State private var player: SessionPlayer?
 
     var body: some View {
         if let engine = model.engine {
@@ -241,15 +247,16 @@ struct FinishView: View {
             }
             .animated(.settle, value: isAsking)
             .onAppear {
-                model.player?.afterglow()
+                player = model.player
+                player?.afterglow()
                 if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) }
             }
             // The question covers the figure. Once it does, the figure rests as well: it costs power, seen or not.
             .task(id: isAsking) {
                 guard isAsking, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-                model.player?.close()
+                player?.close()
             }
-            .onDisappear { model.player?.close() }
+            .onDisappear { player?.close() }
         }
     }
 

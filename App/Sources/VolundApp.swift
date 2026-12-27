@@ -24,7 +24,7 @@ struct RootView: View {
             if model.screen == .start || model.screen.isSession && model.player?.isClosed != true {
                 ZStack {
                     ForgeGround()
-                    FigureView(stage: .shared)
+                    FigureView()
                 }
                 .environment(\.colorScheme, .dark)
                 .transition(.opacity)

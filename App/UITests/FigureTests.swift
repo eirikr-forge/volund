@@ -62,7 +62,8 @@ final class FigureTests: XCTestCase {
 
     /// What can go wrong on a slower iPhone, brought about on purpose: the stage, its light or its view comes seconds late, parts cannot
     /// be built at the first try, or in the middle of it all the figure leaves its view, the camera looks past it, or nothing of it is
-    /// drawn. The figure has to be there all the same, a little later.
+    /// drawn. Or the light of the room never comes, or the lit steel is never drawn, whatever is tried. The figure has to be there all
+    /// the same, a little later.
     @MainActor func testWhenSomethingGoesWrong() throws {
         continueAfterFailure = true
         for fault in FigureTests.faults {
@@ -75,7 +76,8 @@ final class FigureTests: XCTestCase {
         }
     }
 
-    private static let faults = [["-late-stage", "7"], ["-late-room", "7"], ["-late-view", "7"], ["-lost-parts", "9"], ["-lost-parts", "21"], ["-stuck-part", "600"], ["-lost-view", "1"], ["-astray", "1"], ["-unseen", "1"]]
+    private static let faults = [["-late-stage", "7"], ["-late-room", "7"], ["-late-view", "7"], ["-lost-parts", "9"], ["-lost-parts", "21"], ["-stuck-part", "600"], ["-lost-view", "1"], ["-astray", "1"], ["-unseen", "1"],
+        ["-no-glow", "1"], ["-dull", "1"]]
 
     /// The button for the day when it is missing all the same, and what the page with the technical details then says.
     @MainActor func testTheFigureIsShownAgain() throws {

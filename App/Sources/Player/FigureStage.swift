@@ -7,16 +7,49 @@ import SwiftUI
 
 /// The forged figure in its forge: one body, one light, one floor and one camera for every exercise.
 ///
-/// It is built once, before the first session, and then only moved. When a piece cannot be built, that piece is missing and the
-/// session runs on.
+/// It is built once, before the first session, and then only moved. A piece that cannot be built is tried again, and the session
+/// runs on in the meantime. While a session runs, the stage looks after itself: see `care`.
 @MainActor
 final class FigureStage {
-    private(set) static var shared = FigureStage()
+    private static var made: FigureStage?
+    /// Made when it is first asked for.
+    static var shared: FigureStage {
+        if let made { return made }
+        let new = FigureStage()
+        made = new
+        return new
+    }
 
     /// A new theme is a new forge. Themes change in the setup, where no session is open and nobody looks at the figure.
     static func renew() {
         Steel.forget()
-        shared = FigureStage()
+        made?.drop()
+        made = nil
+    }
+
+    /// The same session goes on with a stage made from nothing, in a new view. For when the user says the figure is missing.
+    static func startAgain() {
+        let words = "you asked for it"
+        // Asked twice in one session, so the same again would not help.
+        let isPlain = shared.care.repairs.contains(words) || Steel.isPlain
+        shared.note("You asked for it")
+        shared.care.repairs.append(words)
+        startOver(isPlain: isPlain)
+    }
+
+    /// - Parameter isPlain: the body is drawn as the floor is, in flat colours that need no light.
+    private static func startOver(isPlain: Bool) {
+        let old = shared
+        renew()
+        Steel.forget(isPlain: isPlain)
+        let new = shared
+        (new.frames, new.waited, new.screenInterval, new.size) = (old.frames, old.waited, old.screenInterval, old.size)
+        new.care = old.care
+        (new.care.drawn, new.care.fault, new.care.pictureAt) = (CACurrentMediaTime(), nil, CACurrentMediaTime() + Care.settling)
+        // What did not work before is not tried first this time.
+        new.failures = 1
+        FigureDoor.shared.number += 1
+        Task { await new.prepare() }
     }
 
     private let theme = ThemeInUse.shared.theme
@@ -41,56 +74,196 @@ final class FigureStage {
     private var propShadows: [ModelEntity] = []
     private var props: [String: Entity] = [:]
     private var shapes: [String: [ModelComponent]] = [:]
-    private let camera = Entity()
+    /// A new one for every view.
+    private var camera = Entity()
+    /// The ground behind everything, which hangs from the camera.
+    private var curtain: ModelEntity?
     private let floor = Entity()
+    private var hasFade = false
     /// Turns with the camera, so the figure is lit the same from every side.
     private let rig = Entity()
     /// From no shadow to the darkest one.
     private var shadowSteps: [UnlitMaterial] = []
     private var frame: CGRect?
     private var shownAngle = 0.0
+    private var care = Care()
+
+    // One try to build what is missing.
     private var building: Task<Void, Never>?
+    /// Goes up with every try. What an older one still brings is thrown away.
+    private var number = 0
+    /// Tries in a row that did not get done.
+    private var failures = 0
+    private var begun = 0.0
+    private var glowTries = 0
+    /// The shapes of the body are the same in every try, so they are worked out once.
+    private var shapesOfTheBody: Task<(parts: [Part: Mesh], fists: [Side: Mesh]), Never>?
+    /// How long the building took, all tries together, and whether the app left the screen in the middle of it.
+    private var buildSeconds = 0.0
+    private var wasLeft = false
+    /// How long the start of the session was held back for the figure.
+    var waited = 0.0
+    /// A part of the body was given no place in this session.
+    private var hasBroken = false
+
+    /// The camera, the lights and the floor are there before any view is, so a view never opens on an empty stage.
+    private init() {
+        root.addChild(rig)
+        root.addChild(floor)
+        lights()
+        renewCamera()
+    }
+
+    // MARK: Its place in a view
+
+    /// Every view gets a place and a camera of its own. A camera that has been in one view may show nothing in the next, and a view
+    /// that is still fading out must not take the figure with it.
+    fileprivate func enter() -> Entity {
+        let place = Entity()
+        renewCamera()
+        place.addChild(root)
+        care.drawn = CACurrentMediaTime()
+        root.components.remove(OpacityComponent.self)
+        isAstray = false
+        return place
+    }
+
+    fileprivate func leave(_ place: Entity) { if root.parent === place { root.removeFromParent() } }
+
+    private func renewCamera() {
+        let old = camera
+        camera = Entity()
+        camera.components.set(old.components[PerspectiveCameraComponent.self] ?? PerspectiveCameraComponent(near: 0.1, far: 60, fieldOfViewInDegrees: 45))
+        camera.transform = old.transform
+        if let curtain { camera.addChild(curtain) }
+        old.removeFromParent()
+        root.addChild(camera)
+    }
 
     // MARK: Building
 
-    /// Builds everything once. Called early, so the session itself never waits for it.
+    /// Whether the whole body stands there.
+    var hasBody: Bool { pieces.count == Part.all.count && fists.count == Side.allCases.count }
+    private var isWhole: Bool { hasBody && isRoomReady }
+    private var hasGround: Bool { curtain != nil && !floor.children.isEmpty && hasFade && !shadowSteps.isEmpty }
+    private var hasGlow: Bool { rig.components.has(ImageBasedLightComponent.self) }
+    /// The glow of the room makes the steel finer, but the lamps are enough to see it. So it is only tried twice.
+    private var isRoomReady: Bool { hasGround && (hasGlow || glowTries >= 2) }
+
+    /// The home screen builds it already, so it stands there long before a session begins. An Intel Mac cannot draw it at all.
+    static func buildEarly() async {
+        #if !(targetEnvironment(simulator) && arch(x86_64))
+            await shared.prepare()
+        #endif
+    }
+
+    /// Builds everything that is not there yet, and returns when that is done or has been given up.
     func prepare() async {
-        if building == nil { building = Task { await build() } }
-        await building?.value
+        if building == nil, !isWhole { begin() }
+        while building != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
-    private func build() async {
-        await Fault.wait("-late-stage")
-        root.addChild(camera)
-        root.addChild(rig)
-        root.addChild(floor)
-        camera.components.set(PerspectiveCameraComponent(near: 0.1, far: 60, fieldOfViewInDegrees: 45))
-        lights()
-        await room()
-
-        let meshes = await Task.detached(priority: .userInitiated) {
-            (Part.all.map { ($0, Armour.mesh($0)) }, Side.allCases.map { ($0, Armour.mesh(.hand($0), isFist: true)) })
-        }.value
-        for (part, mesh) in meshes.0 { pieces[part] = await piece(mesh, "\(part)") }
-        for (side, mesh) in meshes.1 {
-            fists[side] = await piece(mesh, "fist \(side)")
-            fists[side]?.entity.isEnabled = false
+    private func begin() {
+        drop()
+        let this = number
+        begun = CACurrentMediaTime()
+        building = Task {
+            await build(this)
+            guard this == number else { return }
+            failures = isWhole ? 0 : failures + 1
+            end()
+            // The next try goes the other way, so there is nothing to wait for.
+            if !isWhole, failures < 3 { begin() }
         }
-        // What was warm before its piece was there is warmed again.
-        levels = [:]
+        // One step that never comes back must not keep the figure away for good.
+        let limit = 4.0 + Double(failures) * 2
+        Task {
+            try? await Task.sleep(for: .seconds(limit))
+            guard this == number, building != nil else { return }
+            failures += 1
+            drop()
+            note("Put right by itself: the figure took too long")
+            care.repairs.append("the figure took too long")
+            if failures < 5 { begin() }
+        }
     }
 
-    private func piece(_ mesh: Mesh, _ name: String) async -> Piece? {
+    /// Gives a try up. What it has built so far stays.
+    private func drop() {
+        building?.cancel()
+        number += 1
+        if building != nil { end() }
+    }
+
+    private func end() {
+        building = nil
+        buildSeconds += CACurrentMediaTime() - begun
+    }
+
+    /// The app is no longer on the screen. A phone may then refuse to build, or never answer.
+    static func left() { if let made, made.building != nil { made.wasLeft = true } }
+
+    /// The app is in front again: what was being built when it left is begun anew.
+    static func returned() {
+        guard let made, !made.isWhole else { return }
+        if made.building != nil { made.failures += 1 }
+        made.begin()
+    }
+
+    /// The body comes first: without it there is nothing to follow, and the light and the floor can come a moment later.
+    private func build(_ this: Int) async {
+        await Fault.wait("-late-stage")
+        let (parts, hands) = (Part.all.filter { pieces[$0] == nil }, Side.allCases.filter { fists[$0] == nil })
+        if !parts.isEmpty || !hands.isEmpty {
+            let shapes = shapesOfTheBody ?? Task.detached(priority: .userInitiated) {
+                (
+                    Dictionary(uniqueKeysWithValues: Part.all.map { ($0, Armour.mesh($0)) }),
+                    Dictionary(uniqueKeysWithValues: Side.allCases.map { ($0, Armour.mesh(.hand($0), isFist: true)) })
+                )
+            }
+            shapesOfTheBody = shapes
+            let meshes = await shapes.value
+            for part in parts {
+                guard let mesh = meshes.parts[part] else { continue }
+                let made = await piece(mesh, "\(part)", this)
+                guard this == number else { return }
+                pieces[part] = made
+            }
+            for side in hands {
+                guard let mesh = meshes.fists[side] else { continue }
+                let made = await piece(mesh, "fist \(side)", this)
+                guard this == number else { return }
+                made?.entity.isEnabled = false
+                fists[side] = made
+            }
+            // What was warm before its piece was there is warmed again.
+            levels = [:]
+            if hasBody { shapesOfTheBody = nil }
+        }
+        if !isRoomReady { await room(this) }
+    }
+
+    /// - Parameter this: the try it belongs to. Nothing is added for one that has been given up.
+    private func piece(_ mesh: Mesh, _ name: String, _ this: Int) async -> Piece? {
         // Only the materials this piece uses, so it is drawn in as few parts as possible.
         let used = Set(mesh.zones).sorted()
         let places = Dictionary(uniqueKeysWithValues: used.enumerated().map { ($0.element, UInt32($0.offset)) })
         var descriptor = descriptor(mesh, name)
         descriptor.materials = .perFace(mesh.zones.map { places[$0] ?? 0 })
         await Fault.wait("-stuck-part")
-        if Fault.losesPart() { return nil }
-        guard let resource = try? await MeshResource(from: [descriptor]) else { return nil }
+        guard !Fault.losesPart() else { return nil }
+        // The first try leaves the screen free. When that did not work, the piece is made on the spot, as the floor and the tools are.
+        var resource: MeshResource?
+        if failures == 0 { resource = try? await MeshResource(from: [descriptor]) }
+        guard this == number else { return nil }
+        if resource == nil {
+            resource = try? MeshResource.generate(from: [descriptor])
+            await Task.yield()
+        }
+        guard this == number, let resource else { return nil }
         let zones = used.map { Zone.all[Int($0)] }
         let entity = ModelEntity(mesh: resource, materials: zones.map { Steel.material($0, level: 0) })
+        if Fault.isOn("-dull"), !Steel.isPlain { entity.components.set(OpacityComponent(opacity: 0)) }
         root.addChild(entity)
         light(entity)
         return Piece(entity: entity, zones: zones)
@@ -124,33 +297,49 @@ final class FigureStage {
         entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: rig))
     }
 
-    private func room() async {
+    private func room(_ this: Int) async {
         await Fault.wait("-late-room")
-        if let picture = Pictures.surroundings(theme), let resource = try? await EnvironmentResource(equirectangular: picture, withName: "forge") {
+        guard this == number else { return }
+        // The floor and the ground first. The light takes longest, and until then the lamps alone do.
+        ground()
+        guard !hasGlow else { return }
+        glowTries += 1
+        if !Fault.isOn("-no-glow"), let picture = Pictures.surroundings(theme),
+            let resource = try? await EnvironmentResource(equirectangular: picture, withName: "forge")
+        {
+            guard this == number else { return }
             var component = ImageBasedLightComponent(source: .single(resource), intensityExponent: 0.6)
             component.inheritsRotation = true
             rig.components.set(component)
+            // What was built before the light came.
+            for piece in Array(pieces.values) + Array(fists.values) { light(piece.entity) }
+            for prop in props.values { for child in prop.children { light(child) } }
         }
+    }
+
+    private func ground() {
         let order = ModelSortGroup(depthPass: nil)
         // The curtain is the ground of every screen, a little lighter at the top. It hangs behind everything the camera sees.
-        if let curtain = texture(Pictures.curtain(theme), "curtain") {
-            let entity = ModelEntity(mesh: .generatePlane(width: 60, height: 60), materials: [Self.flat(curtain)])
+        if curtain == nil, let picture = texture(Pictures.curtain(theme), "curtain") {
+            let entity = ModelEntity(mesh: .generatePlane(width: 60, height: 60), materials: [Self.flat(picture)])
             entity.position.z = -26
             camera.addChild(entity)
+            curtain = entity
         }
         // The floor is made of tiles, so it is easy to see when the figure walks and when a foot stands.
-        if let tile = texture(Pictures.tile(theme), "tile"), let mesh = Self.floorMesh() {
+        if floor.children.isEmpty, let tile = texture(Pictures.tile(theme), "tile"), let mesh = Self.floorMesh() {
             floor.addChild(ModelEntity(mesh: mesh, materials: [Self.flat(tile)]))
         }
         floor.position.y = -0.006
         // It ends in the colour of the ground.
-        if let fade = texture(Pictures.fade(theme), "fade") {
+        if !hasFade, let fade = texture(Pictures.fade(theme), "fade") {
+            hasFade = true
             let entity = ModelEntity(mesh: .generatePlane(width: 7.2, depth: 7.2), materials: [Self.flat(fade, opacity: 1)])
             entity.position.y = -0.005
             entity.components.set(ModelSortGroupComponent(group: order, order: 0))
             root.addChild(entity)
         }
-        guard let blob = texture(Pictures.blob(theme), "blob") else { return }
+        guard shadowSteps.isEmpty, let blob = texture(Pictures.blob(theme), "blob") else { return }
         shadowSteps = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
         let mesh = MeshResource.generatePlane(width: 2, depth: 2)
         func shadow() -> ModelEntity {
@@ -247,6 +436,8 @@ final class FigureStage {
     }
 
     private func place(_ entity: Entity, _ frame: Frame) {
+        // A part without a place would be nowhere. It stays where it was, and the notes say so.
+        guard frame.isUsable else { return hasBroken = true }
         entity.transform = Transform(rotation: simd_quatf(frame.rotation), translation: SIMD3<Float>(frame.place))
     }
 
@@ -262,28 +453,27 @@ final class FigureStage {
         }
     }
 
+    /// The size of the view, or of the whole screen for as long as the view has not said it.
+    private var seen: CGSize {
+        if size.width > 1, size.height > 1 { return size }
+        return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.size }.first ?? CGSize(width: 390, height: 844)
+    }
+
     private func look(at shot: FigureShot, in window: CGRect, after seconds: Double) {
-        guard size.width > 1, size.height > 1 else { return }
-        // Before the player has been on the screen, for example when a session comes back from the disk and waits.
-        let free = window.isEmpty ? CGRect(x: 0, y: size.height * 0.2, width: size.width, height: size.height * 0.45) : window
-        // Where words leave next to nothing it still has a size, and stands behind them.
-        let window = free.insetBy(dx: 0, dy: min(0, (free.height - 90) / 2))
+        let size = seen
+        let window = FigureCamera.window(window, of: size)
         let share = seconds <= 0 ? 1 : 1 - exp(-seconds / 0.22)
-        let now = frame ?? window
+        let now = frame.flatMap { $0.isUsable ? $0 : nil } ?? window
         func glide(_ a: CGFloat, _ b: CGFloat) -> CGFloat { abs(a - b) < 0.05 ? b : a + (b - a) * share }
         let next = CGRect(
             x: glide(now.minX, window.minX), y: glide(now.minY, window.minY), width: glide(now.width, window.width), height: glide(now.height, window.height))
         frame = next
 
-        let lens = Lens(angle: shot.angle)
-        // As large as the window allows, in its width or in its height.
-        let metres = max(shot.width / Double(next.width / 2), shot.height / Double(next.height / 2))
-        let far = max(shot.width, shot.height) * Framing.distance
-        let aside = lens.right * (Double(size.width / 2 - next.midX) * metres) + lens.above * (Double(next.midY - size.height / 2) * metres)
-        let eye = shot.centre + lens.toEye * far + aside
+        let place = FigureCamera(for: shot, in: next, of: size), lens = place.lens
+        let eye = isAstray ? place.eye + lens.right * 60 : place.eye
         camera.transform = Transform(
             rotation: simd_quatf(simd_float3x3(SIMD3<Float>(lens.right), SIMD3<Float>(lens.above), SIMD3<Float>(lens.toEye))), translation: SIMD3<Float>(eye))
-        let view = Float(2 * atan(Double(size.height) / 2 * metres / far) * 180 / .pi)
+        let view = Float(place.angle)
         if var lens = camera.components[PerspectiveCameraComponent.self], abs(lens.fieldOfViewInDegrees - view) > 0.01 {
             lens.fieldOfViewInDegrees = view
             camera.components.set(lens)
@@ -389,9 +579,172 @@ final class FigureStage {
 
     // MARK: How steadily it draws
 
-    func rendered() { frames.frame(at: CACurrentMediaTime(), interval: screenInterval) }
-    func restartFrames() { frames = FrameMonitor() }
+    func rendered() {
+        care.drawn = CACurrentMediaTime()
+        frames.frame(at: care.drawn, interval: screenInterval)
+    }
+
+    func restartFrames() {
+        frames = FrameMonitor()
+        care = Care(drawn: CACurrentMediaTime())
+        (waited, hasBroken) = (0, false)
+    }
+
     func pauseFrames() { frames.pause() }
+
+    // MARK: Looking after itself
+
+    private struct Care {
+        var drawn = 0.0
+        var looked = 0.0
+        /// What is wrong, and since when.
+        var fault: String?
+        var since = 0.0
+        /// When the picture on the screen is looked at. Nil when that is done.
+        var pictureAt: Double?
+        /// How often nothing was seen on it.
+        var empty = 0
+        var repairs: [String] = []
+        /// More than this does not help, and the session matters more.
+        static let most = 5
+        /// Every repair gets twice the time of the one before, so a slow iPhone is not kept busy with new views.
+        var patience: Double { 0.9 * pow(2, Double(repairs.count)) }
+
+        /// Until everything is drawn that a new view needs.
+        static let settling = 2.0
+
+        /// Everything stands still at the start of a session, so the look at the picture costs nothing that is seen.
+        init(drawn: Double = 0, repairs: [String] = []) {
+            (self.drawn, self.repairs) = (drawn, repairs)
+            pictureAt = drawn + Care.settling
+        }
+    }
+
+    /// Only the tests lead the camera astray.
+    private var isAstray = false
+
+    /// What had to be put right in this session. Nil when nothing had to be.
+    var repairs: String? { care.repairs.isEmpty ? nil : care.repairs.joined(separator: ", ") }
+
+    /// How much of the figure the camera has in front of it, from where both really are.
+    private var inSight: Double? {
+        guard let lens = camera.components[PerspectiveCameraComponent.self] else { return nil }
+        let (eye, turn, size) = (camera.position(relativeTo: nil), camera.orientation(relativeTo: nil), seen)
+        return FigureSight.share(
+            of: pieces.values.map { Vec($0.entity.position(relativeTo: nil)) }, from: Vec(eye), right: Vec(turn.act(SIMD3(1, 0, 0))), above: Vec(turn.act(SIMD3(0, 1, 0))),
+            angle: Double(lens.fieldOfViewInDegrees), width: Double(size.width / size.height))
+    }
+
+    /// Called with every picture of a session. When the figure cannot be seen for a second, the reason is noted and put right: a
+    /// missing part is built again, and for everything else there is a new view with a new camera.
+    /// - Parameter isOpen: nothing lies over the figure, so the picture on the screen can be looked at as well.
+    /// - Returns: whether that took longer than one picture may.
+    func lookAfterItself(isOpen: Bool) -> Bool {
+        let now = CACurrentMediaTime()
+        #if DEBUG
+            if Fault.isDue("-lost-view", now) { root.removeFromParent() }
+            if Fault.isDue("-astray", now) { isAstray = true }
+            if Fault.isDue("-unseen", now) { root.components.set(OpacityComponent(opacity: 0)) }
+        #endif
+        guard now - care.looked > 0.5 else { return false }
+        // After a break, in which nothing was drawn, everything gets its time first.
+        let isBreak = now - care.looked > 1.5
+        care.looked = now
+        let sight = inSight
+        let fault: String? = if isBreak { nil }
+            else if !isWhole && building == nil { hasBody ? "the light was missing" : "a part was missing" }
+            else if root.scene == nil { "it had left the view" }
+            else if now - care.drawn > 1 { "the view stood still" }
+            else if building == nil && (sight ?? 0) < FigureSight.least { "the camera looked past it" }
+            else { nil }
+        if fault != care.fault { (care.fault, care.since) = (fault, now) }
+        if let fault {
+            if now - care.since >= care.patience { putRight(fault, at: now) }
+        } else if isOpen, building == nil, let due = care.pictureAt, now >= due {
+            lookAtThePicture(now)
+            return true
+        }
+        return false
+    }
+
+    private func putRight(_ fault: String, at now: Double, picture: Double? = nil) {
+        guard care.repairs.count < Care.most else { return }
+        note("Put right by itself: \(fault)", picture: picture)
+        care.repairs.append(fault)
+        (care.fault, care.pictureAt) = (nil, now + Care.settling)
+        if !isWhole {
+            Task { await prepare() }
+        } else if picture == nil {
+            FigureDoor.shared.number += 1
+        } else {
+            // All is where it belongs, and still nothing is seen: everything is made anew, and not only the view. When that does not
+            // help either, the steel is drawn as the floor is.
+            Self.startOver(isPlain: care.empty > 1)
+        }
+    }
+
+    /// Everything can be right and still nothing be seen. So once at the start, and once after a repair, the app looks at its own
+    /// screen.
+    private func lookAtThePicture(_ now: Double) {
+        care.pictureAt = nil
+        let picture = steelOnTheScreen()
+        frames.pause()
+        let moment = care.repairs.isEmpty ? "At the start" : "After that"
+        guard let steel = picture, steel < 0.01 else {
+            if picture != nil { FigureDiaryFile.isBlind = false }
+            return note(moment, picture: picture)
+        }
+        // Where nothing brought it back, this iPhone does not find the figure on its own screen, and it is not tried again and again.
+        if care.empty > 1 { FigureDiaryFile.isBlind = true }
+        guard !FigureDiaryFile.isBlind else { return note("\(moment), nothing to be seen", picture: steel) }
+        care.empty += 1
+        putRight(care.empty == 1 ? "nothing was to be seen" : "the steel was not drawn", at: now, picture: steel)
+    }
+
+    /// How much of the figure's place on the screen is light steel, from 0 to 1. The ground and the floor are far darker.
+    private func steelOnTheScreen() -> Double? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let window = windows.first(where: \.isKeyWindow), let place = frame?.intersection(window.bounds), place.isUsable, place.width > 40, place.height > 40 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        (format.scale, format.preferredRange) = (0.5, .standard)
+        var isWhole = false
+        let picture = UIGraphicsImageRenderer(size: place.size, format: format).image { _ in
+            isWhole = window.drawHierarchy(in: CGRect(x: -place.minX, y: -place.minY, width: window.bounds.width, height: window.bounds.height), afterScreenUpdates: false)
+        }
+        return isWhole ? picture.cgImage.flatMap(Pictures.steel(in:)) : nil
+    }
+
+    /// Writes down how the figure is at this moment.
+    private func note(_ why: String, picture: Double? = nil) {
+        let now = CACurrentMediaTime()
+        let sinceDrawn: Double = care.drawn == 0 ? .infinity : now - care.drawn
+        let built: Double = building == nil ? buildSeconds : buildSeconds + now - begun
+        let (parts, allParts) = (pieces.count + fists.count, Part.all.count + Side.allCases.count)
+        FigureDiaryFile.add(
+            FigureNote(
+                date: .now, why: why, parts: parts, allParts: allParts, isRoomReady: hasGround && hasGlow, isInView: root.scene != nil, sinceDrawn: sinceDrawn, inSight: inSight,
+                picture: picture, width: Int(size.width), height: Int(size.height), buildSeconds: built, wasLeft: wasLeft, waited: waited, hasBroken: hasBroken))
+    }
+}
+
+/// The notes about the figure, kept until newer ones take their place.
+@MainActor
+enum FigureDiaryFile {
+    private static let (key, blind) = ("figure-diary", "figure-picture-blind")
+
+    static func read() -> FigureDiary { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(FigureDiary.self, from: $0) } ?? FigureDiary() }
+
+    static func add(_ note: FigureNote) {
+        var diary = read()
+        diary.add(note)
+        UserDefaults.standard.set(try? JSONEncoder().encode(diary), forKey: key)
+    }
+
+    /// This iPhone does not show the figure in a picture of its own screen, or a new view did not bring it back.
+    static var isBlind: Bool {
+        get { UserDefaults.standard.bool(forKey: blind) }
+        set { UserDefaults.standard.set(newValue, forKey: blind) }
+    }
 }
 
 /// What can go wrong on a slower iPhone, brought about by the tests.
@@ -404,27 +757,61 @@ enum Fault {
         }
 
         private static var lost = 0.0
+        private static var begun: Double?
+        private static var past: Set<String> = []
 
         static func wait(_ name: String) async {
             let seconds = value(name)
-            if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+            if seconds > 0, past.insert(name).inserted { try? await Task.sleep(for: .seconds(seconds)) }
         }
+
+        /// All through: the light of the room never comes, or the lit steel is never drawn.
+        static func isOn(_ name: String) -> Bool { value(name) > 0 }
 
         /// The first few parts cannot be built.
         static func losesPart() -> Bool {
             lost += 1
             return lost <= value("-lost-parts")
         }
+
+        /// Once, so many seconds after the session has begun.
+        static func isDue(_ name: String, _ now: Double) -> Bool {
+            let start = begun ?? now
+            begun = start
+            return value(name) > 0 && now - start >= value(name) && past.insert(name).inserted
+        }
     #else
         static func wait(_ name: String) async {}
+        static func isOn(_ name: String) -> Bool { false }
         static func losesPart() -> Bool { false }
     #endif
 }
 
+/// Goes up when the figure needs a new view.
+@MainActor @Observable
+final class FigureDoor {
+    static let shared = FigureDoor()
+    fileprivate(set) var number = 0
+}
+
 /// The view the figure is seen in. It fills the screen, and there is only ever one of it.
 struct FigureView: View {
+    /// Another stage, or another try, is another view: one that is already there never changes what it shows.
+    private struct Which: Hashable {
+        var stage: ObjectIdentifier
+        var number: Int
+    }
+
+    var body: some View {
+        let number = FigureDoor.shared.number, stage = FigureStage.shared
+        FigurePlace(stage: stage).id(Which(stage: ObjectIdentifier(stage), number: number))
+    }
+}
+
+private struct FigurePlace: View {
     let stage: FigureStage
     @State private var watch: EventSubscription?
+    @State private var place: Entity?
 
     var body: some View {
         RealityView { content in
@@ -434,13 +821,18 @@ struct FigureView: View {
             content.renderingEffects.cameraGrain = .disabled
             content.renderingEffects.antialiasing = .multisample4X
             await Fault.wait("-late-view")
-            content.add(stage.root)
+            // It has been replaced in the meantime, and the figure belongs to the new one.
+            guard !Task.isCancelled else { return }
+            let place = stage.enter()
+            content.add(place)
+            self.place = place
             // RealityKit calls this on the main thread, but does not promise it. Counting pictures is not worth a crash.
             watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage] _ in
                 if Thread.isMainThread { MainActor.assumeIsolated { stage.rendered() } }
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
+        .onDisappear { if let place { stage.leave(place) } }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
@@ -450,16 +842,44 @@ struct FigureView: View {
 @MainActor
 private enum Steel {
     static let levels = 40
-    private static var made: [String: PhysicallyBasedMaterial] = [:]
+    private static var made: [String: any RealityKit.Material] = [:]
+    /// Flat colours that need no light, as on the floor. Only for a day on which the lit steel does not come out on this iPhone.
+    private(set) static var isPlain = false
 
-    static func forget() { made = [:] }
+    static func forget(isPlain: Bool = false) { (made, self.isPlain) = ([:], isPlain) }
 
-    static func material(_ zone: Zone, level: Int) -> PhysicallyBasedMaterial {
+    static func material(_ zone: Zone, level: Int) -> any RealityKit.Material {
         let key = switch zone {
         case .muscle: "muscle \(level)"
         default: "\(zone)"
         }
         if let known = made[key] { return known }
+        let material: any RealityKit.Material = if isPlain { flat(plainColor(zone, level)) } else { lit(zone, level) }
+        made[key] = material
+        return material
+    }
+
+    private static func plainColor(_ zone: Zone, _ level: Int) -> UIColor {
+        switch zone {
+        case .plate: color(.plate)
+        case .muscle: warm(level)
+        case .bearing: color(.bearing)
+        case .seam: color(.seam)
+        case .visor: color(.visorGlow)
+        }
+    }
+
+    private static func flat(_ color: UIColor) -> UnlitMaterial {
+        var material = UnlitMaterial(applyPostProcessToneMap: false)
+        material.color = .init(tint: color)
+        return material
+    }
+
+    private static func warm(_ level: Int) -> UIColor {
+        StageColor.plate.color(in: theme).mixed(with: StageColor.hot.color(in: theme), Double(level) / Double(levels)).uiColor
+    }
+
+    private static func lit(_ zone: Zone, _ level: Int) -> PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
         switch zone {
         case .plate:
@@ -468,8 +888,7 @@ private enum Steel {
         case .muscle:
             // Steel in the fire: brighter with every set.
             let heat = Float(level) / Float(levels)
-            let warm = StageColor.plate.color(in: theme).mixed(with: StageColor.hot.color(in: theme), Double(heat)).uiColor
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm), .init(floatLiteral: 0.4 - 0.1 * heat), 0.42)
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm(level)), .init(floatLiteral: 0.4 - 0.1 * heat), 0.42)
             material.emissiveColor = .init(color: color(.hotGlow))
             material.emissiveIntensity = 0.8 * heat * heat
         case .bearing: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.bearing)), 0.3, 0.5)
@@ -479,11 +898,11 @@ private enum Steel {
             material.emissiveColor = .init(color: color(.visorGlow))
             material.emissiveIntensity = 1.6
         }
-        made[key] = material
         return material
     }
 
-    static func tool(_ stuff: Stuff) -> PhysicallyBasedMaterial {
+    static func tool(_ stuff: Stuff) -> any RealityKit.Material {
+        if isPlain { return flat(color(.of(stuff))) }
         var material = PhysicallyBasedMaterial()
         (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.of(stuff))), 0.15, 0.6)
         return material
@@ -517,6 +936,24 @@ private enum Pictures {
 
     private static func gradient(_ stops: [(Double, CGColor)]) -> CGGradient {
         CGGradient(colorsSpace: space, colors: stops.map(\.1) as CFArray, locations: stops.map { CGFloat($0.0) })!
+    }
+
+    /// How much of a picture is as light as the figure's steel.
+    static func steel(in picture: CGImage) -> Double? {
+        let (width, height) = (picture.width, picture.height)
+        guard width > 0, height > 0 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard isDrawn else { return nil }
+        var light = 0
+        for at in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2]) > 270 { light += 1 }
+        return Double(light) / Double(width * height)
     }
 
     /// Light from above, as on every screen, and flat from the middle down.

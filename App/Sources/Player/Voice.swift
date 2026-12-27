@@ -25,10 +25,14 @@ final class Voice: @unchecked Sendable {
     /// One writes lines into memory, the other speaks at once when a line is not ready.
     private let writer = AVSpeechSynthesizer()
     private let live = AVSpeechSynthesizer()
-    private let voice = Voice.best()
+    private var voice: AVSpeechSynthesisVoice?
     private var format: AVAudioFormat?
     private var lines: [String: Line] = [:]
-    private var asked: Set<String> = []
+    /// Still to be written, the next one first. One is written at a time, so the line that is needed soonest can go to the front.
+    private var waiting: [String] = []
+    private var writing: String?
+    /// What is being said, and until when.
+    private var speech = Speech()
     private var isOn = false
     private var speaks = true
     private var rings = true
@@ -36,6 +40,10 @@ final class Voice: @unchecked Sendable {
     private var isDucking = false
     /// Goes up with every line, so an old plan to bring the music back does nothing.
     private var number = 0
+    /// Goes up when the talking is cut off, so a line that still waits for its turn is not said any more.
+    private var cuts = 0
+    /// The speaker has just been taken anew, and swallows what comes before this moment.
+    private var settled = 0.0
     /// Goes up with every start, so an old plan to stop does nothing.
     private var starts = 0
 
@@ -61,6 +69,7 @@ final class Voice: @unchecked Sendable {
         queue.async { [self] in
             starts += 1
             isOn = true
+            if voice == nil { chooseVoice() }
             if isLoud { wake() }
         }
     }
@@ -76,13 +85,14 @@ final class Voice: @unchecked Sendable {
                 if isLoud { silence() }
                 // The numbers are needed again next time; the rest belongs to this session.
                 lines = lines.filter { Conductor.commonLines.contains($0.key) }
-                asked = Set(lines.keys)
+                waiting = []
             }
         }
     }
 
     private func silence() {
-        number += 1
+        (number, cuts) = (number + 1, cuts + 1)
+        speech.stop()
         live.stopSpeaking(at: .immediate)
         if speaker.engine != nil { speaker.stop() }
         if bell.engine != nil { bell.stop() }
@@ -96,18 +106,34 @@ final class Voice: @unchecked Sendable {
 
     private func stopTalking() {
         guard isOn, speaks else { return }
-        number += 1
+        (number, cuts) = (number + 1, cuts + 1)
+        speech.stop()
         live.stopSpeaking(at: .immediate)
         if engine.isRunning, speaker.engine != nil { speaker.stop() }
         music(back: true)
     }
 
     /// Gets lines ready, in the order they will be needed.
-    func prepare(_ texts: [String]) {
+    /// - Parameter isLater: they can wait until everything else is ready.
+    func prepare(_ texts: [String], isLater: Bool = false) {
         queue.async { [self] in
             guard speaks else { return }
-            for text in texts where asked.insert(text).inserted { write(text) }
+            if voice == nil { chooseVoice() }
+            let missing = texts.filter { lines[$0] == nil && $0 != writing }
+            waiting = isLater ? waiting + missing.filter { !waiting.contains($0) } : missing + waiting.filter { !missing.contains($0) }
+            writeNext()
         }
+    }
+
+    /// Before a session: a better voice may have been downloaded since the last one.
+    func lookForABetterVoice() { queue.async { [self] in if !isOn { chooseVoice() } } }
+
+    private func chooseVoice() {
+        let best = Voice.best()
+        guard best?.identifier != voice?.identifier || voice == nil else { return }
+        (voice, format, lines) = (best, nil, [:])
+        if speaker.engine != nil { engine.detach(speaker) }
+        speaker = AVAudioPlayerNode()
     }
 
     /// The sound first, and the words once it is over.
@@ -115,17 +141,47 @@ final class Voice: @unchecked Sendable {
     func play(_ sound: Sound?, _ text: String?, isSentence: Bool, quiet: Double) {
         queue.async { [self] in
             guard isOn, isLoud else { return }
-            // A new line takes the place of the one before it, also of one that is still waiting for its sound.
-            if text != nil { number += 1 }
-            let (this, start) = (number, starts)
-            let wait = sound.map { rings && ring($0) ? $0.seconds : 0 } ?? 0
+            var wait = sound.map { rings && ring($0) ? $0.seconds : 0 } ?? 0
             guard let text, speaks else { return }
-            guard wait > 0 else { return say(text, isSentence: isSentence, quiet: quiet) }
-            queue.asyncAfter(deadline: .now() + wait) { [self] in
-                if number == this, starts == start, isOn, speaks { say(text, isSentence: isSentence, quiet: quiet - wait) }
+            let now = ProcessInfo.processInfo.systemUptime
+            // The music is down before the first word comes, and goes down after the last one.
+            if isSentence, !isDucking { wait = max(wait, speech.busy(at: now)) + Voice.stepBack }
+            let seconds = lines[text]?.seconds ?? Coach.seconds(toSay: text)
+            // Whatever is being said is said to its end. A number that would talk into it is left out.
+            guard let start = speech.start(of: text, seconds: seconds, at: now, after: wait) else {
+                return isDucking ? plan(theMusicAfter: speech.busy(at: now), quiet: quiet) : ()
+            }
+            number += 1
+            if Speech.isUrgent(text) { cuts += 1 }
+            let cut = cuts
+            @Sendable func after(_ time: Double, _ what: @escaping @Sendable () -> Void) {
+                guard time > 0.005 else { return what() }
+                queue.asyncAfter(deadline: .now() + time) { [self] in if cuts == cut, isOn, speaks { what() } }
+            }
+            if isSentence { after(max(0, start - Voice.stepBack)) { [self] in music(back: false) } }
+            after(start) { [self] in
+                let early = settled - ProcessInfo.processInfo.systemUptime
+                after(early) { [self] in
+                    let begins = ProcessInfo.processInfo.systemUptime
+                    say(text)
+                    speech.began(at: begins, seconds: seconds)
+                    if isDucking { plan(theMusicAfter: seconds, quiet: quiet - (begins - now)) }
+                }
             }
         }
     }
+
+    /// The music comes up again when the talking is over and nothing follows soon.
+    private func plan(theMusicAfter seconds: Double, quiet: Double) {
+        // Headphones without a cable are late, and the last word must be out before that.
+        let end = seconds + AVAudioSession.sharedInstance().outputLatency + 0.3
+        guard quiet > end + 0.9 else { return }
+        let this = number
+        queue.asyncAfter(deadline: .now() + end) { [self] in if number == this, isOn { music(back: true) } }
+    }
+
+    /// How long before a sentence the music goes down.
+    private static let stepBack = 0.25
 
     private func ring(_ sound: Sound) -> Bool {
         guard let buffer = sounds[sound] ?? made(sound), wakeEngine() else { return false }
@@ -144,19 +200,16 @@ final class Voice: @unchecked Sendable {
         return buffer
     }
 
-    private func say(_ text: String, isSentence: Bool, quiet: Double) {
-        let this = number
-        if isSentence { music(back: false) }
-        var seconds = Coach.seconds(toSay: text)
+    private func say(_ text: String) {
         if let line = lines[text], line.buffer.format == format, wakeEngine() {
-            seconds = line.seconds
-            speaker.scheduleBuffer(line.buffer, at: nil, options: .interrupts, completionHandler: nil)
+            // A line that is still being said is said to its end, even when it began late.
+            speaker.scheduleBuffer(line.buffer, at: nil, options: Speech.isUrgent(text) ? .interrupts : [], completionHandler: nil)
             if !speaker.isPlaying { speaker.play() }
         } else {
+            // Not ready: said directly. Nothing is written at the same time, because then both would stutter.
+            waiting.removeAll { $0 == text }
             live.speak(utterance(text))
         }
-        guard isDucking, quiet > seconds + 0.9 else { return }
-        queue.asyncAfter(deadline: .now() + seconds + 0.15) { [self] in if number == this, isOn { music(back: true) } }
     }
 
     // MARK: The speaker
@@ -202,6 +255,7 @@ final class Voice: @unchecked Sendable {
         engine.pause()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         wake()
+        settled = ProcessInfo.processInfo.systemUptime + 0.1
     }
 
     // MARK: Speaking into memory
@@ -213,31 +267,45 @@ final class Voice: @unchecked Sendable {
         return utterance
     }
 
+    private func writeNext() {
+        guard writing == nil, !waiting.isEmpty else { return }
+        guard !live.isSpeaking else { return queue.asyncAfter(deadline: .now() + 0.5) { [self] in writeNext() } }
+        let text = waiting.removeFirst()
+        guard lines[text] == nil else { return writeNext() }
+        writing = text
+        write(text)
+        // Should the voice never answer, the others still get their turn.
+        queue.asyncAfter(deadline: .now() + 10) { [self] in written(text) }
+    }
+
+    private func written(_ text: String) {
+        guard writing == text else { return }
+        writing = nil
+        writeNext()
+    }
+
     private func write(_ text: String) {
-        let pieces = Pieces()
+        let (pieces, name) = (Pieces(), voice?.identifier)
         // Called from a thread of the system's own.
         writer.write(utterance(text)) { @Sendable [weak self] buffer in
             guard let self, let whole = pieces.add(buffer) else { return }
-            queue.async { self.keep(text, whole.samples, whole.rate) }
+            queue.async { [self] in
+                // Written with the voice before this one: written again.
+                if name != voice?.identifier { waiting.insert(text, at: 0) } else { keep(text, whole.samples, whole.rate) }
+                written(text)
+            }
         }
     }
 
     private func keep(_ text: String, _ samples: [Float], _ rate: Double) {
-        // The voice leaves a gap before the first word. A count must not wait for it.
-        let loud = samples.reduce(Float(0)) { max($0, abs($1)) }
-        guard loud > 0.001, let first = samples.firstIndex(where: { abs($0) > loud * 0.02 }), let last = samples.lastIndex(where: { abs($0) > loud * 0.01 }),
-            let made = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1), format == nil || format == made
+        guard let line = SpokenLine.ready(samples, rate: rate), let made = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1), format == nil || format == made,
+            let buffer = AVAudioPCMBuffer(pcmFormat: made, frameCapacity: AVAudioFrameCount(line.count)), let channel = buffer.floatChannelData?[0]
         else { return }
-        let start = max(0, first - Int(rate * 0.01))
-        let count = min(samples.count, last + Int(rate * 0.05)) - start
-        guard count > 0, let buffer = AVAudioPCMBuffer(pcmFormat: made, frameCapacity: AVAudioFrameCount(count)), let channel = buffer.floatChannelData?[0] else { return }
-        // Every line comes out equally loud.
-        let gain = min(4, 0.92 / loud)
-        for index in 0..<count { channel[index] = samples[start + index] * gain }
-        buffer.frameLength = AVAudioFrameCount(count)
+        for index in line.indices { channel[index] = line[index] }
+        buffer.frameLength = AVAudioFrameCount(line.count)
         format = made
-        lines[text] = Line(buffer: buffer, seconds: Double(count) / rate)
-        if isOn, !engine.isRunning || speaker.engine == nil { wake() }
+        lines[text] = Line(buffer: buffer, seconds: Double(line.count) / rate)
+        if isOn, isLoud, !engine.isRunning || speaker.engine == nil { wake() }
     }
 
     /// The pieces of one line, in the order they come.
@@ -269,6 +337,17 @@ final class Voice: @unchecked Sendable {
                 return nil
             }
         }
+    }
+
+    /// Whether this iPhone has only the simple voices it came with. They sound like a machine, and better ones are free.
+    static func isSimple() async -> Bool { await Task.detached { best()?.quality == .default }.value }
+
+    /// The voice in use, by its name.
+    static func name() async -> String {
+        await Task.detached {
+            guard let best = best() else { return "None" }
+            return "\(best.name), \(best.quality == .premium ? "premium" : best.quality == .enhanced ? "enhanced" : "simple")"
+        }.value
     }
 
     /// The best English voice on this iPhone. A better one the user downloads in the iPhone's own settings is used by itself.

@@ -7,6 +7,7 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var topic: SetupEditor.Topic?
     @State private var showsBackup = false
+    @State private var hasSimpleVoice = false
 
     var body: some View {
         if let state = model.state, let editor = model.editor {
@@ -27,6 +28,7 @@ struct SetupView: View {
             }
             .animated(.settle, value: topic)
             .animated(.settle, value: showsBackup)
+            .task { hasSimpleVoice = await Voice.isSimple() }
             #if DEBUG
                 .onAppear {
                     let words = ProcessInfo.processInfo.arguments
@@ -51,6 +53,11 @@ struct SetupView: View {
                 SwitchRow(symbol: "speaker.wave.2.fill", title: "Sounds", detail: "The end of a set, the last three seconds", isOn: state.settings.isSoundOff != true) {
                     model.setSounds(isOff: !$0)
                 }
+            }
+            if hasSimpleVoice, state.settings.isVoiceOff != true {
+                NoteCard(
+                    symbol: "waveform", tint: .steel, title: "A smoother voice is free",
+                    text: "This iPhone has only its simple voices. Open the Settings app, then Accessibility, Read & Speak, Voices, English. Download one marked Enhanced or Premium, and Völund uses it from the next session.")
             }
             Button { model.show(.workshop) } label: {
                 Text("Technical details").role(.small, .textQuiet).frame(maxWidth: .infinity, minHeight: Spacing.tapTarget).contentShape(.rect)

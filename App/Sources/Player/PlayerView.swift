@@ -443,6 +443,7 @@ private struct HeldView: View {
                                 player.setSounds(isOff: !$0)
                                 model.setSounds(isOff: !$0)
                             }
+                            QuietButton(title: "Figure missing? Show it again") { player.showTheFigureAgain() }
                             QuietButton(title: "Finish here") { isEnding = true }
                         }
                     }
