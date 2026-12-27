@@ -108,11 +108,16 @@ private struct StreakCard: View {
                 Text(page.streak.comeback ?? page.streak.detail).role(.body, .textQuiet)
             }
             if page.streak.total > 0 {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 7), spacing: Spacing.small) {
+                VStack(spacing: Spacing.small) {
+                    // A row of its own: in one lazy grid the letters and the first seven days would share their identities, and one of them stays empty.
                     if !typeSize.isAccessibilitySize {
-                        ForEach(page.days.prefix(7)) { Text(String($0.day.weekday.title.prefix(1))).role(.small, .textQuiet) }
+                        HStack(spacing: Spacing.small) {
+                            ForEach(page.days.prefix(7)) { Text(String($0.day.weekday.title.prefix(1))).role(.small, .textQuiet).frame(maxWidth: .infinity) }
+                        }
                     }
-                    ForEach(page.days) { DayBearing(day: $0) }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 7), spacing: Spacing.small) {
+                        ForEach(page.days) { DayBearing(day: $0) }
+                    }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Your days")
