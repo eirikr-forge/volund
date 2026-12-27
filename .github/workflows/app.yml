@@ -114,9 +114,11 @@ jobs:
             ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug SetupTests"
           list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
-            dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
+            dark | light) ;;
             figure)
-              tests light $(list only SetupTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug)
+              tests light $(list only FigureTests) ;;
+            everything)
+              tests light $(list only SetupTests FigureTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug)
               tests dark $(list only ${figure/ SetupTests/} ScreenTests/testInjurySheet ScreenTests/testLook) ;;
           esac
           echo "Findings that were let through, with the reason:"
