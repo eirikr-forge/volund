@@ -39,13 +39,6 @@ struct SetupView: View {
         }
     }
 
-    private var showsCoaches: Bool {
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-coaches") { return true }
-        #endif
-        return Recordings.areThere
-    }
-
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
         StepScreen(label: "Völund", title: "Setup", detail: "A change counts from your next session.") {
             ChoiceList {
@@ -61,7 +54,7 @@ struct SetupView: View {
                     model.setSounds(isOff: !$0)
                 }
             }
-            if state.settings.isVoiceOff != true, showsCoaches {
+            if state.settings.isVoiceOff != true, Recordings.areThere {
                 Text("Coach’s voice").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
                 ChoiceList {
                     ForEach(CoachVoice.allCases, id: \.self) { who in

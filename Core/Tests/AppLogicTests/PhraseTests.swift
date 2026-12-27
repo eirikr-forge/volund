@@ -8,7 +8,7 @@ struct PhraseTests {
     private static let library = Setup.engine.library
     private static let lines = Phrase.all(library)
     private static let known = Set(lines)
-    private static let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../App/Voices").standardizedFileURL
+    static let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../App/Voices").standardizedFileURL
 
     /// Whatever the sentences are made of, they are in the list.
     @Test func everySentenceIsInTheList() {
@@ -86,14 +86,14 @@ struct PhraseTests {
         #expect(try String(contentsOf: Self.folder.appending(path: "lines.txt"), encoding: .utf8) == Phrase.file(Self.library))
     }
 
-    /// One recording for each line and voice, and none too many. Until they are there, the iPhone speaks.
+    /// One recording for each line and voice, and none too many.
     @Test func everyLineIsRecordedByBoth() throws {
         let keys = Self.lines.map(Phrase.key)
         #expect(Set(keys).count == keys.count && keys.allSatisfy { (1...60).contains($0.count) }, "\(Dictionary(grouping: keys) { $0 }.filter { $1.count > 1 }.keys)")
-        let folders = CoachVoice.allCases.map { Self.folder.appending(path: $0.rawValue) }.filter { FileManager.default.fileExists(atPath: $0.path()) }
-        #expect(folders.isEmpty || folders.count == CoachVoice.allCases.count)
+        let folders = CoachVoice.allCases.map { Self.folder.appending(path: $0.rawValue) }.filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+        #expect(folders.count == CoachVoice.allCases.count)
         for folder in folders {
-            let files = Set(try FileManager.default.contentsOfDirectory(atPath: folder.path()))
+            let files = Set(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)))
             let wanted = Set(keys.map { "\($0).m4a" })
             #expect(wanted.subtracting(files).isEmpty, "not recorded in \(folder.lastPathComponent): \(wanted.subtracting(files).sorted().prefix(20))")
             #expect(files.subtracting(wanted).isEmpty, "not needed in \(folder.lastPathComponent): \(files.subtracting(wanted).sorted().prefix(20))")

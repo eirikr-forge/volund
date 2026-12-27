@@ -27,18 +27,20 @@ final class FigureStage {
         made = nil
     }
 
-    /// The same session goes on with a stage made from nothing, in a new view. For when the user says the figure is missing.
+    /// The same session goes on with a stage made from nothing. For when the user says the figure is missing.
     static func startAgain() {
         let words = "you asked for it"
-        // Asked twice in one session, so the same again would not help.
-        let isPlain = shared.care.repairs.contains(words) || Steel.isPlain
+        // Asked again in the same session, so the same again would not help.
+        let asked = shared.care.repairs.filter { $0 == words }.count
         shared.note("You asked for it")
         shared.care.repairs.append(words)
-        startOver(isPlain: isPlain)
+        startOver(isPlain: asked > 0 || Steel.isPlain, inNewView: asked > 1)
     }
 
-    /// - Parameter isPlain: the body is drawn as the floor is, in flat colours that need no light.
-    private static func startOver(isPlain: Bool) {
+    /// - Parameters:
+    ///   - isPlain: the body is drawn as the floor is, in flat colours that need no light.
+    ///   - inNewView: the view it is seen in has been filled anew without success, so that is replaced as well.
+    private static func startOver(isPlain: Bool, inNewView: Bool) {
         let old = shared
         renew()
         Steel.forget(isPlain: isPlain)
@@ -48,7 +50,7 @@ final class FigureStage {
         (new.care.drawn, new.care.fault, new.care.pictureAt) = (CACurrentMediaTime(), nil, CACurrentMediaTime() + Care.settling)
         // What did not work before is not tried first this time.
         new.failures = 1
-        FigureDoor.shared.number += 1
+        FigureDoor.shared.fill(inNewView: inNewView)
         Task { await new.prepare() }
     }
 
@@ -116,8 +118,8 @@ final class FigureStage {
 
     // MARK: Its place in a view
 
-    /// Every view gets a place and a camera of its own. A camera that has been in one view may show nothing in the next, and a view
-    /// that is still fading out must not take the figure with it.
+    /// Every time it comes into a view, it gets a place and a camera of its own. A camera that has been in one view may show nothing in
+    /// the next, and a view that is still fading out must not take the figure with it.
     fileprivate func enter() -> Entity {
         let place = Entity()
         renewCamera()
@@ -604,6 +606,8 @@ final class FigureStage {
         var pictureAt: Double?
         /// How often the body was not on it.
         var empty = 0
+        /// When that was, in the words of the notes.
+        var moment = "At the start"
         var repairs: [String] = []
         /// More than this does not help, and the session matters more.
         static let most = 5
@@ -637,7 +641,7 @@ final class FigureStage {
     }
 
     /// Called with every picture of a session. When the figure cannot be seen for a second, the reason is noted and put right: a
-    /// missing part is built again, and for everything else there is a new view with a new camera.
+    /// missing part is built again, and for everything else the figure comes into its view anew, with a new camera.
     /// - Parameter isOpen: nothing lies over the figure, so the picture on the screen can be looked at as well.
     /// - Returns: whether that took longer than one picture may.
     func lookAfterItself(isOpen: Bool) -> Bool {
@@ -651,6 +655,8 @@ final class FigureStage {
         // After a break, in which nothing was drawn, everything gets its time first.
         let isBreak = now - care.looked > 1.5
         care.looked = now
+        // A phone may take the picture's memory back while the app is away.
+        if isBreak, care.pictureAt == nil { (care.pictureAt, care.moment) = (now + Care.settling, "After a break") }
         // What has only just been built is not on the screen yet.
         if building != nil, let due = care.pictureAt { care.pictureAt = max(due, now + Care.drawing) }
         let sight = inSight
@@ -673,43 +679,46 @@ final class FigureStage {
     /// - Parameters:
     ///   - seen: what was on the screen, when that is how it was noticed.
     ///   - isPlain: the lit steel has been tried often enough.
-    private func putRight(_ fault: String, at now: Double, seen: FigureLook? = nil, isPlain: Bool = false) {
+    ///   - inNewView: so has the view.
+    private func putRight(_ fault: String, at now: Double, seen: FigureLook? = nil, isPlain: Bool = false, inNewView: Bool = false) {
         guard care.repairs.count < Care.most else { return }
         note("Put right by itself: \(fault)", seen)
+        let isAgain = care.repairs.contains(fault)
         care.repairs.append(fault)
-        (care.fault, care.pictureAt) = (nil, now + Care.settling)
+        (care.fault, care.pictureAt, care.moment) = (nil, now + Care.settling, "After that")
         if !isWhole {
             Task { await prepare() }
         } else if seen == nil {
-            FigureDoor.shared.number += 1
+            FigureDoor.shared.fill(inNewView: isAgain)
         } else {
-            // All is where it belongs, and still it is not seen: everything is made anew, and not only the view.
-            Self.startOver(isPlain: isPlain)
+            // All is where it belongs, and still it is not seen: everything is made anew.
+            Self.startOver(isPlain: isPlain, inNewView: inNewView)
         }
     }
 
-    /// Everything can be right and still nothing be seen. So once at the start, and once after a repair, the app looks at its own
-    /// screen.
+    /// Everything can be right and still nothing be seen. So once at the start, after a repair and after a break, the app looks at its
+    /// own screen.
     private func lookAtThePicture(_ now: Double) {
         care.pictureAt = nil
         let look = lookAtTheScreen()
         frames.pause()
-        let moment = care.repairs.isEmpty ? "At the start" : "After that"
         guard let look, look.finding != .figure else {
-            if look != nil { FigureDiaryFile.isBlind = false }
-            return note(moment, look)
+            if look != nil { FigureDiaryFile.canSee = true }
+            return note(care.moment, look)
         }
         care.empty += 1
+        // The third time, the view is a new one too. After that the session matters more.
+        let (isLast, inNewView) = (care.empty > 3, care.empty > 2)
         if look.finding == .onlyTheFloor {
             // A body that does not come out twice is drawn as the floor is, which does come out.
-            guard care.empty < 4 else { return note("\(moment), only the floor", look) }
-            putRight(care.empty == 1 ? "the body was not drawn" : "the steel was not drawn", at: now, seen: look, isPlain: care.empty > 1)
+            guard !isLast else { return note("\(care.moment), only the floor", look) }
+            putRight(care.empty == 1 ? "the body was not drawn" : "the steel was not drawn", at: now, seen: look, isPlain: care.empty > 1, inNewView: inNewView)
         } else {
-            // Where a new start brings nothing back, this iPhone leaves 3D out of a picture of its screen. That is remembered, so it is
-            // not tried in every session.
-            if care.empty > 2 { FigureDiaryFile.isBlind = true }
-            guard !FigureDiaryFile.isBlind else { return note("\(moment), nothing to be seen", look) }
-            putRight("nothing was to be seen", at: now, seen: look, isPlain: Steel.isPlain)
+            // An iPhone that has never shown the figure in a picture of its screen, not even after new starts, leaves 3D out of it. That
+            // is remembered, so it is not tried in every session. Where it was seen once, an empty view is an empty view.
+            if isLast, FigureDiaryFile.canSee == nil { FigureDiaryFile.canSee = false }
+            guard !isLast, FigureDiaryFile.canSee != false else { return note("\(care.moment), nothing to be seen", look) }
+            putRight("nothing was to be seen", at: now, seen: look, isPlain: Steel.isPlain, inNewView: inNewView)
         }
     }
 
@@ -753,7 +762,7 @@ final class FigureStage {
 /// The notes about the figure, kept until newer ones take their place.
 @MainActor
 enum FigureDiaryFile {
-    private static let (key, blind) = ("figure-diary", "figure-picture-blind")
+    private static let (key, sight) = ("figure-diary", "figure-picture")
 
     static func read() -> FigureDiary { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(FigureDiary.self, from: $0) } ?? FigureDiary() }
 
@@ -763,10 +772,10 @@ enum FigureDiaryFile {
         UserDefaults.standard.set(try? JSONEncoder().encode(diary), forKey: key)
     }
 
-    /// This iPhone does not show the figure in a picture of its own screen, or a new view did not bring it back.
-    static var isBlind: Bool {
-        get { UserDefaults.standard.bool(forKey: blind) }
-        set { UserDefaults.standard.set(newValue, forKey: blind) }
+    /// Whether this iPhone shows the figure in a picture of its own screen. Nil until that is known.
+    static var canSee: Bool? {
+        get { UserDefaults.standard.object(forKey: sight) as? Bool }
+        set { UserDefaults.standard.set(newValue, forKey: sight) }
     }
 }
 
@@ -810,31 +819,43 @@ enum Fault {
     #endif
 }
 
-/// Goes up when the figure needs a new view.
+/// The way of the figure into its view. A view that takes the place of another one in the middle of a session often stays empty, so
+/// the view is kept and filled anew. Only one that never opened, or that shows nothing whatever is in it, is replaced.
 @MainActor @Observable
 final class FigureDoor {
     static let shared = FigureDoor()
-    fileprivate(set) var number = 0
+    /// How often the view has been filled anew, and how often it has been replaced.
+    fileprivate(set) var (number, view) = (0, 0)
+    /// The last view that opened.
+    @ObservationIgnored fileprivate var opened = -1
+
+    fileprivate func fill(inNewView: Bool) {
+        number += 1
+        if inNewView || opened != view { view += 1 }
+    }
 }
 
 /// The view the figure is seen in. It fills the screen, and there is only ever one of it.
 struct FigureView: View {
-    /// Another stage, or another try, is another view: one that is already there never changes what it shows.
-    private struct Which: Hashable {
-        var stage: ObjectIdentifier
-        var number: Int
-    }
-
     var body: some View {
-        let number = FigureDoor.shared.number, stage = FigureStage.shared
-        FigurePlace(stage: stage).id(Which(stage: ObjectIdentifier(stage), number: number))
+        let door = FigureDoor.shared
+        FigurePlace(stage: .shared, number: door.number, view: door.view).id(door.view)
     }
 }
 
 private struct FigurePlace: View {
     let stage: FigureStage
-    @State private var watch: EventSubscription?
-    @State private var place: Entity?
+    let number: Int
+    let view: Int
+    @State private var held = Held()
+
+    /// What is in the view at this moment.
+    private final class Held {
+        var stage: FigureStage?
+        var number = 0
+        var place: Entity?
+        var watch: EventSubscription?
+    }
 
     var body: some View {
         RealityView { content in
@@ -846,18 +867,29 @@ private struct FigurePlace: View {
             await Fault.wait("-late-view")
             // It has been replaced in the meantime, and the figure belongs to the new one.
             guard !Task.isCancelled else { return }
-            let place = stage.enter()
-            content.add(place)
-            self.place = place
-            // RealityKit calls this on the main thread, but does not promise it. Counting pictures is not worth a crash.
-            watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage] _ in
-                if Thread.isMainThread { MainActor.assumeIsolated { stage.rendered() } }
-            }
+            fill(&content)
+            FigureDoor.shared.opened = view
+        } update: { content in
+            // Called for other reasons as well, and before the view has opened.
+            guard held.place != nil, held.stage !== stage || held.number != number else { return }
+            fill(&content)
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
-        .onDisappear { if let place { stage.leave(place) } }
+        .onDisappear { if let place = held.place { held.stage?.leave(place) } }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+
+    /// Whatever was in the view goes, and the figure comes in with a new camera.
+    private func fill(_ content: inout RealityViewCameraContent) {
+        if let old = held.place { content.remove(old) }
+        let place = stage.enter()
+        content.add(place)
+        (held.stage, held.number, held.place) = (stage, number, place)
+        // RealityKit calls this on the main thread, but does not promise it. Counting pictures is not worth a crash.
+        held.watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage] _ in
+            if Thread.isMainThread { MainActor.assumeIsolated { stage.rendered() } }
+        }
     }
 }
 

@@ -30,12 +30,33 @@ final class ScreenTests: XCTestCase {
     @MainActor func testSwap() throws { try check("player-held", sheet: true, isPlayer: true) }
     @MainActor func testFinish() throws { try check("finish", isAlwaysDark: true) }
     @MainActor func testMorning() throws { try check("morning") }
-    @MainActor func testSetup() throws { try check("setup", more: ["-coaches"]) }
+    @MainActor func testSetup() throws { try check("setup") }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
+
+    /// The coach has two voices: each can be heard and chosen, and this iPhone can open every line of both.
+    @MainActor func testVoices() {
+        continueAfterFailure = false
+        let app = open("setup", sheet: false, topic: nil, more: [], largeText: false)
+        for (who, other) in [("Woman", "Man"), ("Man", "Woman")] {
+            for name in ["Hear the \(who.lowercased())", who] {
+                XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 20), "\(name) is missing")
+                app.buttons[name].firstMatch.tap()
+            }
+            let chosen = NSPredicate(format: "label == %@ AND selected == true", who)
+            XCTAssertTrue(app.buttons.matching(chosen).firstMatch.waitForExistence(timeout: 10), "\(who) is not chosen")
+            XCTAssertFalse(app.buttons[other].firstMatch.isSelected)
+            // Long enough for the line to be heard to its end.
+            Thread.sleep(forTimeInterval: 3)
+            app.buttons["Technical details"].firstMatch.tap()
+            let all = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "(?s).*\(who), all [0-9]+ lines.*")).firstMatch
+            XCTAssertTrue(all.waitForExistence(timeout: 90), "\(who): not every line can be read")
+            app.buttons["Back"].firstMatch.tap()
+        }
+    }
 
     /// Pages whose audit never came to its end, in all tests of this run.
     @MainActor private static var unanswered = 0

@@ -399,8 +399,9 @@ final class Voice: @unchecked Sendable {
         await Task.detached {
             if Recordings.areThere, let library {
                 let lines = Phrase.all(library)
-                let missing = lines.filter { Recordings.url($0, who) == nil }.count
-                return "\(who.title), \(missing == 0 ? "all \(lines.count) lines" : "\(missing) of \(lines.count) lines missing")"
+                // Really opened, and not only looked for.
+                let missing = lines.filter { (Recordings.samples($0, who)?.samples.isEmpty ?? true) }.count
+                return "\(who.title), \(missing == 0 ? "all \(lines.count) lines" : "\(missing) of \(lines.count) lines cannot be read")"
             }
             guard let best = best() else { return "None" }
             return "\(best.name), \(best.quality == .premium ? "premium" : best.quality == .enhanced ? "enhanced" : "simple")"
