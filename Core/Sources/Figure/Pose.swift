@@ -8,6 +8,8 @@ public struct Frame: Hashable, Sendable {
     public init(_ place: Vec, _ rotation: Rotation = .none) { (self.place, self.rotation) = (place, rotation) }
     public func callAsFunction(_ point: Vec) -> Vec { place + rotation(point) }
     public var mirrored: Frame { Frame(place.mirrored, rotation.mirrored) }
+    /// Whether it is somewhere at all. A single broken number would put what stands there nowhere.
+    public var isUsable: Bool { [place.x, place.y, place.z, rotation.w, rotation.v.x, rotation.v.y, rotation.v.z].allSatisfy(\.isFinite) }
 }
 
 /// A point on the body that carries weight.

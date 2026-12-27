@@ -46,21 +46,33 @@ public struct FigureNote: Codable, Hashable, Identifiable, Sendable {
     /// Of the view, in points.
     public var width: Int
     public var height: Int
+    /// How long the building took, and whether the app left the screen in the middle of it.
+    public var buildSeconds: Double
+    public var wasLeft: Bool
+    /// How long the start of the session was held back for the figure.
+    public var waited: Double
+    /// A part of the body was given no place in this session.
+    public var hasBroken: Bool
 
     public var id: Date { date }
 
     public init(
-        date: Date, why: String, parts: Int, allParts: Int, isRoomReady: Bool, isInView: Bool, sinceDrawn: Double, inSight: Double?, picture: Double?, width: Int, height: Int
+        date: Date, why: String, parts: Int, allParts: Int, isRoomReady: Bool, isInView: Bool, sinceDrawn: Double, inSight: Double?, picture: Double?, width: Int, height: Int,
+        buildSeconds: Double = 0, wasLeft: Bool = false, waited: Double = 0, hasBroken: Bool = false
     ) {
         (self.date, self.why, self.parts, self.allParts, self.isRoomReady, self.isInView) = (date, why, parts, allParts, isRoomReady, isInView)
         (self.sinceDrawn, self.inSight, self.picture, self.width, self.height) = (sinceDrawn.isFinite ? sinceDrawn : -1, inSight, picture, width, height)
+        (self.buildSeconds, self.wasLeft, self.waited, self.hasBroken) = (buildSeconds, wasLeft, waited, hasBroken)
     }
 
     /// In plain words, short enough that a few of them fit one screenshot.
     public var words: String {
         func percent(_ share: Double) -> String { "\(Int((share * 100).rounded())) %" }
         return [
-            "\(parts) of \(allParts) parts built",
+            "\(parts) of \(allParts) parts built in \(String(format: "%.1f", buildSeconds)) s",
+            wasLeft ? "the app was left meanwhile" : nil,
+            waited > 0.05 ? "the start waited \(String(format: "%.1f", waited)) s" : nil,
+            hasBroken ? "a part had no place" : nil,
             isRoomReady ? "light and floor there" : "light or floor missing",
             isInView ? "in the view" : "not in the view",
             sinceDrawn < 0 || sinceDrawn > 999 ? "never drawn" : "drawn \(String(format: "%.1f", sinceDrawn)) s ago",

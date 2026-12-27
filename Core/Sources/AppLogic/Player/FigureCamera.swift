@@ -1,6 +1,10 @@
 import Figure
 import Foundation
 
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
+
 /// Where the camera stands for a shot, so that the figure fills its window on the screen and the rest of the view shows the forge
 /// round it.
 public struct FigureCamera: Sendable {
