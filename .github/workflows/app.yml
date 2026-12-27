@@ -155,4 +155,7 @@ jobs:
       - name: Test Core and AppLogic
         # Last, and only when all else passed: a failed build should show its log at once.
         if: ${{ inputs.part == 'light' }}
-        run: swift test -c release -Xswiftc -enable-testing --package-path Core
+        # The tool loses the end of its own words, so what it wrote down is counted.
+        run: |
+          swift test -c release -Xswiftc -enable-testing --package-path Core --xunit-output "$RUNNER_TEMP/tests.xml"
+          python3 .github/count_tests.py "$RUNNER_TEMP/tests-swift-testing.xml" Core/Tests

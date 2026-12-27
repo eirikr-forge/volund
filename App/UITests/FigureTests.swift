@@ -97,6 +97,9 @@ final class FigureTests: XCTestCase {
         XCTAssertGreaterThan(steel, 15, "NO FIGURE after the button, \(steel)")
         finish(app)
         writeDownTheNotes(app, "asked")
+        // The button alone brought it back, and the app had nothing to do after it.
+        let lost = NSPredicate(format: "label CONTAINS 'it had left the view'")
+        XCTAssertFalse(app.descendants(matching: .any).matching(lost).firstMatch.exists, "the button did not bring the figure back into its view")
         // The app finds the body where it has to be, so it would notice if it were not there.
         let good = NSPredicate(format: "label MATCHES %@", "(?s).*the screen shows (100|[6-9][0-9]) % of the body.*")
         XCTAssertTrue(app.descendants(matching: .any).matching(good).firstMatch.exists, "the app does not find the figure on its own screen")
@@ -154,7 +157,12 @@ final class FigureTests: XCTestCase {
         press("Pause", in: app)
         press("Finish here", in: app)
         press("Finish the session", in: app)
-        XCTAssertTrue(app.buttons["train"].waitForExistence(timeout: 20), "the home screen does not come back")
+        // On a slow Mac the first exercise is done by now, and then the end shows it before the home screen comes.
+        let (home, onward) = (app.buttons["train"], app.buttons["Continue"].firstMatch)
+        let late = Date.now + 20
+        while !home.exists, !onward.exists, Date.now < late { Thread.sleep(forTimeInterval: 0.3) }
+        if !home.exists, onward.exists { onward.tap() }
+        XCTAssertTrue(home.waitForExistence(timeout: 20), "the home screen does not come back")
     }
 
     /// How much of the place where a part of every figure stands is light steel, in thousandths. The ground, the floor and its
