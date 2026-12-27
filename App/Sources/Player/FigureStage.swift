@@ -86,6 +86,7 @@ final class FigureStage {
         let places = Dictionary(uniqueKeysWithValues: used.enumerated().map { ($0.element, UInt32($0.offset)) })
         var descriptor = descriptor(mesh, name)
         descriptor.materials = .perFace(mesh.zones.map { places[$0] ?? 0 })
+        await Fault.wait("-stuck-part")
         if Fault.losesPart() { return nil }
         guard let resource = try? await MeshResource(from: [descriptor]) else { return nil }
         let zones = used.map { Zone.all[Int($0)] }

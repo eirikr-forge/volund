@@ -4,7 +4,7 @@ import XCTest
 /// The figure stands there every time a session begins, whatever happened before. Each session is begun as a person does it: from
 /// the home screen, with the question about pain, and Start.
 final class FigureTests: XCTestCase {
-    private enum Way: String, CaseIterable {
+    private enum Way: Equatable, CustomStringConvertible {
         /// Start is pressed as soon as it can be.
         case quick
         /// To the music app and back, with the page open.
@@ -13,6 +13,19 @@ final class FigureTests: XCTestCase {
         case slow
         /// Back to the home screen, and in again at once.
         case twice
+        /// Off to the music app so many seconds after the page opened, while the figure may still be being built.
+        case gone(Double)
+
+        static let all: [Way] = [.quick, .away, .slow, .twice]
+        var description: String {
+            switch self {
+            case .quick: "quick"
+            case .away: "away"
+            case .slow: "slow"
+            case .twice: "twice"
+            case .gone(let seconds): "gone-\(Int(seconds * 10))"
+            }
+        }
     }
 
     /// The app as it is on a phone: with its own store, opened anew before every session, and with music playing in every other
@@ -23,7 +36,7 @@ final class FigureTests: XCTestCase {
         app.launch()
         if app.buttons["Begin"].waitForExistence(timeout: 20) { answerTheSetup(in: app) }
         let music = Music()
-        for (number, way) in (Way.allCases + Way.allCases).enumerated() {
+        for (number, way) in [Way.quick, .gone(0), .gone(0.3), .gone(0.8), .gone(1.5), .gone(3), .twice, .slow, .gone(0), .quick].enumerated() {
             app.terminate()
             if number % 2 == 1 { music.play() } else { music.stop() }
             app.launch()
@@ -40,28 +53,54 @@ final class FigureTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-screen", "home"]
         app.launch()
-        for way in Way.allCases {
+        for way in Way.all {
             try begin(app, way, "warm-\(way)")
             finish(app)
         }
         app.terminate()
     }
 
-    /// What can go wrong on a slower iPhone, brought about on purpose: the stage, its light or its view comes seconds late, or parts
-    /// cannot be built at the first try. The figure has to be there all the same, a little later.
+    /// What can go wrong on a slower iPhone, brought about on purpose: the stage, its light or its view comes seconds late, parts cannot
+    /// be built at the first try, or in the middle of it all the figure leaves its view, the camera looks past it, or nothing of it is
+    /// drawn. The figure has to be there all the same, a little later.
     @MainActor func testWhenSomethingGoesWrong() throws {
         continueAfterFailure = true
         for fault in FigureTests.faults {
             let app = XCUIApplication()
             app.launchArguments = ["-screen", "home"] + fault
             app.launch()
-            try begin(app, .quick, "fault\(fault.joined())", isLate: true)
+            try begin(app, .quick, "fault\(fault.joined(separator: "-"))", isLate: true)
             finish(app)
             app.terminate()
         }
     }
 
-    private static let faults = [["-late-stage", "7"], ["-late-room", "7"], ["-late-view", "7"], ["-lost-parts", "9"]]
+    private static let faults = [["-late-stage", "7"], ["-late-room", "7"], ["-late-view", "7"], ["-lost-parts", "9"], ["-lost-parts", "21"], ["-stuck-part", "600"], ["-lost-view", "1"], ["-astray", "1"], ["-unseen", "1"]]
+
+    /// The button for the day when it is missing all the same, and what the page with the technical details then says.
+    @MainActor func testTheFigureIsShownAgain() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "home"]
+        app.launch()
+        try begin(app, .quick, "asked-before")
+        press("Pause", in: app)
+        press("Figure missing? Show it again", in: app)
+        Thread.sleep(forTimeInterval: 1)
+        press("Resume", in: app)
+        Thread.sleep(forTimeInterval: 4)
+        let steel = try look(app, "figure-asked-after-dark")
+        XCTAssertGreaterThan(steel, 15, "NO FIGURE after the button, \(steel)")
+        finish(app)
+        press("Setup", in: app)
+        press("Technical details", in: app)
+        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'parts built'"))
+        XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 10), "there is no note about the figure")
+        for index in 0..<min(3, notes.count) { XCTContext.runActivity(named: "MEASURED note \(notes.element(boundBy: index).label)") { _ in } }
+        notes.firstMatch.swipeUp()
+        _ = try look(app, "figure-notes-dark")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'You asked for it'")).firstMatch.exists)
+    }
 
     // MARK: One session
 
@@ -75,9 +114,10 @@ final class FigureTests: XCTestCase {
             press("Back", in: app)
             press("train", in: app)
         case .away:
-            XCUIDevice.shared.press(.home)
-            Thread.sleep(forTimeInterval: 4)
-            app.activate()
+            leave(app)
+        case .gone(let seconds):
+            Thread.sleep(forTimeInterval: seconds)
+            leave(app)
         }
         answerNoPain(in: app)
         press("Start", in: app)
@@ -90,6 +130,12 @@ final class FigureTests: XCTestCase {
         XCTContext.runActivity(named: "MEASURED figure \(words)") { _ in }
         if !isLate { XCTAssertGreaterThan(early, 15, "NO FIGURE at first, \(words)") }
         XCTAssertGreaterThan(late, 15, "NO FIGURE, \(words)")
+    }
+
+    @MainActor private func leave(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        app.activate()
     }
 
     @MainActor private func finish(_ app: XCUIApplication) {
