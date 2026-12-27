@@ -33,11 +33,12 @@ public enum Sound: String, CaseIterable, Sendable {
         return wave.map(Float.init)
     }
 
+    /// Beside the words, which stand at `SpokenLine.loudness`.
     private var loudness: Double {
         switch self {
-        case .anvil: 0.7
-        case .tick: 0.3
-        case .work, .rest: 0.5
+        case .anvil: 0.56
+        case .tick: 0.24
+        case .work, .rest: 0.4
         }
     }
 

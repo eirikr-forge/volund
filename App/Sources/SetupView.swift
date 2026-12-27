@@ -7,6 +7,7 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var topic: SetupEditor.Topic?
     @State private var showsBackup = false
+    @State private var hasSimpleVoice = false
 
     var body: some View {
         if let state = model.state, let editor = model.editor {
@@ -27,6 +28,7 @@ struct SetupView: View {
             }
             .animated(.settle, value: topic)
             .animated(.settle, value: showsBackup)
+            .task { hasSimpleVoice = await Voice.isSimple() }
             #if DEBUG
                 .onAppear {
                     let words = ProcessInfo.processInfo.arguments
@@ -35,6 +37,13 @@ struct SetupView: View {
                 }
             #endif
         }
+    }
+
+    private var showsCoaches: Bool {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-coaches") { return true }
+        #endif
+        return Recordings.areThere
     }
 
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
@@ -52,12 +61,46 @@ struct SetupView: View {
                     model.setSounds(isOff: !$0)
                 }
             }
+            if state.settings.isVoiceOff != true, showsCoaches {
+                Text("Coach’s voice").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
+                ChoiceList {
+                    ForEach(CoachVoice.allCases, id: \.self) { who in
+                        CoachRow(who: who, isOn: who == state.settings.coach ?? .man) { model.setCoach(who) }
+                    }
+                }
+            }
+            if hasSimpleVoice, state.settings.isVoiceOff != true {
+                NoteCard(
+                    symbol: "waveform", tint: .steel, title: "A smoother voice is free",
+                    text: "This iPhone has only its simple voices. Open the Settings app, then Accessibility, Read & Speak, Voices, English. Download one marked Enhanced or Premium, and Völund uses it from the next session.")
+            }
             Button { model.show(.workshop) } label: {
                 Text("Technical details").role(.small, .textQuiet).frame(maxWidth: .infinity, minHeight: Spacing.tapTarget).contentShape(.rect)
             }
             .buttonStyle(PressedStyle())
         } footer: {
             MainButton(title: "Done") { model.show(.home) }
+        }
+    }
+}
+
+/// One of the two voices: a tap chooses it, and the button beside it lets it speak.
+private struct CoachRow: View {
+    let who: CoachVoice
+    let isOn: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.small) {
+            ForgedRow(title: who.title, isOn: isOn, action: choose)
+            Button { Voice.shared.hear(who) } label: {
+                Image(systemName: "play.fill").foregroundStyle(ColorToken.actionText.color)
+                    .frame(width: Spacing.tapTarget + Spacing.small, height: Spacing.tapTarget + Spacing.small)
+                    .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressedStyle())
+            .accessibilityLabel("Hear the \(who.title.lowercased())")
         }
     }
 }

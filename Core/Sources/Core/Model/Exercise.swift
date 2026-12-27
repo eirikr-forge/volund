@@ -21,7 +21,7 @@ public struct Tempo: Codable, Hashable, Sendable {
 
 /// Sets times an amount. For one-sided exercises the amount is per side.
 public struct Dose: Codable, Hashable, Sendable {
-    public enum Unit: String, Codable, Sendable {
+    public enum Unit: String, CaseIterable, Codable, Sendable {
         case reps, seconds, footContacts
     }
 

@@ -103,6 +103,9 @@ public struct RGB: Hashable, Sendable {
         blue = Double(hex & 0xFF) / 255
     }
 
+    /// Red, green and blue of a picture together, from 0 to 765.
+    public var light: Int { Int(((red + green + blue) * 255).rounded()) }
+
     /// From the amount of light, as a renderer counts it.
     public init(linear: SIMD3<Float>) {
         func value(_ light: Float) -> Double { pow(Double(min(max(light, 0), 1)), 1 / 2.2) }

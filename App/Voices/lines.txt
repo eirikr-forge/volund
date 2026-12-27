@@ -1,0 +1,1048 @@
+go	Go.
+rest	Rest.
+get-set	Get set.
+last-one	Last one.
+last-set	Last set.
+last-round	Last round.
+halfway	Halfway.
+10-seconds	10 seconds.	Ten seconds.
+each-side	Each side.
+next-set	Next set.
+next-round	Next round.
+that-was-the-last-one-well-done	That was the last one. Well done.
+1	1	One.
+2	2	Two.
+3	3	Three.
+4	4	Four.
+5	5	Five.
+6	6	Six.
+7	7	Seven.
+8	8	Eight.
+9	9	Nine.
+10	10	Ten.
+11	11	Eleven.
+12	12	Twelve.
+13	13	Thirteen.
+14	14	Fourteen.
+15	15	Fifteen.
+16	16	Sixteen.
+17	17	Seventeen.
+18	18	Eighteen.
+19	19	Nineteen.
+20	20	Twenty.
+21	21	Twenty-one.
+22	22	Twenty-two.
+23	23	Twenty-three.
+24	24	Twenty-four.
+25	25	Twenty-five.
+26	26	Twenty-six.
+27	27	Twenty-seven.
+28	28	Twenty-eight.
+29	29	Twenty-nine.
+30	30	Thirty.
+31	31	Thirty-one.
+32	32	Thirty-two.
+33	33	Thirty-three.
+34	34	Thirty-four.
+35	35	Thirty-five.
+36	36	Thirty-six.
+37	37	Thirty-seven.
+38	38	Thirty-eight.
+39	39	Thirty-nine.
+40	40	Forty.
+41	41	Forty-one.
+42	42	Forty-two.
+43	43	Forty-three.
+44	44	Forty-four.
+45	45	Forty-five.
+46	46	Forty-six.
+47	47	Forty-seven.
+48	48	Forty-eight.
+49	49	Forty-nine.
+50	50	Fifty.
+51	51	Fifty-one.
+52	52	Fifty-two.
+53	53	Fifty-three.
+54	54	Fifty-four.
+55	55	Fifty-five.
+56	56	Fifty-six.
+57	57	Fifty-seven.
+58	58	Fifty-eight.
+59	59	Fifty-nine.
+60	60	Sixty.
+61	61	Sixty-one.
+62	62	Sixty-two.
+63	63	Sixty-three.
+64	64	Sixty-four.
+65	65	Sixty-five.
+66	66	Sixty-six.
+67	67	Sixty-seven.
+68	68	Sixty-eight.
+69	69	Sixty-nine.
+70	70	Seventy.
+71	71	Seventy-one.
+72	72	Seventy-two.
+73	73	Seventy-three.
+74	74	Seventy-four.
+75	75	Seventy-five.
+76	76	Seventy-six.
+77	77	Seventy-seven.
+78	78	Seventy-eight.
+79	79	Seventy-nine.
+80	80	Eighty.
+81	81	Eighty-one.
+82	82	Eighty-two.
+83	83	Eighty-three.
+84	84	Eighty-four.
+85	85	Eighty-five.
+86	86	Eighty-six.
+87	87	Eighty-seven.
+88	88	Eighty-eight.
+89	89	Eighty-nine.
+90	90	Ninety.
+91	91	Ninety-one.
+92	92	Ninety-two.
+93	93	Ninety-three.
+94	94	Ninety-four.
+95	95	Ninety-five.
+96	96	Ninety-six.
+97	97	Ninety-seven.
+98	98	Ninety-eight.
+99	99	Ninety-nine.
+100	100	One hundred.
+120	120	One hundred twenty.
+150	150	One hundred fifty.
+200	200	Two hundred.
+250	250	Two hundred fifty.
+300	300	Three hundred.
+400	400	Four hundred.
+500	500	Five hundred.
+600	600	Six hundred.
+700	700	Seven hundred.
+800	800	Eight hundred.
+900	900	Nine hundred.
+1000	1000	One thousand.
+1500	1500	One thousand five hundred.
+2000	2000	Two thousand.
+2500	2500	Two thousand five hundred.
+3000	3000	Three thousand.
+switch-left-side	Switch. Left side.
+switch-right-side	Switch. Right side.
+round-1-of-2	Round 1 of 2.	Round one of two.
+station-1-of-2	Station 1 of 2.	Station one of two.
+station-2-of-2	Station 2 of 2.	Station two of two.
+round-1-of-3	Round 1 of 3.	Round one of three.
+station-1-of-3	Station 1 of 3.	Station one of three.
+set-2-of-3	Set 2 of 3.	Set two of three.
+round-2-of-3	Round 2 of 3.	Round two of three.
+station-2-of-3	Station 2 of 3.	Station two of three.
+station-3-of-3	Station 3 of 3.	Station three of three.
+round-1-of-4	Round 1 of 4.	Round one of four.
+station-1-of-4	Station 1 of 4.	Station one of four.
+set-2-of-4	Set 2 of 4.	Set two of four.
+round-2-of-4	Round 2 of 4.	Round two of four.
+station-2-of-4	Station 2 of 4.	Station two of four.
+set-3-of-4	Set 3 of 4.	Set three of four.
+round-3-of-4	Round 3 of 4.	Round three of four.
+station-3-of-4	Station 3 of 4.	Station three of four.
+station-4-of-4	Station 4 of 4.	Station four of four.
+round-1-of-5	Round 1 of 5.	Round one of five.
+station-1-of-5	Station 1 of 5.	Station one of five.
+set-2-of-5	Set 2 of 5.	Set two of five.
+round-2-of-5	Round 2 of 5.	Round two of five.
+station-2-of-5	Station 2 of 5.	Station two of five.
+set-3-of-5	Set 3 of 5.	Set three of five.
+round-3-of-5	Round 3 of 5.	Round three of five.
+station-3-of-5	Station 3 of 5.	Station three of five.
+set-4-of-5	Set 4 of 5.	Set four of five.
+round-4-of-5	Round 4 of 5.	Round four of five.
+station-4-of-5	Station 4 of 5.	Station four of five.
+station-5-of-5	Station 5 of 5.	Station five of five.
+round-1-of-6	Round 1 of 6.	Round one of six.
+station-1-of-6	Station 1 of 6.	Station one of six.
+set-2-of-6	Set 2 of 6.	Set two of six.
+round-2-of-6	Round 2 of 6.	Round two of six.
+station-2-of-6	Station 2 of 6.	Station two of six.
+set-3-of-6	Set 3 of 6.	Set three of six.
+round-3-of-6	Round 3 of 6.	Round three of six.
+station-3-of-6	Station 3 of 6.	Station three of six.
+set-4-of-6	Set 4 of 6.	Set four of six.
+round-4-of-6	Round 4 of 6.	Round four of six.
+station-4-of-6	Station 4 of 6.	Station four of six.
+set-5-of-6	Set 5 of 6.	Set five of six.
+round-5-of-6	Round 5 of 6.	Round five of six.
+station-5-of-6	Station 5 of 6.	Station five of six.
+station-6-of-6	Station 6 of 6.	Station six of six.
+round-1-of-7	Round 1 of 7.	Round one of seven.
+station-1-of-7	Station 1 of 7.	Station one of seven.
+set-2-of-7	Set 2 of 7.	Set two of seven.
+round-2-of-7	Round 2 of 7.	Round two of seven.
+station-2-of-7	Station 2 of 7.	Station two of seven.
+set-3-of-7	Set 3 of 7.	Set three of seven.
+round-3-of-7	Round 3 of 7.	Round three of seven.
+station-3-of-7	Station 3 of 7.	Station three of seven.
+set-4-of-7	Set 4 of 7.	Set four of seven.
+round-4-of-7	Round 4 of 7.	Round four of seven.
+station-4-of-7	Station 4 of 7.	Station four of seven.
+set-5-of-7	Set 5 of 7.	Set five of seven.
+round-5-of-7	Round 5 of 7.	Round five of seven.
+station-5-of-7	Station 5 of 7.	Station five of seven.
+set-6-of-7	Set 6 of 7.	Set six of seven.
+round-6-of-7	Round 6 of 7.	Round six of seven.
+station-6-of-7	Station 6 of 7.	Station six of seven.
+station-7-of-7	Station 7 of 7.	Station seven of seven.
+round-1-of-8	Round 1 of 8.	Round one of eight.
+station-1-of-8	Station 1 of 8.	Station one of eight.
+set-2-of-8	Set 2 of 8.	Set two of eight.
+round-2-of-8	Round 2 of 8.	Round two of eight.
+station-2-of-8	Station 2 of 8.	Station two of eight.
+set-3-of-8	Set 3 of 8.	Set three of eight.
+round-3-of-8	Round 3 of 8.	Round three of eight.
+station-3-of-8	Station 3 of 8.	Station three of eight.
+set-4-of-8	Set 4 of 8.	Set four of eight.
+round-4-of-8	Round 4 of 8.	Round four of eight.
+station-4-of-8	Station 4 of 8.	Station four of eight.
+set-5-of-8	Set 5 of 8.	Set five of eight.
+round-5-of-8	Round 5 of 8.	Round five of eight.
+station-5-of-8	Station 5 of 8.	Station five of eight.
+set-6-of-8	Set 6 of 8.	Set six of eight.
+round-6-of-8	Round 6 of 8.	Round six of eight.
+station-6-of-8	Station 6 of 8.	Station six of eight.
+set-7-of-8	Set 7 of 8.	Set seven of eight.
+round-7-of-8	Round 7 of 8.	Round seven of eight.
+station-7-of-8	Station 7 of 8.	Station seven of eight.
+station-8-of-8	Station 8 of 8.	Station eight of eight.
+round-1-of-9	Round 1 of 9.	Round one of nine.
+station-1-of-9	Station 1 of 9.	Station one of nine.
+set-2-of-9	Set 2 of 9.	Set two of nine.
+round-2-of-9	Round 2 of 9.	Round two of nine.
+station-2-of-9	Station 2 of 9.	Station two of nine.
+set-3-of-9	Set 3 of 9.	Set three of nine.
+round-3-of-9	Round 3 of 9.	Round three of nine.
+station-3-of-9	Station 3 of 9.	Station three of nine.
+set-4-of-9	Set 4 of 9.	Set four of nine.
+round-4-of-9	Round 4 of 9.	Round four of nine.
+station-4-of-9	Station 4 of 9.	Station four of nine.
+set-5-of-9	Set 5 of 9.	Set five of nine.
+round-5-of-9	Round 5 of 9.	Round five of nine.
+station-5-of-9	Station 5 of 9.	Station five of nine.
+set-6-of-9	Set 6 of 9.	Set six of nine.
+round-6-of-9	Round 6 of 9.	Round six of nine.
+station-6-of-9	Station 6 of 9.	Station six of nine.
+set-7-of-9	Set 7 of 9.	Set seven of nine.
+round-7-of-9	Round 7 of 9.	Round seven of nine.
+station-7-of-9	Station 7 of 9.	Station seven of nine.
+set-8-of-9	Set 8 of 9.	Set eight of nine.
+round-8-of-9	Round 8 of 9.	Round eight of nine.
+station-8-of-9	Station 8 of 9.	Station eight of nine.
+station-9-of-9	Station 9 of 9.	Station nine of nine.
+round-1-of-10	Round 1 of 10.	Round one of ten.
+station-1-of-10	Station 1 of 10.	Station one of ten.
+set-2-of-10	Set 2 of 10.	Set two of ten.
+round-2-of-10	Round 2 of 10.	Round two of ten.
+station-2-of-10	Station 2 of 10.	Station two of ten.
+set-3-of-10	Set 3 of 10.	Set three of ten.
+round-3-of-10	Round 3 of 10.	Round three of ten.
+station-3-of-10	Station 3 of 10.	Station three of ten.
+set-4-of-10	Set 4 of 10.	Set four of ten.
+round-4-of-10	Round 4 of 10.	Round four of ten.
+station-4-of-10	Station 4 of 10.	Station four of ten.
+set-5-of-10	Set 5 of 10.	Set five of ten.
+round-5-of-10	Round 5 of 10.	Round five of ten.
+station-5-of-10	Station 5 of 10.	Station five of ten.
+set-6-of-10	Set 6 of 10.	Set six of ten.
+round-6-of-10	Round 6 of 10.	Round six of ten.
+station-6-of-10	Station 6 of 10.	Station six of ten.
+set-7-of-10	Set 7 of 10.	Set seven of ten.
+round-7-of-10	Round 7 of 10.	Round seven of ten.
+station-7-of-10	Station 7 of 10.	Station seven of ten.
+set-8-of-10	Set 8 of 10.	Set eight of ten.
+round-8-of-10	Round 8 of 10.	Round eight of ten.
+station-8-of-10	Station 8 of 10.	Station eight of ten.
+set-9-of-10	Set 9 of 10.	Set nine of ten.
+round-9-of-10	Round 9 of 10.	Round nine of ten.
+station-9-of-10	Station 9 of 10.	Station nine of ten.
+station-10-of-10	Station 10 of 10.	Station ten of ten.
+round-1	Round 1.	Round one.
+set-2	Set 2.	Set two.
+round-2	Round 2.	Round two.
+set-3	Set 3.	Set three.
+round-3	Round 3.	Round three.
+set-4	Set 4.	Set four.
+round-4	Round 4.	Round four.
+set-5	Set 5.	Set five.
+round-5	Round 5.	Round five.
+set-6	Set 6.	Set six.
+round-6	Round 6.	Round six.
+set-7	Set 7.	Set seven.
+round-7	Round 7.	Round seven.
+set-8	Set 8.	Set eight.
+round-8	Round 8.	Round eight.
+set-9	Set 9.	Set nine.
+round-9	Round 9.	Round nine.
+set-10	Set 10.	Set ten.
+round-10	Round 10.	Round ten.
+set-11	Set 11.	Set eleven.
+round-11	Round 11.	Round eleven.
+set-12	Set 12.	Set twelve.
+round-12	Round 12.	Round twelve.
+set-13	Set 13.	Set thirteen.
+round-13	Round 13.	Round thirteen.
+set-14	Set 14.	Set fourteen.
+round-14	Round 14.	Round fourteen.
+set-15	Set 15.	Set fifteen.
+round-15	Round 15.	Round fifteen.
+set-16	Set 16.	Set sixteen.
+round-16	Round 16.	Round sixteen.
+set-17	Set 17.	Set seventeen.
+round-17	Round 17.	Round seventeen.
+set-18	Set 18.	Set eighteen.
+round-18	Round 18.	Round eighteen.
+set-19	Set 19.	Set nineteen.
+round-19	Round 19.	Round nineteen.
+set-20	Set 20.	Set twenty.
+round-20	Round 20.	Round twenty.
+set-21	Set 21.	Set twenty-one.
+round-21	Round 21.	Round twenty-one.
+set-22	Set 22.	Set twenty-two.
+round-22	Round 22.	Round twenty-two.
+set-23	Set 23.	Set twenty-three.
+round-23	Round 23.	Round twenty-three.
+set-24	Set 24.	Set twenty-four.
+round-24	Round 24.	Round twenty-four.
+set-25	Set 25.	Set twenty-five.
+round-25	Round 25.	Round twenty-five.
+set-26	Set 26.	Set twenty-six.
+round-26	Round 26.	Round twenty-six.
+set-27	Set 27.	Set twenty-seven.
+round-27	Round 27.	Round twenty-seven.
+set-28	Set 28.	Set twenty-eight.
+round-28	Round 28.	Round twenty-eight.
+set-29	Set 29.	Set twenty-nine.
+round-29	Round 29.	Round twenty-nine.
+set-30	Set 30.	Set thirty.
+round-30	Round 30.	Round thirty.
+round-1-of-1	Round 1 of 1.	Round one of one.
+on-from-rep-2	On from rep 2.	On from rep two.
+on-from-rep-3	On from rep 3.	On from rep three.
+on-from-rep-4	On from rep 4.	On from rep four.
+on-from-rep-5	On from rep 5.	On from rep five.
+on-from-rep-6	On from rep 6.	On from rep six.
+on-from-rep-7	On from rep 7.	On from rep seven.
+on-from-rep-8	On from rep 8.	On from rep eight.
+on-from-rep-9	On from rep 9.	On from rep nine.
+on-from-rep-10	On from rep 10.	On from rep ten.
+on-from-rep-11	On from rep 11.	On from rep eleven.
+on-from-rep-12	On from rep 12.	On from rep twelve.
+on-from-rep-13	On from rep 13.	On from rep thirteen.
+on-from-rep-14	On from rep 14.	On from rep fourteen.
+on-from-rep-15	On from rep 15.	On from rep fifteen.
+on-from-rep-16	On from rep 16.	On from rep sixteen.
+on-from-rep-17	On from rep 17.	On from rep seventeen.
+on-from-rep-18	On from rep 18.	On from rep eighteen.
+on-from-rep-19	On from rep 19.	On from rep nineteen.
+on-from-rep-20	On from rep 20.	On from rep twenty.
+on-from-rep-21	On from rep 21.	On from rep twenty-one.
+on-from-rep-22	On from rep 22.	On from rep twenty-two.
+on-from-rep-23	On from rep 23.	On from rep twenty-three.
+on-from-rep-24	On from rep 24.	On from rep twenty-four.
+on-from-rep-25	On from rep 25.	On from rep twenty-five.
+on-from-rep-26	On from rep 26.	On from rep twenty-six.
+on-from-rep-27	On from rep 27.	On from rep twenty-seven.
+on-from-rep-28	On from rep 28.	On from rep twenty-eight.
+on-from-rep-29	On from rep 29.	On from rep twenty-nine.
+on-from-rep-30	On from rep 30.	On from rep thirty.
+1-rep	1 rep.	One rep.
+2-reps	2 reps.	Two reps.
+3-reps	3 reps.	Three reps.
+4-reps	4 reps.	Four reps.
+5-reps	5 reps.	Five reps.
+6-reps	6 reps.	Six reps.
+7-reps	7 reps.	Seven reps.
+8-reps	8 reps.	Eight reps.
+9-reps	9 reps.	Nine reps.
+10-reps	10 reps.	Ten reps.
+11-reps	11 reps.	Eleven reps.
+12-reps	12 reps.	Twelve reps.
+13-reps	13 reps.	Thirteen reps.
+14-reps	14 reps.	Fourteen reps.
+15-reps	15 reps.	Fifteen reps.
+16-reps	16 reps.	Sixteen reps.
+17-reps	17 reps.	Seventeen reps.
+18-reps	18 reps.	Eighteen reps.
+19-reps	19 reps.	Nineteen reps.
+20-reps	20 reps.	Twenty reps.
+21-reps	21 reps.	Twenty-one reps.
+22-reps	22 reps.	Twenty-two reps.
+23-reps	23 reps.	Twenty-three reps.
+24-reps	24 reps.	Twenty-four reps.
+25-reps	25 reps.	Twenty-five reps.
+26-reps	26 reps.	Twenty-six reps.
+27-reps	27 reps.	Twenty-seven reps.
+28-reps	28 reps.	Twenty-eight reps.
+29-reps	29 reps.	Twenty-nine reps.
+30-reps	30 reps.	Thirty reps.
+35-reps	35 reps.	Thirty-five reps.
+40-reps	40 reps.	Forty reps.
+45-reps	45 reps.	Forty-five reps.
+50-reps	50 reps.	Fifty reps.
+55-reps	55 reps.	Fifty-five reps.
+60-reps	60 reps.	Sixty reps.
+65-reps	65 reps.	Sixty-five reps.
+70-reps	70 reps.	Seventy reps.
+75-reps	75 reps.	Seventy-five reps.
+80-reps	80 reps.	Eighty reps.
+85-reps	85 reps.	Eighty-five reps.
+90-reps	90 reps.	Ninety reps.
+95-reps	95 reps.	Ninety-five reps.
+100-reps	100 reps.	One hundred reps.
+about-30-reps	About 30 reps.	About thirty reps.
+about-35-reps	About 35 reps.	About thirty-five reps.
+about-40-reps	About 40 reps.	About forty reps.
+about-45-reps	About 45 reps.	About forty-five reps.
+about-50-reps	About 50 reps.	About fifty reps.
+about-55-reps	About 55 reps.	About fifty-five reps.
+about-60-reps	About 60 reps.	About sixty reps.
+about-65-reps	About 65 reps.	About sixty-five reps.
+about-70-reps	About 70 reps.	About seventy reps.
+about-75-reps	About 75 reps.	About seventy-five reps.
+about-80-reps	About 80 reps.	About eighty reps.
+about-85-reps	About 85 reps.	About eighty-five reps.
+about-90-reps	About 90 reps.	About ninety reps.
+about-95-reps	About 95 reps.	About ninety-five reps.
+about-100-reps	About 100 reps.	About one hundred reps.
+5-seconds	5 seconds.	Five seconds.
+15-seconds	15 seconds.	Fifteen seconds.
+20-seconds	20 seconds.	Twenty seconds.
+25-seconds	25 seconds.	Twenty-five seconds.
+30-seconds	30 seconds.	Thirty seconds.
+35-seconds	35 seconds.	Thirty-five seconds.
+40-seconds	40 seconds.	Forty seconds.
+45-seconds	45 seconds.	Forty-five seconds.
+50-seconds	50 seconds.	Fifty seconds.
+55-seconds	55 seconds.	Fifty-five seconds.
+60-seconds	60 seconds.	Sixty seconds.
+65-seconds	65 seconds.	Sixty-five seconds.
+70-seconds	70 seconds.	Seventy seconds.
+75-seconds	75 seconds.	Seventy-five seconds.
+80-seconds	80 seconds.	Eighty seconds.
+85-seconds	85 seconds.	Eighty-five seconds.
+90-seconds	90 seconds.	Ninety seconds.
+2-minutes	2 minutes.	Two minutes.
+3-minutes	3 minutes.	Three minutes.
+4-minutes	4 minutes.	Four minutes.
+5-minutes	5 minutes.	Five minutes.
+6-minutes	6 minutes.	Six minutes.
+7-minutes	7 minutes.	Seven minutes.
+8-minutes	8 minutes.	Eight minutes.
+9-minutes	9 minutes.	Nine minutes.
+10-minutes	10 minutes.	Ten minutes.
+about-5-seconds	About 5 seconds.	About five seconds.
+about-10-seconds	About 10 seconds.	About ten seconds.
+about-15-seconds	About 15 seconds.	About fifteen seconds.
+about-20-seconds	About 20 seconds.	About twenty seconds.
+about-25-seconds	About 25 seconds.	About twenty-five seconds.
+about-30-seconds	About 30 seconds.	About thirty seconds.
+about-35-seconds	About 35 seconds.	About thirty-five seconds.
+about-40-seconds	About 40 seconds.	About forty seconds.
+about-45-seconds	About 45 seconds.	About forty-five seconds.
+about-50-seconds	About 50 seconds.	About fifty seconds.
+about-55-seconds	About 55 seconds.	About fifty-five seconds.
+about-60-seconds	About 60 seconds.	About sixty seconds.
+about-65-seconds	About 65 seconds.	About sixty-five seconds.
+about-70-seconds	About 70 seconds.	About seventy seconds.
+about-75-seconds	About 75 seconds.	About seventy-five seconds.
+about-80-seconds	About 80 seconds.	About eighty seconds.
+about-85-seconds	About 85 seconds.	About eighty-five seconds.
+about-90-seconds	About 90 seconds.	About ninety seconds.
+about-2-minutes	About 2 minutes.	About two minutes.
+about-3-minutes	About 3 minutes.	About three minutes.
+about-4-minutes	About 4 minutes.	About four minutes.
+about-5-minutes	About 5 minutes.	About five minutes.
+about-6-minutes	About 6 minutes.	About six minutes.
+about-7-minutes	About 7 minutes.	About seven minutes.
+about-8-minutes	About 8 minutes.	About eight minutes.
+about-9-minutes	About 9 minutes.	About nine minutes.
+about-10-minutes	About 10 minutes.	About ten minutes.
+1-landing	1 landing.	One landing.
+2-landings	2 landings.	Two landings.
+3-landings	3 landings.	Three landings.
+4-landings	4 landings.	Four landings.
+5-landings	5 landings.	Five landings.
+6-landings	6 landings.	Six landings.
+7-landings	7 landings.	Seven landings.
+8-landings	8 landings.	Eight landings.
+9-landings	9 landings.	Nine landings.
+10-landings	10 landings.	Ten landings.
+11-landings	11 landings.	Eleven landings.
+12-landings	12 landings.	Twelve landings.
+13-landings	13 landings.	Thirteen landings.
+14-landings	14 landings.	Fourteen landings.
+15-landings	15 landings.	Fifteen landings.
+16-landings	16 landings.	Sixteen landings.
+17-landings	17 landings.	Seventeen landings.
+18-landings	18 landings.	Eighteen landings.
+19-landings	19 landings.	Nineteen landings.
+20-landings	20 landings.	Twenty landings.
+21-landings	21 landings.	Twenty-one landings.
+22-landings	22 landings.	Twenty-two landings.
+23-landings	23 landings.	Twenty-three landings.
+24-landings	24 landings.	Twenty-four landings.
+25-landings	25 landings.	Twenty-five landings.
+26-landings	26 landings.	Twenty-six landings.
+27-landings	27 landings.	Twenty-seven landings.
+28-landings	28 landings.	Twenty-eight landings.
+29-landings	29 landings.	Twenty-nine landings.
+30-landings	30 landings.	Thirty landings.
+35-landings	35 landings.	Thirty-five landings.
+40-landings	40 landings.	Forty landings.
+45-landings	45 landings.	Forty-five landings.
+50-landings	50 landings.	Fifty landings.
+55-landings	55 landings.	Fifty-five landings.
+60-landings	60 landings.	Sixty landings.
+65-landings	65 landings.	Sixty-five landings.
+70-landings	70 landings.	Seventy landings.
+75-landings	75 landings.	Seventy-five landings.
+80-landings	80 landings.	Eighty landings.
+85-landings	85 landings.	Eighty-five landings.
+90-landings	90 landings.	Ninety landings.
+95-landings	95 landings.	Ninety-five landings.
+100-landings	100 landings.	One hundred landings.
+120-landings	120 landings.	One hundred twenty landings.
+150-landings	150 landings.	One hundred fifty landings.
+200-landings	200 landings.	Two hundred landings.
+250-landings	250 landings.	Two hundred fifty landings.
+300-landings	300 landings.	Three hundred landings.
+400-landings	400 landings.	Four hundred landings.
+500-landings	500 landings.	Five hundred landings.
+600-landings	600 landings.	Six hundred landings.
+700-landings	700 landings.	Seven hundred landings.
+800-landings	800 landings.	Eight hundred landings.
+900-landings	900 landings.	Nine hundred landings.
+1000-landings	1000 landings.	One thousand landings.
+1500-landings	1500 landings.	One thousand five hundred landings.
+2000-landings	2000 landings.	Two thousand landings.
+2500-landings	2500 landings.	Two thousand five hundred landings.
+3000-landings	3000 landings.	Three thousand landings.
+about-30-landings	About 30 landings.	About thirty landings.
+about-35-landings	About 35 landings.	About thirty-five landings.
+about-40-landings	About 40 landings.	About forty landings.
+about-45-landings	About 45 landings.	About forty-five landings.
+about-50-landings	About 50 landings.	About fifty landings.
+about-55-landings	About 55 landings.	About fifty-five landings.
+about-60-landings	About 60 landings.	About sixty landings.
+about-65-landings	About 65 landings.	About sixty-five landings.
+about-70-landings	About 70 landings.	About seventy landings.
+about-75-landings	About 75 landings.	About seventy-five landings.
+about-80-landings	About 80 landings.	About eighty landings.
+about-85-landings	About 85 landings.	About eighty-five landings.
+about-90-landings	About 90 landings.	About ninety landings.
+about-95-landings	About 95 landings.	About ninety-five landings.
+about-100-landings	About 100 landings.	About one hundred landings.
+about-120-landings	About 120 landings.	About one hundred twenty landings.
+about-150-landings	About 150 landings.	About one hundred fifty landings.
+about-200-landings	About 200 landings.	About two hundred landings.
+about-250-landings	About 250 landings.	About two hundred fifty landings.
+about-300-landings	About 300 landings.	About three hundred landings.
+about-400-landings	About 400 landings.	About four hundred landings.
+about-500-landings	About 500 landings.	About five hundred landings.
+about-600-landings	About 600 landings.	About six hundred landings.
+about-700-landings	About 700 landings.	About seven hundred landings.
+about-800-landings	About 800 landings.	About eight hundred landings.
+about-900-landings	About 900 landings.	About nine hundred landings.
+about-1000-landings	About 1000 landings.	About one thousand landings.
+about-1500-landings	About 1500 landings.	About one thousand five hundred landings.
+about-2000-landings	About 2000 landings.	About two thousand landings.
+about-2500-landings	About 2500 landings.	About two thousand five hundred landings.
+about-3000-landings	About 3000 landings.	About three thousand landings.
+first-ankle-rocks-knee-to-wall	First: Ankle Rocks, Knee to Wall.
+next-ankle-rocks-knee-to-wall	Next: Ankle Rocks, Knee to Wall.
+heel-stays-down	Heel stays down.
+drive-your-knee-over-your-second-toe	Drive your knee over your second toe.
+pause-at-the-front-then-return	Pause at the front, then return.
+first-backward-walking	First: Backward Walking.
+next-backward-walking	Next: Backward Walking.
+reach-back-land-on-your-toes	Reach back, land on your toes.
+roll-down-through-the-whole-foot	Roll down through the whole foot.
+stay-tall-and-take-even-steps	Stay tall and take even steps.
+first-band-pull-apart	First: Band Pull-Apart.
+next-band-pull-apart	Next: Band Pull-Apart.
+arms-straight-out-in-front-of-you	Arms straight out in front of you.
+pull-the-band-to-your-chest	Pull the band to your chest.
+shoulders-stay-away-from-your-ears	Shoulders stay away from your ears.
+first-band-row	First: Band Row.
+next-band-row	Next: Band Row.
+stand-tall-band-in-front	Stand tall, band in front.
+pull-your-elbows-to-your-back-pockets	Pull your elbows to your back pockets.
+pause-then-return-slowly	Pause, then return slowly.
+first-banded-eversion	First: Banded Eversion.
+next-banded-eversion	Next: Banded Eversion.
+band-around-the-outside-of-your-foot	Band around the outside of your foot.
+turn-the-sole-outward-knee-still	Turn the sole outward, knee still.
+return-slowly-do-not-let-it-snap	Return slowly, do not let it snap.
+first-banded-inversion	First: Banded Inversion.
+next-banded-inversion	Next: Banded Inversion.
+band-around-the-inside-of-your-foot	Band around the inside of your foot.
+turn-the-sole-inward-knee-still	Turn the sole inward, knee still.
+stop-at-a-comfortable-range	Stop at a comfortable range.
+return-slowly	Return slowly.
+first-bear-crawl	First: Bear Crawl.
+next-bear-crawl	Next: Bear Crawl.
+knees-stay-just-off-the-floor	Knees stay just off the floor.
+move-opposite-hand-and-foot	Move opposite hand and foot.
+small-steps-quiet-hips	Small steps, quiet hips.
+first-bear-hold	First: Bear Hold.
+next-bear-hold	Next: Bear Hold.
+hands-under-shoulders-knees-under-hips	Hands under shoulders, knees under hips.
+lift-your-knees-just-off-the-floor	Lift your knees just off the floor.
+back-flat-keep-breathing	Back flat, keep breathing.
+first-bird-dog	First: Bird Dog.
+next-bird-dog	Next: Bird Dog.
+reach-long-do-not-reach-high	Reach long, do not reach high.
+hips-stay-level	Hips stay level.
+first-box-jump-step-down	First: Box Jump, Step Down.
+next-box-jump-step-down	Next: Box Jump, Step Down.
+swing-jump-land-quietly-on-the-step	Swing, jump, land quietly on the step.
+stand-up-fully	Stand up fully.
+step-down-one-foot-at-a-time	Step down one foot at a time.
+first-squat-to-high-seat	First: Squat to High Seat.
+next-squat-to-high-seat	Next: Squat to High Seat.
+sit-back-to-a-high-seat	Sit back to a high seat.
+touch-it-lightly-do-not-drop	Touch it lightly, do not drop.
+knees-in-line-with-your-toes	Knees in line with your toes.
+first-broad-jump	First: Broad Jump.
+next-broad-jump	Next: Broad Jump.
+load-your-hips-and-throw-your-arms	Load your hips and throw your arms.
+jump-forward-land-on-both-feet	Jump forward, land on both feet.
+stick-it-for-two-seconds	Stick it for two seconds.
+first-cat-cow	First: Cat-Cow.
+next-cat-cow	Next: Cat-Cow.
+hands-under-your-shoulders	Hands under your shoulders.
+round-up-slowly-one-bone-at-a-time	Round up slowly, one bone at a time.
+then-open-your-chest	Then open your chest.
+first-copenhagen-plank-short-lever	First: Copenhagen Plank, Short Lever.
+next-copenhagen-plank-short-lever	Next: Copenhagen Plank, Short Lever.
+top-knee-on-the-step-elbow-under-shoulder	Top knee on the step, elbow under shoulder.
+squeeze-the-top-leg-down	Squeeze the top leg down.
+lift-your-hips-level	Lift your hips level.
+first-couch-stretch	First: Couch Stretch.
+next-couch-stretch	Next: Couch Stretch.
+back-shin-up-against-the-wall	Back shin up against the wall.
+squeeze-your-glute-first	Squeeze your glute first.
+then-bring-your-chest-tall	Then bring your chest tall.
+breathe-slowly	Breathe slowly.
+first-dead-bug	First: Dead Bug.
+next-dead-bug	Next: Dead Bug.
+lower-back-pressed-into-the-floor	Lower back pressed into the floor.
+opposite-arm-and-leg-reach-away	Opposite arm and leg reach away.
+breathe-out-as-you-reach	Breathe out as you reach.
+first-depth-drop-to-stick	First: Depth Drop to Stick.
+next-depth-drop-to-stick	Next: Depth Drop to Stick.
+step-off-do-not-jump-off	Step off, do not jump off.
+land-on-both-feet-quiet-and-strong	Land on both feet, quiet and strong.
+freeze-for-two-seconds	Freeze for two seconds.
+first-double-leg-calf-raise	First: Double-Leg Calf Raise.
+next-double-leg-calf-raise	Next: Double-Leg Calf Raise.
+fingertips-on-the-wall	Fingertips on the wall.
+rise-over-your-big-toes	Rise over your big toes.
+pause-at-the-top-then-lower-slowly	Pause at the top, then lower slowly.
+first-one-arm-floor-press	First: One-Arm Floor Press.
+next-one-arm-floor-press	Next: One-Arm Floor Press.
+lie-down-knees-bent-feet-flat	Lie down, knees bent, feet flat.
+lower-until-your-arm-touches-the-floor	Lower until your arm touches the floor.
+press-up-wrist-over-elbow	Press up, wrist over elbow.
+first-kickstand-hinge-one-dumbbell	First: Kickstand Hinge, One Dumbbell.
+next-kickstand-hinge-one-dumbbell	Next: Kickstand Hinge, One Dumbbell.
+back-toes-rest-lightly-front-leg-works	Back toes rest lightly, front leg works.
+hips-go-back-and-stay-level	Hips go back and stay level.
+push-the-floor-away-to-stand	Push the floor away to stand.
+first-half-kneeling-one-arm-press	First: Half-Kneeling One-Arm Press.
+next-half-kneeling-one-arm-press	Next: Half-Kneeling One-Arm Press.
+squeeze-the-glute-of-the-kneeling-leg	Squeeze the glute of the kneeling leg.
+press-up-arm-close-to-your-ear	Press up, arm close to your ear.
+ribs-stay-down	Ribs stay down.
+first-dumbbell-hinge	First: Dumbbell Hinge.
+next-dumbbell-hinge	Next: Dumbbell Hinge.
+push-your-hips-back-soft-knees	Push your hips back, soft knees.
+keep-the-dumbbell-close-to-your-legs	Keep the dumbbell close to your legs.
+long-back-from-head-to-hips	Long back from head to hips.
+first-one-arm-dumbbell-row	First: One-Arm Dumbbell Row.
+next-one-arm-dumbbell-row	Next: One-Arm Dumbbell Row.
+lean-on-a-firm-seat-back-flat	Lean on a firm seat, back flat.
+pull-your-elbow-toward-your-hip	Pull your elbow toward your hip.
+lower-the-dumbbell-slowly	Lower the dumbbell slowly.
+first-split-squat-one-dumbbell	First: Split Squat, One Dumbbell.
+next-split-squat-one-dumbbell	Next: Split Squat, One Dumbbell.
+hold-the-dumbbell-at-your-chest	Hold the dumbbell at your chest.
+down-slowly-pause-at-the-bottom	Down slowly, pause at the bottom.
+knee-tracks-over-your-second-toe	Knee tracks over your second toe.
+first-fast-hands-straight-punches	First: Fast Hands, Straight Punches.
+next-fast-hands-straight-punches	Next: Fast Hands, Straight Punches.
+stand-firm-knees-soft	Stand firm, knees soft.
+quick-straight-punches-at-chest-height	Quick straight punches at chest height.
+hands-come-back-to-your-chin	Hands come back to your chin.
+first-fast-step-up	First: Fast Step-Up.
+next-fast-step-up	Next: Fast Step-Up.
+whole-foot-on-the-step	Whole foot on the step.
+up-up-down-down-steady-beat	Up, up, down, down, steady beat.
+change-the-leading-leg-halfway	Change the leading leg halfway.
+first-glute-bridge	First: Glute Bridge.
+next-glute-bridge	Next: Glute Bridge.
+heels-close-ribs-down	Heels close, ribs down.
+push-through-your-heels	Push through your heels.
+squeeze-at-the-top-for-two	Squeeze at the top for two.
+first-goblet-squat-one-dumbbell	First: Goblet Squat, One Dumbbell.
+next-goblet-squat-one-dumbbell	Next: Goblet Squat, One Dumbbell.
+hold-the-dumbbell-close-to-your-chest	Hold the dumbbell close to your chest.
+sit-down-between-your-hips	Sit down between your hips.
+heels-stay-heavy-on-the-floor	Heels stay heavy on the floor.
+first-half-kneeling-hip-stretch	First: Half-Kneeling Hip Stretch.
+next-half-kneeling-hip-stretch	Next: Half-Kneeling Hip Stretch.
+tuck-your-hips-under	Tuck your hips under.
+squeeze-the-back-glute	Squeeze the back glute.
+shift-forward-a-little	Shift forward a little.
+first-heel-elevated-step-up-knee-forward	First: Heel-Elevated Step-Up, Knee Forward.
+next-heel-elevated-step-up-knee-forward	Next: Heel-Elevated Step-Up, Knee Forward.
+heel-raised-chest-tall	Heel raised, chest tall.
+let-the-knee-travel-forward	Let the knee travel forward.
+lower-for-three-tap-the-heel-lightly	Lower for three, tap the heel lightly.
+first-heel-walk	First: Heel Walk.
+next-heel-walk	Next: Heel Walk.
+toes-high-weight-on-your-heels	Toes high, weight on your heels.
+small-quiet-steps	Small, quiet steps.
+stand-tall	Stand tall.
+first-ninety-ninety-hip-switches	First: Ninety-Ninety Hip Switches.
+next-ninety-ninety-hip-switches	Next: Ninety-Ninety Hip Switches.
+sit-tall-feet-wide	Sit tall, feet wide.
+turn-both-knees-to-one-side	Turn both knees to one side.
+move-from-your-hips-slowly	Move from your hips, slowly.
+first-hip-thrust	First: Hip Thrust.
+next-hip-thrust	Next: Hip Thrust.
+upper-back-on-the-edge-of-the-step	Upper back on the edge of the step.
+chin-tucked-ribs-down	Chin tucked, ribs down.
+lift-until-your-hips-are-level	Lift until your hips are level.
+first-hollow-hold	First: Hollow Hold.
+next-hollow-hold	Next: Hollow Hold.
+lower-back-glued-to-the-floor	Lower back glued to the floor.
+ribs-down-legs-long	Ribs down, legs long.
+raise-your-legs-if-your-back-lifts	Raise your legs if your back lifts.
+first-incline-push-up	First: Incline Push-Up.
+next-incline-push-up	Next: Incline Push-Up.
+hands-on-the-step-body-straight	Hands on the step, body straight.
+chest-to-the-edge	Chest to the edge.
+push-the-step-away	Push the step away.
+first-inverted-row	First: Inverted Row.
+next-inverted-row	Next: Inverted Row.
+bar-at-hip-height-body-straight	Bar at hip height, body straight.
+pull-your-chest-to-the-bar	Pull your chest to the bar.
+lower-for-three	Lower for three.
+first-ankle-press-out-against-wall	First: Ankle Press-Out, Against Wall.
+next-ankle-press-out-against-wall	Next: Ankle Press-Out, Against Wall.
+sit-with-the-outside-of-your-foot-on-the-wall	Sit with the outside of your foot on the wall.
+press-out-gently-foot-stays-still	Press out gently, foot stays still.
+build-up-the-pressure-keep-breathing	Build up the pressure, keep breathing.
+first-jefferson-curl-bodyweight	First: Jefferson Curl, Bodyweight.
+next-jefferson-curl-bodyweight	Next: Jefferson Curl, Bodyweight.
+chin-first-then-roll-down-slowly	Chin first, then roll down slowly.
+let-your-arms-hang	Let your arms hang.
+roll-back-up-from-the-bottom	Roll back up from the bottom.
+no-weight-no-bouncing	No weight, no bouncing.
+first-quick-quarter-squat-with-arm-swing	First: Quick Quarter Squat with Arm Swing.
+next-quick-quarter-squat-with-arm-swing	Next: Quick Quarter Squat with Arm Swing.
+heels-stay-on-the-floor	Heels stay on the floor.
+swing-your-arms-and-stand-up-fast	Swing your arms and stand up fast.
+finish-tall-with-tight-glutes	Finish tall with tight glutes.
+first-jumping-jack	First: Jumping Jack.
+next-jumping-jack	Next: Jumping Jack.
+small-quiet-jumps	Small, quiet jumps.
+land-on-the-balls-of-your-feet	Land on the balls of your feet.
+knees-soft-every-time	Knees soft every time.
+first-kickstand-hinge	First: Kickstand Hinge.
+next-kickstand-hinge	Next: Kickstand Hinge.
+back-toes-rest-lightly-on-the-floor	Back toes rest lightly on the floor.
+push-your-hips-straight-back	Push your hips straight back.
+long-spine-soft-front-knee	Long spine, soft front knee.
+first-knee-drive-hand-on-wall	First: Knee Drive, Hand on Wall.
+next-knee-drive-hand-on-wall	Next: Knee Drive, Hand on Wall.
+one-hand-on-the-wall-stand-tall	One hand on the wall, stand tall.
+drive-one-knee-up-then-the-other	Drive one knee up, then the other.
+set-each-foot-down-softly	Set each foot down softly.
+first-side-steps-band	First: Side Steps, Band.
+next-side-steps-band	Next: Side Steps, Band.
+band-above-your-knees-knees-soft	Band above your knees, knees soft.
+small-steps-keep-the-band-tight	Small steps, keep the band tight.
+toes-point-forward	Toes point forward.
+first-lateral-bound-stick-landing	First: Lateral Bound, Stick Landing.
+next-lateral-bound-stick-landing	Next: Lateral Bound, Stick Landing.
+push-off-sideways-from-one-leg	Push off sideways from one leg.
+land-on-the-other-knee-over-toes	Land on the other, knee over toes.
+hold-still-for-two-seconds	Hold still for two seconds.
+first-marching-high-knees	First: Marching High Knees.
+next-marching-high-knees	Next: Marching High Knees.
+march-on-the-spot-one-foot-always-down	March on the spot, one foot always down.
+knees-up-to-hip-height	Knees up to hip height.
+swing-your-arms	Swing your arms.
+first-mountain-climber-stepping	First: Mountain Climber, Stepping.
+next-mountain-climber-stepping	Next: Mountain Climber, Stepping.
+hands-under-shoulders-body-long	Hands under shoulders, body long.
+step-one-knee-in-then-switch	Step one knee in, then switch.
+hips-stay-low-feet-land-light	Hips stay low, feet land light.
+first-nordic-curl-band-assisted	First: Nordic Curl, Band-Assisted.
+next-nordic-curl-band-assisted	Next: Nordic Curl, Band-Assisted.
+ankles-held-firmly-band-taking-some-weight	Ankles held firmly, band taking some weight.
+straight-line-from-knees-to-head	Straight line from knees to head.
+lower-as-slowly-as-you-can	Lower as slowly as you can.
+catch-with-your-hands-then-pull-back	Catch with your hands, then pull back.
+first-pallof-press-band	First: Pallof Press, Band.
+next-pallof-press-band	Next: Pallof Press, Band.
+stand-side-on-to-the-band	Stand side-on to the band.
+press-straight-out-from-your-chest	Press straight out from your chest.
+do-not-let-it-turn-you	Do not let it turn you.
+first-pike-push-up	First: Pike Push-Up.
+next-pike-push-up	Next: Pike Push-Up.
+hips-high-body-like-an-upside-down-v	Hips high, body like an upside-down V.
+lower-your-head-in-front-of-your-hands	Lower your head in front of your hands.
+press-back-up-and-away	Press back up and away.
+first-plank-shoulder-tap	First: Plank Shoulder Tap.
+next-plank-shoulder-tap	Next: Plank Shoulder Tap.
+feet-wide-hands-under-shoulders	Feet wide, hands under shoulders.
+tap-one-shoulder-then-the-other	Tap one shoulder, then the other.
+hips-stay-still	Hips stay still.
+first-pogo-hops-double-leg	First: Pogo Hops, Double Leg.
+next-pogo-hops-double-leg	Next: Pogo Hops, Double Leg.
+stiff-ankles-soft-knees	Stiff ankles, soft knees.
+quick-off-the-floor	Quick off the floor.
+land-under-your-hips	Land under your hips.
+first-pogo-hops-single-leg	First: Pogo Hops, Single Leg.
+next-pogo-hops-single-leg	Next: Pogo Hops, Single Leg.
+small-quick-hops-in-place	Small, quick hops in place.
+stiff-ankle-soft-knee	Stiff ankle, soft knee.
+stop-if-the-landings-get-sloppy	Stop if the landings get sloppy.
+first-lying-w-raise	First: Lying W Raise.
+next-lying-w-raise	Next: Lying W Raise.
+lie-face-down-arms-in-a-w	Lie face down, arms in a W.
+squeeze-your-shoulder-blades	Squeeze your shoulder blades.
+lift-your-arms-not-your-chin	Lift your arms, not your chin.
+first-pull-up	First: Pull-Up.
+next-pull-up	Next: Pull-Up.
+shoulders-down-first	Shoulders down first.
+pull-your-chest-toward-the-bar	Pull your chest toward the bar.
+lower-with-control	Lower with control.
+step-down-do-not-drop	Step down, do not drop.
+first-pull-up-lowering-only	First: Pull-Up, Lowering Only.
+next-pull-up-lowering-only	Next: Pull-Up, Lowering Only.
+step-up-so-your-chin-is-over-the-bar	Step up so your chin is over the bar.
+lower-for-a-slow-five	Lower for a slow five.
+step-up-again-never-jump	Step up again, never jump.
+first-push-up	First: Push-Up.
+next-push-up	Next: Push-Up.
+tight-glutes-straight-body	Tight glutes, straight body.
+chest-to-the-floor-push-away	Chest to the floor, push away.
+first-push-up-from-knees	First: Push-Up, From Knees.
+next-push-up-from-knees	Next: Push-Up, From Knees.
+elbows-point-back-not-wide	Elbows point back, not wide.
+chest-to-the-floor-then-push-away	Chest to the floor, then push away.
+first-reverse-lunge	First: Reverse Lunge.
+next-reverse-lunge	Next: Reverse Lunge.
+step-back-softly-onto-your-toes	Step back softly onto your toes.
+drop-straight-down-chest-tall	Drop straight down, chest tall.
+push-through-the-whole-front-foot	Push through the whole front foot.
+first-reverse-nordic-partial	First: Reverse Nordic, Partial.
+next-reverse-nordic-partial	Next: Reverse Nordic, Partial.
+kneel-tall-and-squeeze-your-glutes	Kneel tall and squeeze your glutes.
+lean-back-in-one-straight-line	Lean back in one straight line.
+stop-well-before-you-lose-control	Stop well before you lose control.
+first-alternate-foot-step	First: Alternate-Foot Step.
+next-alternate-foot-step	Next: Alternate-Foot Step.
+step-over-the-rope-one-foot-at-a-time	Step over the rope, one foot at a time.
+stay-low-to-the-floor	Stay low to the floor.
+elbows-close-wrists-turn	Elbows close, wrists turn.
+first-basic-two-foot-bounce	First: Basic Two-Foot Bounce.
+next-basic-two-foot-bounce	Next: Basic Two-Foot Bounce.
+small-bounces-just-clear-the-rope	Small bounces, just clear the rope.
+soft-knees-tall-chest	Soft knees, tall chest.
+first-boxer-skip	First: Boxer Skip.
+next-boxer-skip	Next: Boxer Skip.
+shift-your-weight-side-to-side	Shift your weight side to side.
+stay-light-and-relaxed	Stay light and relaxed.
+keep-the-rope-turning-evenly	Keep the rope turning evenly.
+first-double-unders	First: Double Unders.
+next-double-unders	Next: Double Unders.
+one-jump-two-fast-turns	One jump, two fast turns.
+flick-your-wrists	Flick your wrists.
+jump-straight-up-land-softly	Jump straight up, land softly.
+first-handle-only-rhythm-drill	First: Handle-Only Rhythm Drill.
+next-handle-only-rhythm-drill	Next: Handle-Only Rhythm Drill.
+both-handles-in-one-hand	Both handles in one hand.
+turn-from-the-wrist	Turn from the wrist.
+bend-your-knees-to-the-beat-feet-down	Bend your knees to the beat, feet down.
+first-high-knees-rope	First: High Knees, Rope.
+next-high-knees-rope	Next: High Knees, Rope.
+quick-feet-tall-body	Quick feet, tall body.
+one-turn-for-each-step	One turn for each step.
+first-side-swings-no-jump	First: Side Swings, No Jump.
+next-side-swings-no-jump	Next: Side Swings, No Jump.
+swing-left-then-right	Swing left, then right.
+hands-stay-together	Hands stay together.
+feet-stay-on-the-floor	Feet stay on the floor.
+first-seated-fast-feet	First: Seated Fast Feet.
+next-seated-fast-feet	Next: Seated Fast Feet.
+sit-tall-on-the-edge-of-a-firm-seat	Sit tall on the edge of a firm seat.
+tap-your-feet-as-fast-as-you-can	Tap your feet as fast as you can.
+stay-light-no-stamping	Stay light, no stamping.
+first-seated-heel-slide	First: Seated Heel Slide.
+next-seated-heel-slide	Next: Seated Heel Slide.
+sit-tall-foot-flat-on-the-floor	Sit tall, foot flat on the floor.
+slide-your-heel-back-under-you	Slide your heel back under you.
+stop-just-before-the-heel-lifts	Stop just before the heel lifts.
+first-side-plank	First: Side Plank.
+next-side-plank	Next: Side Plank.
+elbow-under-your-shoulder	Elbow under your shoulder.
+straight-line-from-ankles-to-head	Straight line from ankles to head.
+push-the-floor-away	Push the floor away.
+first-side-plank-from-knees	First: Side Plank, From Knees.
+next-side-plank-from-knees	Next: Side Plank, From Knees.
+lift-your-hips-and-breathe	Lift your hips and breathe.
+first-single-leg-balance-on-a-cushion	First: Single-Leg Balance, On a Cushion.
+next-single-leg-balance-on-a-cushion	Next: Single-Leg Balance, On a Cushion.
+firm-cushion-wall-within-reach	Firm cushion, wall within reach.
+press-the-whole-foot-down	Press the whole foot down.
+make-small-quick-corrections	Make small, quick corrections.
+first-single-leg-balance-eyes-closed	First: Single-Leg Balance, Eyes Closed.
+next-single-leg-balance-eyes-closed	Next: Single-Leg Balance, Eyes Closed.
+stand-near-a-wall-find-your-balance	Stand near a wall, find your balance.
+close-your-eyes	Close your eyes.
+feel-the-pressure-under-your-foot	Feel the pressure under your foot.
+touch-the-wall-if-you-need-it	Touch the wall if you need it.
+first-single-leg-balance-eyes-open	First: Single-Leg Balance, Eyes Open.
+next-single-leg-balance-eyes-open	Next: Single-Leg Balance, Eyes Open.
+stand-tall-on-one-leg	Stand tall on one leg.
+press-big-toe-little-toe-and-heel-down	Press big toe, little toe and heel down.
+keep-a-soft-knee	Keep a soft knee.
+first-single-leg-calf-raise	First: Single-Leg Calf Raise.
+next-single-leg-calf-raise	Next: Single-Leg Calf Raise.
+stand-tall-one-hand-on-the-wall	Stand tall, one hand on the wall.
+rise-straight-up-over-your-big-toe	Rise straight up over your big toe.
+same-height-on-every-rep	Same height on every rep.
+first-single-leg-calf-raise-slow-lowering	First: Single-Leg Calf Raise, Slow Lowering.
+next-single-leg-calf-raise-slow-lowering	Next: Single-Leg Calf Raise, Slow Lowering.
+rise-strongly-over-your-big-toe	Rise strongly over your big toe.
+lower-for-a-full-four-seconds	Lower for a full four seconds.
+heel-kisses-the-floor-then-go-again	Heel kisses the floor, then go again.
+first-single-leg-glute-bridge	First: Single-Leg Glute Bridge.
+next-single-leg-glute-bridge	Next: Single-Leg Glute Bridge.
+one-foot-down-other-knee-held-high	One foot down, other knee held high.
+push-through-your-heel	Push through your heel.
+keep-your-hips-level	Keep your hips level.
+first-single-leg-hinge-bodyweight	First: Single-Leg Hinge, Bodyweight.
+next-single-leg-hinge-bodyweight	Next: Single-Leg Hinge, Bodyweight.
+hinge-until-your-body-makes-a-t	Hinge until your body makes a T.
+hips-stay-square-to-the-floor	Hips stay square to the floor.
+press-the-floor-away-to-stand	Press the floor away to stand.
+first-skater-step-no-jump	First: Skater Step, No Jump.
+next-skater-step-no-jump	Next: Skater Step, No Jump.
+step-wide-to-the-side-sit-back	Step wide to the side, sit back.
+reach-across-to-the-front-foot	Reach across to the front foot.
+one-foot-always-on-the-floor	One foot always on the floor.
+first-slant-board-squat-heels-elevated	First: Slant-Board Squat, Heels Elevated.
+next-slant-board-squat-heels-elevated	Next: Slant-Board Squat, Heels Elevated.
+heels-up-chest-tall	Heels up, chest tall.
+let-your-knees-travel-forward	Let your knees travel forward.
+slow-down-smooth-up	Slow down, smooth up.
+first-snap-down-to-stick	First: Snap-Down to Stick.
+next-snap-down-to-stick	Next: Snap-Down to Stick.
+reach-tall-then-drop-fast	Reach tall, then drop fast.
+land-softly-on-your-whole-foot	Land softly on your whole foot.
+first-split-squat-full-depth	First: Split Squat, Full Depth.
+next-split-squat-full-depth	Next: Split Squat, Full Depth.
+front-heel-stays-down	Front heel stays down.
+hamstring-meets-calf-at-the-bottom	Hamstring meets calf at the bottom.
+back-leg-long-and-strong	Back leg long and strong.
+rise-without-rocking	Rise without rocking.
+first-split-squat-front-heel-elevated	First: Split Squat, Front Heel Elevated.
+next-split-squat-front-heel-elevated	Next: Split Squat, Front Heel Elevated.
+long-stance-chest-tall	Long stance, chest tall.
+knee-glides-over-your-second-toe	Knee glides over your second toe.
+go-only-as-deep-as-stays-pain-free	Go only as deep as stays pain-free.
+push-up-through-the-front-foot	Push up through the front foot.
+first-split-squat-hand-on-wall	First: Split Squat, Hand on Wall.
+next-split-squat-hand-on-wall	Next: Split Squat, Hand on Wall.
+one-hand-on-the-wall-for-balance	One hand on the wall for balance.
+go-down-a-third-of-the-way	Go down a third of the way.
+front-knee-follows-your-toes	Front knee follows your toes.
+first-squat	First: Squat.
+next-squat	Next: Squat.
+feet-shoulder-width-heels-down	Feet shoulder width, heels down.
+sit-between-your-hips	Sit between your hips.
+knees-over-your-second-toes	Knees over your second toes.
+stand-up-tall	Stand up tall.
+first-squat-to-reach	First: Squat to Reach.
+next-squat-to-reach	Next: Squat to Reach.
+sit-halfway-down-chest-up	Sit halfway down, chest up.
+stand-and-reach-for-the-ceiling	Stand and reach for the ceiling.
+breathe-out-as-you-stand	Breathe out as you stand.
+first-step-jack-no-jump	First: Step Jack, No Jump.
+next-step-jack-no-jump	Next: Step Jack, No Jump.
+step-one-foot-out-arms-up	Step one foot out, arms up.
+step-back-in-arms-down	Step back in, arms down.
+then-the-other-side-no-jumping	Then the other side, no jumping.
+first-step-up-low-box	First: Step-Up, Low Box.
+next-step-up-low-box	Next: Step-Up, Low Box.
+drive-up-with-the-top-leg-only	Drive up with the top leg only.
+lower-slowly-touch-down-softly	Lower slowly, touch down softly.
+first-suitcase-hold-one-dumbbell	First: Suitcase Hold, One Dumbbell.
+next-suitcase-hold-one-dumbbell	Next: Suitcase Hold, One Dumbbell.
+hold-the-dumbbell-at-your-side	Hold the dumbbell at your side.
+stand-tall-shoulders-level	Stand tall, shoulders level.
+do-not-let-it-pull-you-over	Do not let it pull you over.
+first-sun-salutation-sequence	First: Sun Salutation Sequence.
+next-sun-salutation-sequence	Next: Sun Salutation Sequence.
+one-breath-for-each-move	One breath for each move.
+hands-press-the-floor-away	Hands press the floor away.
+step-back-softly-never-jump	Step back softly, never jump.
+first-lying-knee-rocks	First: Lying Knee Rocks.
+next-lying-knee-rocks	Next: Lying Knee Rocks.
+lie-on-your-back-knees-bent	Lie on your back, knees bent.
+let-both-knees-drop-to-one-side	Let both knees drop to one side.
+shoulders-stay-down	Shoulders stay down.
+first-heel-to-toe-stance	First: Heel-to-Toe Stance.
+next-heel-to-toe-stance	Next: Heel-to-Toe Stance.
+one-foot-right-in-front-of-the-other	One foot right in front of the other.
+fingertips-stay-on-the-wall	Fingertips stay on the wall.
+look-at-one-spot-ahead	Look at one spot ahead.
+first-lying-upper-back-rotation	First: Lying Upper-Back Rotation.
+next-lying-upper-back-rotation	Next: Lying Upper-Back Rotation.
+lie-on-your-side-knees-stacked	Lie on your side, knees stacked.
+open-your-top-arm-like-a-book	Open your top arm like a book.
+follow-your-hand-with-your-eyes	Follow your hand with your eyes.
+first-tibialis-raise-wall	First: Tibialis Raise, Wall.
+next-tibialis-raise-wall	Next: Tibialis Raise, Wall.
+hips-and-back-on-the-wall-feet-a-step-away	Hips and back on the wall, feet a step away.
+pull-your-toes-up-toward-your-shins	Pull your toes up toward your shins.
+lower-your-toes-slowly-no-slapping	Lower your toes slowly, no slapping.
+first-toe-walk	First: Toe Walk.
+next-toe-walk	Next: Toe Walk.
+high-on-your-big-toes	High on your big toes.
+small-slow-steps	Small, slow steps.
+heels-never-touch-down	Heels never touch down.
+first-vertical-jump	First: Vertical Jump.
+next-vertical-jump	Next: Vertical Jump.
+dip-fast-and-swing-your-arms	Dip fast and swing your arms.
+jump-as-high-as-you-can	Jump as high as you can.
+land-softly-and-hold	Land softly and hold.
+reset-before-the-next-one	Reset before the next one.
+first-hip-hinge-to-wall	First: Hip Hinge to Wall.
+next-hip-hinge-to-wall	Next: Hip Hinge to Wall.
+stand-a-foot-length-from-the-wall	Stand a foot-length from the wall.
+push-your-hips-back-to-touch-it	Push your hips back to touch it.
+keep-your-back-long	Keep your back long.
+first-wall-push-up	First: Wall Push-Up.
+next-wall-push-up	Next: Wall Push-Up.
+hands-on-the-wall-at-chest-height	Hands on the wall at chest height.
+body-in-one-straight-line	Body in one straight line.
+elbows-at-forty-five-degrees	Elbows at forty-five degrees.
+first-wall-sit	First: Wall Sit.
+next-wall-sit	Next: Wall Sit.
+back-flat-on-the-wall	Back flat on the wall.
+press-through-your-whole-foot	Press through your whole foot.
+keep-your-knees-in-line-with-your-toes	Keep your knees in line with your toes.

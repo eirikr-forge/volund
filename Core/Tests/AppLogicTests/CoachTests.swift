@@ -41,7 +41,7 @@ import Testing
                 #expect(Array(said.suffix(3)) == ["3", "2", "1"], "\(name)")
                 let exercise = engine.library[run.item(at: step.place).exerciseID]!
                 if step.set == 0 || run.session.blocks[step.place.block].interval != nil {
-                    #expect(said.contains { $0.contains(Coach.spoken(exercise.name)) }, "\(name): \(said)")
+                    #expect(said.contains { $0.contains(Phrase.name(exercise)) }, "\(name): \(said)")
                 } else {
                     #expect(said.contains { $0.hasPrefix("Set ") || $0 == "Last set." }, "\(name): \(said)")
                 }
@@ -85,7 +85,7 @@ import Testing
         let rounds = Runs.run(Runs.intervals(Runs.record(), .steady))
         let index = rounds.steps.firstIndex { $0.kind == .roundRest }!
         let said = coach.cues(for: index, in: rounds).compactMap(\.say)
-        #expect(said.first == "Rest." && said[1].hasPrefix("Round 2 of ") && said[2].hasPrefix("Station 1 of "))
+        #expect(said.first == "Rest." && said[1].hasPrefix("Round 2 of ") && said[2].hasPrefix("Station 1 of ") && said[3] == Phrase.next(engine.library[rounds.item(at: rounds.steps[index].place).exerciseID]!))
     }
 
     @Test func goingOnAfterAStopSaysFromWhere() {
@@ -98,7 +98,7 @@ import Testing
 
     @Test func noBannedWords() throws {
         let words = try ContentPolicy.bannedTerms()
-        var texts = Set([Coach.farewell])
+        var texts = Set([Phrase.farewell])
         eachStep { _, _, _, cues in texts.formUnion(cues.compactMap(\.say)) }
         for text in texts { for word in words { #expect(!text.localizedCaseInsensitiveContains(word), "\(text)") } }
     }

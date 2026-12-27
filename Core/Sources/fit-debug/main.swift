@@ -15,6 +15,7 @@ let usage = """
       fit-debug export json|tests|sets [options]  The same, printed as a file.
       fit-debug validate              Check the bundled data and list what each phase allows.
       fit-debug locks [options]       Print every locked exercise and what unlocks it.
+      fit-debug lines                 Every line the coach can say, as the recordings need it.
       fit-debug art week|body         One of the app's drawings, as an SVG file. Add --light or --theme pine.
       fit-debug figure ids folder     The figure in each exercise (ids with commas between, or all), as a picture for each.
 
@@ -227,6 +228,9 @@ func describe(_ goal: ProgramGoal) -> String {
 }
 
 switch options.command {
+case "lines":
+    print(Phrase.file(engine.library), terminator: "")
+
 case "art":
     let joints = Set([options.joint].compactMap { $0 })
     guard let drawing = Art.svg(options.subject, days: [.monday, .wednesday, .friday], joints: joints) else {

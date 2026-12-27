@@ -63,12 +63,12 @@ public struct Coach: Sendable {
         case .getReady, .transition, .rest, .roundRest:
             sheet.countIn()
             // What was just done, then what comes, then how to do it.
-            if step.kind == .rest || step.kind == .roundRest { sheet.sayFirst("Rest.") }
+            if step.kind == .rest || step.kind == .roundRest { sheet.sayFirst(Phrase.rest) }
             for line in announcement(step, item, exercise, timing, run) { sheet.sayNext(line) }
             if isNew(step, timing), let first = exercise.cues.first { sheet.sayNext(first, gap: 0.5) }
         case .sideSwitch:
             sheet.countIn()
-            sheet.say("Switch. \(step.side == .right ? "Right" : "Left") side.", from: 0)
+            sheet.say(Phrase.switched(to: step.side == .right ? .right : .left), from: 0)
         case .work:
             work(step, item, exercise, timing, into: &sheet)
         }
@@ -80,12 +80,9 @@ public struct Coach: Sendable {
         var sheet = Sheet(seconds: SessionRun.countInSeconds)
         sheet.countIn()
         let done = run.doneNow
-        sheet.say(run.item.dose.unit == .reps && done > 0 ? "On from rep \(done + 1)." : "Get set.", from: 0)
+        sheet.say(run.item.dose.unit == .reps && done > 0 ? Phrase.goOn(from: done + 1) : Phrase.ready, from: 0)
         return sheet.cues
     }
-
-    public static let farewell = "That was the last one. Well done."
-    static let go = "Go."
 
     /// Whether the user has not done this exercise yet in this session.
     private func isNew(_ step: SessionStep, _ timing: IntervalTiming?) -> Bool { step.set == 0 && (timing?.round ?? 1) == 1 }
@@ -93,31 +90,16 @@ public struct Coach: Sendable {
     private func announcement(
         _ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, _ run: SessionRun
     ) -> [String] {
-        let name = Coach.spoken(exercise.name)
+        let name = step.kind == .getReady ? Phrase.first(exercise) : Phrase.next(exercise)
         if let timing {
             let stations = run.session.blocks[step.place.block].items.count
-            let station = "Station \(step.place.item + 1) of \(stations): \(name)."
-            guard step.kind != .rest else { return [station] }
-            return ["Round \(timing.round) of \(timing.rounds).", stations > 1 ? station : "\(name)."]
+            // In a short rest there is only time for the name, which matters most.
+            let station = stations > 1 && step.seconds >= 15 ? Phrase.station(step.place.item + 1, of: stations) : nil
+            return [step.kind == .rest ? nil : Phrase.round(timing.round, of: timing.rounds), station, name].compactMap { $0 }
         }
-        guard step.set == 0 else {
-            return [step.set + 1 == item.dose.sets ? "Last set." : "Set \(step.set + 1) of \(item.dose.sets)."]
-        }
-        return ["\(step.kind == .getReady ? "First" : "Next"): \(name).", "\(Coach.spoken(item))."]
-    }
-
-    /// "Tibialis Raise (Wall)" is written like that, and said "Tibialis Raise, Wall".
-    static func spoken(_ name: String) -> String { name.replacingOccurrences(of: " (", with: ", ").replacingOccurrences(of: ")", with: "") }
-
-    /// "10 reps on each side"
-    static func spoken(_ item: WorkItem) -> String {
-        let amount = item.dose.amount
-        let unit = switch item.dose.unit {
-        case .reps: amount == 1 ? "rep" : "reps"
-        case .seconds: "seconds"
-        case .footContacts: "landings"
-        }
-        return "\(amount) \(unit)" + (item.sides == 2 ? " on each side" : "")
+        guard step.set == 0 else { return [Phrase.set(step.set + 1, of: item.dose.sets)] }
+        return [name, Phrase.dose(item.dose.amount, item.dose.unit)]
+            + (item.sides == 2 ? [Phrase.eachSide] : [])
     }
 
     // MARK: Work
@@ -130,14 +112,14 @@ public struct Coach: Sendable {
 
     private func work(_ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, into sheet: inout Sheet) {
         let length = step.seconds
-        sheet.add(Cue(at: 0, say: Coach.go, feel: timing == nil ? .workStarts : .roundWork, sound: timing == nil ? nil : .work))
+        sheet.add(Cue(at: 0, say: Phrase.go, feel: timing == nil ? .workStarts : .roundWork, sound: timing == nil ? nil : .work))
         sheet.add(Cue(at: length, feel: timing != nil ? .roundRest : item.sides == 2 && step.side == .left ? .sideDone : .setDone))
         let cue = Coach.cue(for: step, exercise, timing)
 
         guard item.dose.unit != .seconds else {
             if length >= 10 { sheet.countIn() }
-            if length >= 40 { sheet.say("10 seconds.", from: length - 10) }
-            if length >= 24 { sheet.say("Halfway.", from: length / 2) }
+            if length >= 40 { sheet.say(Phrase.tenSeconds, from: length - 10) }
+            if length >= 24 { sheet.say(Phrase.halfway, from: length / 2) }
             if let cue { sheet.sayBetween(cue, from: 2.5, to: length - 4) }
             return
         }
@@ -151,9 +133,11 @@ public struct Coach: Sendable {
         for rep in 1...max(1, amount) where time(rep) < length - 0.05 { sheet.add(Cue(at: time(rep), feel: .rep)) }
         // The sentence first: the numbers it would cover stay silent, and the hand still feels each rep.
         let isLong = length >= 8
-        if amount > 3, every == 1, rhythm.seconds >= 2 { sheet.say("Last one.", from: time(amount - 1) + 0.9, before: time(amount)) }
+        if amount > 3, every == 1, rhythm.seconds >= 2 { sheet.say(Phrase.lastRep, from: time(amount - 1) + 0.9, before: time(amount)) }
         if let cue, isLong { sheet.sayAfterCount(cue, times: (1..<max(2, amount)).map(time), every: every, gap: 0.75) }
-        for rep in stride(from: every, through: amount, by: every) { sheet.say("\(rep)", from: time(rep), slack: 0) }
+        for rep in stride(from: every, through: amount, by: every) {
+            if let number = Phrase.count(rep) { sheet.say(number, from: time(rep), slack: 0) }
+        }
     }
 }
 

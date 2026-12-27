@@ -24,7 +24,7 @@ public struct Conductor: Sendable {
                 played.append(Played(cue: cue, quiet: quiet(after: place, of: sheet, passage.index, run)))
             }
         }
-        if run.isFinished, !passages.isEmpty { played.append(Played(cue: Cue(at: 0, say: Coach.farewell, feel: .finished, sound: .anvil), quiet: .infinity)) }
+        if run.isFinished, !passages.isEmpty { played.append(Played(cue: Cue(at: 0, say: Phrase.farewell, feel: .finished, sound: .anvil), quiet: .infinity)) }
         return played
     }
 
@@ -51,13 +51,13 @@ public struct Conductor: Sendable {
         guard !run.isFinished else { return [] }
         let last = min(run.steps.count, run.index + steps)
         var lines = (run.index..<last).flatMap { cues(for: $0, in: run).compactMap(\.say) }
-        if last == run.steps.count { lines.append(Coach.farewell) }
+        if last == run.steps.count { lines.append(Phrase.farewell) }
         var known: Set<String> = []
         return lines.filter { known.insert($0).inserted }
     }
 
     /// Said so often, or needed so suddenly, that they are ready before the session starts.
-    public static let commonLines = ["3", "2", "1", "Go.", "Get set.", "Rest.", "Last one.", "Last set."] + (4...20).map(String.init)
+    public static let commonLines = ["3", "2", "1", Phrase.go, Phrase.ready, Phrase.rest, Phrase.lastRep, Phrase.lastSet] + (4...20).compactMap(Phrase.count)
 
     /// The steps have changed, for example after a swap.
     public mutating func forget() { sheets = [:] }

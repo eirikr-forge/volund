@@ -36,7 +36,7 @@ jobs:
   app:
     name: ${{ inputs.part }} on ${{ inputs.mac }}
     runs-on: ${{ inputs.mac }}
-    timeout-minutes: 180
+    timeout-minutes: 75
     outputs:
       started: ${{ steps.start.outputs.started }}
     steps:
@@ -122,10 +122,21 @@ jobs:
           }
           list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
-            dark | light) ;;
+            dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
             figure)
-              tests light $(list only FigureTests/testWhenSomethingGoesWrong)
-              released ;;
+              # The experiment only: every way of starting again, alone and with what can go wrong.
+              app="$RUNNER_TEMP/debug/Build/Products/Debug-iphonesimulator/Volund.app"
+              xcrun simctl install "$SIMULATOR" "$app"
+              for how in today still swap gap; do
+                xcrun simctl launch "$SIMULATOR" dev.eirikr.volund -screen again -how "$how"
+                sleep 110
+                xcrun simctl io "$SIMULATOR" screenshot "$RUNNER_TEMP/again-$how.png" || true
+                sleep 45
+                xcrun simctl terminate "$SIMULATOR" dev.eirikr.volund || true
+              done
+              cat "$(xcrun simctl get_app_container "$SIMULATOR" dev.eirikr.volund data)/Documents/again.txt" || true
+              mkdir -p "$RUNNER_TEMP/pictures" && cp "$RUNNER_TEMP"/again-*.png "$RUNNER_TEMP/pictures/" || true
+              tests light $(list only FigureTests/testEveryWayToStartAgain) ;;
           esac
           echo "Findings that were let through, with the reason:"
           grep -a -h -o -E "(NOT JUDGED|MEASURED) .*" "$RUNNER_TEMP"/dark.log "$RUNNER_TEMP"/light.log "$RUNNER_TEMP"/released.log 2>/dev/null | sort -u || true

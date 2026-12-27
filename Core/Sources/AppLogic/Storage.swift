@@ -11,11 +11,25 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var theme: Theme?
     public var appearance: Appearance?
     public var isSoundOff: Bool?
+    /// Who coaches. Nil in data from before there was a choice: the first one.
+    public var coach: CoachVoice?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder
         self.noticeReadOn = noticeReadOn
         self.isVoiceOff = isVoiceOff
+    }
+}
+
+/// The two recorded voices. Both say the same lines.
+public enum CoachVoice: String, CaseIterable, Codable, Sendable {
+    case man, woman
+
+    public var title: String {
+        switch self {
+        case .man: "Man"
+        case .woman: "Woman"
+        }
     }
 }
 

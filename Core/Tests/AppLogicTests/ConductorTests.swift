@@ -20,7 +20,7 @@ import Testing
                 played += conductor.play(passages, of: run)
             }
             #expect(played.dropLast().map(\.cue) == wanted, "\(name) at \(rate)")
-            #expect(played.last?.cue.say == Coach.farewell && played.last?.cue.feel == .finished)
+            #expect(played.last?.cue.say == Phrase.farewell && played.last?.cue.feel == .finished)
             #expect(played.allSatisfy { $0.quiet >= 0 })
             // Nothing more once it is over.
             #expect(conductor.play(run.advance(by: 1), of: run).isEmpty)

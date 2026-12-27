@@ -52,35 +52,37 @@ jobs:
     with:
       part: figure
       mac: macos-26
-  figure5:
-    name: Figure, try 5
-    needs: [figure1, figure2, figure3, figure4]
-    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' }}
+  next1:
+    name: Next, try 1
     uses: ./.github/workflows/app.yml
     with:
       part: figure
-      mac: macos-26
-  figure6:
-    name: Figure, try 6
-    needs: [figure1, figure2, figure3, figure4, figure5]
-    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' && needs.figure5.outputs.started != 'true' }}
+      mac: xcode-27
+      xcode: "27.2"
+  next2:
+    name: Next, try 2
+    needs: [next1]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: figure
-      mac: macos-26
-  figure7:
-    name: Figure, try 7
-    needs: [figure1, figure2, figure3, figure4, figure5, figure6]
-    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' && needs.figure5.outputs.started != 'true' && needs.figure6.outputs.started != 'true' }}
+      mac: xcode-27
+      xcode: "27.2"
+  next3:
+    name: Next, try 3
+    needs: [next1, next2]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: figure
-      mac: macos-26
-  figure8:
-    name: Figure, try 8
-    needs: [figure1, figure2, figure3, figure4, figure5, figure6, figure7]
-    if: ${{ !cancelled() && needs.figure1.outputs.started != 'true' && needs.figure2.outputs.started != 'true' && needs.figure3.outputs.started != 'true' && needs.figure4.outputs.started != 'true' && needs.figure5.outputs.started != 'true' && needs.figure6.outputs.started != 'true' && needs.figure7.outputs.started != 'true' }}
+      mac: xcode-27
+      xcode: "27.2"
+  next4:
+    name: Next, try 4
+    needs: [next1, next2, next3]
+    if: ${{ !cancelled() && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: figure
-      mac: macos-26
+      mac: xcode-27
+      xcode: "27.2"

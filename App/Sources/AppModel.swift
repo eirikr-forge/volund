@@ -222,6 +222,7 @@ final class AppModel {
 
     private func play(_ run: SessionRun, speed: Double? = nil) {
         guard let engine else { return }
+        Voice.shared.choose(state?.settings.coach ?? .man)
         player = SessionPlayer(
             run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true, speed: speed ?? self.speed,
             keep: { [weak self] run in self?.update { $0.keep(run) } },
@@ -244,6 +245,7 @@ final class AppModel {
     }
 
     func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
+    func setCoach(_ who: CoachVoice) { update { $0.settings.coach = who } }
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
     func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
@@ -268,6 +270,8 @@ final class AppModel {
     /// The app is in front again.
     func returned() {
         if screen == .player { player?.returned() }
+        // What could not be built while the app was away.
+        FigureStage.returned()
         if screen == .home { askAboutTheMorning() }
         if let state, state.run == nil { backup.catchUp(state.record) }
     }
@@ -275,6 +279,7 @@ final class AppModel {
     /// The app is no longer on the screen: the iPhone is locked, or another app is in front.
     func left() {
         saveDraft()
+        FigureStage.left()
         if screen == .player { player?.hold(.away) }
     }
 
@@ -352,7 +357,7 @@ private enum FrameLogFile {
             case "setup": screen = .setup
             case "workshop": screen = .workshop
             case "debug": screen = .debugSession
-            case "player-work", "player-wide", "player-rest", "player-next", "player-interval", "player-held": stand(name, engine)
+            case "player-work", "player-wide", "player-rest", "player-next", "player-interval", "player-held", "again": stand(name, engine)
             case "finish", "morning", "home-done": end(name, engine)
             default: screen = .failed("There is no screen named \(name).")
             }
@@ -376,12 +381,14 @@ private enum FrameLogFile {
                 case "player-next": run.step.kind == .transition && run.elapsed > 2
                 case "player-rest": run.step.kind == .rest && run.elapsed > 14
                 case "player-interval": run.step.kind == .work && run.session.blocks[run.step.place.block].interval != nil && run.elapsed > 12
+                case "again": true
                 default: run.step.kind == .work && run.item.dose.unit == .reps && run.step.set == 1 && run.doneNow == 4
                 }
             }
             while !run.isFinished, !isThere() { run.advance(by: 0.1) }
             if name == "player-held" { run.hold(.user, at: .now) }
-            play(run, speed: 0)
+            play(run, speed: name == "again" ? 1 : 0)
+            if name == "again" { Task { await FigureStage.tryAgain() } }
         }
 
         private func end(_ name: String, _ engine: Engine) {
