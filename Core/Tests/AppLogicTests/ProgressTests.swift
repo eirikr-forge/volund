@@ -219,6 +219,19 @@ import Testing
         }
     }
 
+    @Test func smallStepsThatAddUpAreNotCalledSteady() throws {
+        var state = state([region(.leftAnkle, .rebuild)])
+        for (day, left, right) in [(-90.0, 14.0, 15.0), (-60, 15, 14), (-30, 16, 16), (0, 17, 14)] {
+            for (side, value) in [(Side.left, left), (.right, right)] {
+                state.record.tests.append(TestResult(kind: .singleLegCalfRaises, side: side, value: value, pain: 0, date: Setup.now + day * 86_400))
+            }
+        }
+        let raises = try #require(page(state).monthly.first { $0.id == .singleLegCalfRaises })
+        #expect(raises.trends[0].direction == .steady && raises.change(raises.trends[0]) == "Up 3 reps in all")
+        // The step down is what counts now.
+        #expect(raises.change(raises.trends[1]) == "Down 2 reps")
+    }
+
     // MARK: Words
 
     @Test func theStreakNeverSpeaksOfABreak() {
@@ -252,6 +265,6 @@ import Testing
         // Tried and not passed: it does not nag.
         #expect(page(state).headline.contains("monthly tests are due"))
         state.record.tests = [.singleLegCalfRaises, .singleLegBalanceEyesOpen].map { TestResult(kind: $0, side: .left, value: 30, pain: 0, date: Setup.now) }
-        #expect(page(state).headline == "Your left ankle can move up to reload")
+        #expect(page(state).headline == "Your left ankle can move up to Reload")
     }
 }

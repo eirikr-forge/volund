@@ -824,8 +824,10 @@ enum Fault {
 @MainActor @Observable
 final class FigureDoor {
     static let shared = FigureDoor()
-    /// How often the view has been filled anew, and how often it has been replaced.
-    fileprivate(set) var (number, view) = (0, 0)
+    /// How often the view has been filled anew. Declared alone, as `view` is: what is declared in one with another is not observed.
+    fileprivate(set) var number = 0
+    /// How often it has been replaced.
+    fileprivate(set) var view = 0
     /// The last view that opened.
     @ObservationIgnored fileprivate var opened = -1
 

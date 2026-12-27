@@ -139,19 +139,24 @@ public struct InjuryProfile: Codable, Hashable, Sendable {
 
     public var joints: Set<Joint> { Set(regions.map(\.joint)) }
 
-    /// Two profiles of the same person in one. Of an injury both know, the more careful one stays: the earlier phase, then the later
-    /// start of it, because evidence from before does not count, and the tightest of the user's own limits.
-    func mostCareful(with other: InjuryProfile) -> InjuryProfile {
+    /// Two profiles of the same person in one. Of an injury both know, one stays, with the tightest of the user's own limits.
+    ///
+    /// Without a common past, that is the more careful one: the earlier phase, then the later start of it, because evidence from before
+    /// does not count. When the two were one until `parted`, it is the one with the latest change, up or down, because that was decided
+    /// knowing all the rest. Then an injury that is gone here has healed, unless the other profile got it only after that.
+    func joined(with other: InjuryProfile, parted: Date?) -> InjuryProfile {
         var merged = self
         merged.regions = regions.map { mine in
             guard let theirs = other.regions.first(where: { $0.id == mine.id }) else { return mine }
-            let isTheirs = (theirs.phase, mine.phaseStarted) < (mine.phase, theirs.phaseStarted)
+            let isTheirs =
+                parted != nil && mine.phaseStarted != theirs.phaseStarted
+                ? theirs.phaseStarted > mine.phaseStarted : (theirs.phase, mine.phaseStarted) < (mine.phase, theirs.phaseStarted)
             let (kept, spare) = isTheirs ? (theirs, mine) : (mine, theirs)
             return InjuryRegion(
                 joint: kept.joint, injuryType: kept.injuryType, label: kept.label.isEmpty ? spare.label : kept.label, phase: kept.phase,
                 phaseStarted: kept.phaseStarted, userCaps: kept.userCaps.merging(spare.userCaps, uniquingKeysWith: min),
                 clearedForImpactByClinician: kept.clearedForImpactByClinician)
-        } + other.regions.filter { theirs in !regions.contains { $0.id == theirs.id } }
+        } + other.regions.filter { theirs in !regions.contains { $0.id == theirs.id } && parted.map { theirs.phaseStarted > $0 } ?? true }
         merged.legs = legs.joined(with: other.legs, for: merged.regions)
         return merged
     }

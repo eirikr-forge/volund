@@ -49,6 +49,15 @@ struct TestFormPage: View {
     private func value(_ side: Side?) -> Binding<Double> { Binding { form.values[side] ?? notDone } set: { form.set($0, for: side) } }
 }
 
+extension Binding<TestForm?> {
+    /// The form, while there is one. A page that fades away reads it for a moment longer, and then it gets the last answers. SwiftUI's
+    /// own way from a value that may be missing to one that may not ends the app at that point.
+    @MainActor fileprivate var whileOpen: Binding<TestForm>? {
+        guard let last = wrappedValue else { return nil }
+        return Binding<TestForm> { wrappedValue ?? last } set: { if wrappedValue != nil { wrappedValue = $0 } }
+    }
+}
+
 /// A test in the setup.
 struct SetupTestSheet: View {
     @Environment(AppModel.self) private var model
@@ -59,8 +68,8 @@ struct SetupTestSheet: View {
     var body: some View {
         ZStack {
             ForgeGround()
-            if let form = Binding($form) {
-                TestFormPage(label: "Your starting point", form: form, save: save) { dismiss() }.sheetEdge()
+            if let open = $form.whileOpen {
+                TestFormPage(label: "Your starting point", form: open, save: save) { dismiss() }.sheetEdge()
             }
         }
         .onAppear { if form == nil { form = TestForm(test, known: model.draft.tests) } }
@@ -90,7 +99,7 @@ struct TestSheet: View {
     var body: some View {
         ZStack {
             ForgeGround()
-            if let open = Binding($form) {
+            if let open = $form.whileOpen {
                 TestFormPage(label: test.kind.isMonthly ? "Monthly test" : "Test for the next phase", form: open) {
                     model.log(open.wrappedValue)
                     // The picture with the new result in it is the reward for a monthly test.

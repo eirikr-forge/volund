@@ -77,7 +77,7 @@ struct ProgressScreen: View {
             }
         } footer: {
             if let open {
-                MainButton(title: "Move up to \(open.next.title.lowercased())") { moveUp(open) }
+                MainButton(title: "Move up to \(open.next.title)") { moveUp(open) }
                 QuietButton(title: "Done") { model.show(.home) }
             } else {
                 MainButton(title: "Done") { model.show(.home) }
@@ -87,7 +87,7 @@ struct ProgressScreen: View {
 
     private func moveUp(_ path: ProgressPage.Path) {
         guard model.moveUp(path.joint) else { return }
-        news = "Your \(path.joint.phrase) is now in \(path.next.title.lowercased()): \(path.next.meaning). It counts from your next session."
+        news = "Your \(path.joint.phrase) is now in “\(path.next.title)”: \(path.next.meaning). It counts from your next session."
     }
 
     /// A yes is asked for once more. Taking it back needs no question.
@@ -109,6 +109,9 @@ private struct StreakCard: View {
             }
             if page.streak.total > 0 {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 7), spacing: Spacing.small) {
+                    if !typeSize.isAccessibilitySize {
+                        ForEach(page.days.prefix(7)) { Text(String($0.day.weekday.title.prefix(1))).role(.small, .textQuiet) }
+                    }
                     ForEach(page.days) { DayBearing(day: $0) }
                 }
                 .accessibilityElement(children: .ignore)
@@ -229,8 +232,8 @@ struct AskRow: View {
                 .foregroundStyle((isMet ? ColorToken.actionText : .edge).color)
                 .accessibilityLabel(isMet ? "Done" : "Open")
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(task).role(.body)
-                Text(standing).role(.small, .textQuiet)
+                Text(Self.whole(task)).role(.body)
+                Text(Self.whole(standing)).role(.small, .textQuiet)
                 if let action { Text(action).role(.action, .actionText).padding(.top, Spacing.tight) }
             }
             .multilineTextAlignment(.leading)
@@ -239,6 +242,9 @@ struct AskRow: View {
         .frame(minHeight: action == nil ? 0 : Spacing.tapTarget)
         .accessibilityElement(children: .combine)
     }
+
+    /// "2 out of 10" stays on one line.
+    private static func whole(_ words: String) -> String { words.replacingOccurrences(of: " out of 10", with: "\u{A0}out\u{A0}of\u{A0}10") }
 }
 
 /// Every locked exercise, under what opens it.

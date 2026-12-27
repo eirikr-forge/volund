@@ -99,11 +99,11 @@ public struct ProgressPage: Hashable, Sendable {
             return isDue ? "\(latest). Time for the next one" : latest
         }
 
-        /// What has changed since the test before, for one side.
+        /// What has changed since the test before, for one side. When that is too little to tell, what has changed since the first one.
         public func change(_ trend: CapabilityTrend) -> String {
             switch trend.direction {
             case .notEnoughData: trend.latest == nil ? "Not tested yet" : "The next test shows the trend"
-            case .steady: "Steady"
+            case .steady: trend.hasGrown ? "Up \(test.words(trend.totalChange ?? 0)) in all" : "Steady"
             case .improving: "Up \(test.words(trend.change ?? 0))"
             case .declining: "Down \(test.words(-(trend.change ?? 0)))"
             }
@@ -221,7 +221,7 @@ public struct ProgressPage: Hashable, Sendable {
 
     /// The one line on the home screen: what matters most now.
     public var headline: String {
-        if let open = paths.first(where: \.isOpen) { return "Your \(open.joint.phrase) can move up to \(open.next.title.lowercased())" }
+        if let open = paths.first(where: \.isOpen) { return "Your \(open.joint.phrase) can move up to \(open.next.title)" }
         if let next = nextTest { return "Next test: \(next.kind.title.prefix(1).lowercased() + next.kind.title.dropFirst())" }
         let due = monthly.filter { $0.isDue && $0.lock == nil }.count
         if due > 0 { return due == 1 ? "1 monthly test is due" : "\(due) monthly tests are due" }

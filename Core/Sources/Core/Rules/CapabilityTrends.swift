@@ -20,6 +20,8 @@ public struct CapabilityTrend: Hashable, Sendable {
     public var change: Double?
     /// From the first test to the latest.
     public var totalChange: Double?
+    /// Whether that is more than normal variation, upward. Small steps add up, and none of them alone may show it.
+    public var hasGrown: Bool
     /// Judged on the change since the test before. Small changes are normal variation, not progress.
     public var direction: Direction
     public var isDue: Bool
@@ -40,6 +42,7 @@ public struct CapabilityTrend: Hashable, Sendable {
         isDue = points.last.map { now.timeIntervalSince($0.date) >= Double(config.testEveryDays) * 86_400 } ?? true
 
         let threshold = config.meaningfulChange[kind] ?? .infinity
+        hasGrown = (totalChange ?? 0) >= threshold
         let name = kind.title + (side.map { ", \($0.rawValue)" } ?? "")
         guard let change, let latest = points.last?.value else {
             direction = .notEnoughData

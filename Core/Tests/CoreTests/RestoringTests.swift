@@ -93,6 +93,25 @@ import Testing
         }
     }
 
+    /// An older copy never takes back a phase passed since then, nor brings back an injury that has healed. A newer one brings the
+    /// change it knows, up or down.
+    @Test func inOneHistoryTheLatestChangeCounts() throws {
+        let shared = [session(1), session(2)]
+        for (old, new) in [(Phase.rebuild, Phase.reload), (.reload, .protect)] {
+            let before = with([Fixture.region(.leftAnkle, old, since: Fixture.date(0))], shared)
+            let after = with([Fixture.region(.leftAnkle, new, since: Fixture.date(3))], shared + [session(4)])
+            for whole in [after.restoring(before), before.restoring(after)] {
+                let region = try #require(whole.profile.injuries.regions.first)
+                #expect(region.phase == new && region.phaseStarted == Fixture.date(3) && whole.sessions == after.sessions)
+            }
+        }
+        let hurt = with([Fixture.region(.leftAnkle, .returnToSport, since: Fixture.date(0))], shared)
+        let healed = with([], shared)
+        #expect(healed.restoring(hurt).profile.injuries.regions.isEmpty)
+        let hurtAgain = with([Fixture.region(.rightKnee, .protect, since: Fixture.date(3))], shared)
+        #expect(healed.restoring(hurtAgain).profile.injuries.regions.map(\.phase) == [.protect])
+    }
+
     /// The same session in both, one of them written before it was finished.
     @Test func theFullerFormOfASessionWins() throws {
         let made = Fixture.engine.makeSession(for: Fixture.record(), request: Fixture.request(.short, checkIn: Fixture.checkIn([], 0))).session

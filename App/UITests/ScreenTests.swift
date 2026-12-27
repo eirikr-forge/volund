@@ -37,12 +37,26 @@ final class ScreenTests: XCTestCase {
     @MainActor func testProgress() throws { try check("progress") }
     @MainActor func testProgressWithAnOpenGate() throws { try check("progress-open") }
     @MainActor func testLockedExercises() throws { try check("progress", more: ["-locks"], pages: 4) }
-    @MainActor func testMonthlyTest() throws { try check("progress", more: ["-test", "kneeToWall"]) }
+    @MainActor func testMonthlyTest() throws { try check("progress", more: ["-test", "singleLegCalfRaises"]) }
     @MainActor func testGateTest() throws { try check("progress", more: ["-test", "painFreeWalk"]) }
     @MainActor func testRestore() throws { try check("restore") }
     @MainActor func testAfterTheSession() throws { try check("feeling") }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
+
+    /// One tap moves an injury up when every test of its gate is passed. The page begins at its top again and says so.
+    @MainActor func testMovingUp() throws {
+        continueAfterFailure = false
+        let app = open("progress-open", sheet: false, topic: nil, more: [], largeText: false)
+        let button = app.buttons["Move up to Reload"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        button.tap()
+        let news = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'is now in “Reload”'")).firstMatch
+        XCTAssertTrue(news.waitForExistence(timeout: 10), "nothing says that the ankle has moved up")
+        XCTAssertTrue(button.waitForNonExistence(timeout: 10), "the next phase opens without its tests")
+        Thread.sleep(forTimeInterval: 1.5)
+        try keep(app.screenshot(), as: "progress-moved-up-\(XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"]))")
+    }
 
     /// The coach has two voices: each can be heard and chosen, and this iPhone can open every line of both.
     @MainActor func testVoices() {
