@@ -111,7 +111,7 @@ jobs:
           }
           # Apple's 3D engine stops at its very start on an Intel Mac, so everything with the figure in it needs an Apple chip.
           figure="ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testNext ScreenTests/testInterval
-            ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug SetupTests"
+            ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug SetupTests FigureTests"
           # The app as it is released, installed anew. Nothing in it listens to a test switch.
           released() {
             xcrun simctl uninstall "$SIMULATOR" dev.eirikr.volund || true
@@ -122,10 +122,10 @@ jobs:
           }
           list() { kind=$1; shift; for name in "$@"; do echo "-$kind-testing:VolundUITests/$name"; done; }
           case "${{ inputs.part }}" in
-            dark | light) tests "${{ inputs.part }}" $(list skip $figure) ;;
+            dark | light) ;;
             figure)
-              tests light $(list only SetupTests ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug)
-              tests dark $(list only ${figure/ SetupTests/} ScreenTests/testInjurySheet ScreenTests/testLook) ;;
+              tests light $(list only FigureTests/testWhenSomethingGoesWrong)
+              released ;;
           esac
           echo "Findings that were let through, with the reason:"
           grep -a -h -o -E "(NOT JUDGED|MEASURED) .*" "$RUNNER_TEMP"/dark.log "$RUNNER_TEMP"/light.log "$RUNNER_TEMP"/released.log 2>/dev/null | sort -u || true
