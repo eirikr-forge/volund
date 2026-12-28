@@ -81,10 +81,10 @@ final class FigureTests: XCTestCase {
     private static let faults = [["-late-stage", "7"], ["-late-room", "7"], ["-late-view", "7"], ["-lost-parts", "9"], ["-lost-parts", "21"], ["-stuck-part", "600"], ["-lost-view", "1"], ["-astray", "1"], ["-unseen", "1"],
         ["-no-glow", "1"], ["-dull", "1"]]
 
-    /// The dark skins too are found by the app on its own screen, so it never takes one of them for a missing figure.
-    @MainActor func testDarkSkinsAreFound() throws {
+    /// Both people are found by the app on its own screen, so it never takes one of them for a missing figure.
+    @MainActor func testManAndWomanAreFound() throws {
         continueAfterFailure = true
-        for skin in ["obsidian", "carbon", "woman"] {
+        for skin in ["man", "woman"] {
             let app = XCUIApplication()
             app.launchArguments = ["-screen", "home", "-skin", skin]
             app.launch()

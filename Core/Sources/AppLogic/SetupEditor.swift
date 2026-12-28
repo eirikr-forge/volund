@@ -31,7 +31,7 @@ public struct SetupEditor: Sendable {
             case .reminder: "One quiet reminder on each training day, and nothing else."
             case .rope: "How much you skipped in a normal week before you started with Völund."
             case .look: "Colours change. Their meaning stays: amber is work, red is pain."
-            case .figure: "Who shows you the exercises. All of them move the same."
+            case .figure: "Who shows you the exercises. Both move the same."
             }
         }
     }

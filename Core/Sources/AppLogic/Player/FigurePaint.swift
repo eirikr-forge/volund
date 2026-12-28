@@ -1,7 +1,7 @@
 import Core
 import Figure
 
-/// Gives the map of the skin its colours: the look the user chose, and the working muscles in it.
+/// Gives the map of the skin its colours: the clothes and the skin, and the working muscles in it.
 ///
 /// A muscle at work is a flush in the skin first and a light only in the second place. Its colour goes from cool and dark to warm and
 /// light with the effort, and every step is lighter than the one before, so it reads without telling red from green.
@@ -65,7 +65,7 @@ public struct FigurePaint: Sendable {
 
     public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .standard, in theme: Theme) -> Sheet {
         let map = SkinMap.of(skin.build)
-        let zones = Skin.Zone.allCases.map { skin.color($0, in: theme).linear }
+        let zones = Skin.Zone.allCases.map { StageColor.of($0).color(in: theme).linear }
         // For each muscle and each strength on the map: how much of the surface is flushed, with what, and the light that comes out.
         let strengths = 256
         var share = Array(repeating: Float.zero, count: Muscle.allCases.count * strengths)
@@ -82,7 +82,7 @@ public struct FigurePaint: Sendable {
                 let tint = FigurePaint.tint(level * (0.10 + 0.90 * Double(shows)), flush)
                 share[slot] = min(1, shows) * (0.70 + 0.28 * Float(level))
                 tints[slot] = tint
-                lights[slot] = code.bytes(tint * (shows * flush.shine * skin.shine * (0.30 + 0.70 * Float(level))))
+                lights[slot] = code.bytes(tint * (shows * flush.shine * (0.30 + 0.70 * Float(level))))
             }
         }
         let count = map.size * map.size
@@ -109,7 +109,7 @@ public struct FigurePaint: Sendable {
 
     /// How dull each spot of the skin is, one byte for each: skin shines a little, cloth does not, and an eye is wet.
     public static func finish(_ skin: FigureSkin) -> [UInt8] {
-        let zones = Skin.Zone.allCases.map { UInt8((skin.rough($0) * 255).rounded()) }
+        let zones = Skin.Zone.allCases.map { UInt8((FigureSkin.rough($0) * 255).rounded()) }
         return SkinMap.of(skin.build).marks.map { zones[Int($0 & 15)] }
     }
 

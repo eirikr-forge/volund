@@ -143,7 +143,7 @@ enum Render {
                     if let spots {
                         let all = Float(ku + kv + kw)
                         let spot = (spots.0 * Float(ku) + spots.1 * Float(kv) + spots.2 * Float(kw)) / all
-                        colors[index] = shade(paint.surface(spot), normal, place, metal: Float(paint.skin.metal), rough: rough, isFloor: false) + paint.light(spot)
+                        colors[index] = shade(paint.surface(spot), normal, place, metal: 0, rough: rough, isFloor: false) + paint.light(spot)
                     } else {
                         colors[index] = shade(ca * u + cb * v + cc * w, normal, place, metal: metal, rough: rough, isFloor: isFloor)
                     }
@@ -166,7 +166,7 @@ enum Render {
             let normals = shape.normals.map { frame.rotation(Vec($0)) }
             for face in 0..<piece.corners.count / 3 {
                 let (a, b, c) = (Int(piece.corners[face * 3]), Int(piece.corners[face * 3 + 1]), Int(piece.corners[face * 3 + 2]))
-                body.append { triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], .zero, .zero, .zero, rough: Float(paint.skin.rough(piece.zones[a])), spots: (piece.spots[a], piece.spots[b], piece.spots[c])) }
+                body.append { triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], .zero, .zero, .zero, rough: Float(FigureSkin.rough(piece.zones[a])), spots: (piece.spots[a], piece.spots[b], piece.spots[c])) }
                 cast(points[a], points[b], points[c])
             }
         }
@@ -285,7 +285,7 @@ enum Render {
         stance.breath = 0.4
         let pose = stance.solved()
         for skin in FigureSkin.allCases {
-            let picture = draw(pose, fists: Both(false), size: size, angle: 24, centre: Vec(0, 0.905, 0), reach: 0.95, paint: Paint(squat, done: 1, skin: skin), isBare: true)
+            let picture = draw(pose, fists: Both(false), size: size, angle: 24, centre: Vec(0, 0.935, 0), reach: 0.985, paint: Paint(squat, done: 1, skin: skin), isBare: true)
             var data = Data("P7\nWIDTH \(size)\nHEIGHT \(size)\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".utf8)
             let ground = ColorToken.ground.color(.dark, in: theme).linear
             for (pixel, cover) in zip(picture.pixels, picture.cover) {
@@ -321,7 +321,7 @@ enum Render {
                         } }
                         return most
                     }
-                    let share = FigureLook(body: look, floor: [], ground: ColorToken.ground.color(.dark, in: theme).light, least: skin.leastLight(in: theme)).body
+                    let share = FigureLook(body: look, floor: [], ground: ColorToken.ground.color(.dark, in: theme).light, least: FigureSkin.leastLight(in: theme)).body
                     if share < worst.share { worst = (share, "\(id) \(view)") }
                 }
             }
@@ -350,7 +350,7 @@ enum Render {
         exit(0)
     }
 
-    /// The colours of one picture, exactly as the app makes them. `SKIN=bronze` and `FLUSH=dawn` choose, `ALL=1` lights every muscle, and
+    /// The colours of one picture, exactly as the app makes them. `SKIN=woman` and `FLUSH=dawn` choose, `ALL=1` lights every muscle, and
     /// `DONE=0.3` stops the set there, `TRAINED=1` is a body used to it; without it the set goes on from picture to picture.
     struct Paint {
         private static let words = ProcessInfo.processInfo.environment

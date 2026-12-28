@@ -108,14 +108,14 @@ final class SkinPainter {
     /// Until the first sheet is there, the body is of one colour. It can be seen from the first moment.
     init(_ skin: FigureSkin, in theme: Theme, isPlain: Bool) {
         (self.skin, self.theme, self.isPlain) = (skin, theme, isPlain)
-        let color = skin.color(skin.isPerson ? .shirt : .skin, in: theme).uiColor
+        let color = StageColor.shirt.color(in: theme).uiColor
         if isPlain {
             var material = UnlitMaterial(applyPostProcessToneMap: false)
             material.color = .init(tint: color)
             self.material = material
         } else {
             var material = PhysicallyBasedMaterial()
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color), .init(floatLiteral: Float(skin.metal)), .init(floatLiteral: Float(skin.rough(.shirt))))
+            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color), 0.0, .init(floatLiteral: Float(FigureSkin.rough(.shirt))))
             self.material = material
         }
     }
@@ -146,7 +146,7 @@ final class SkinPainter {
     }
 
     private func lay(_ effort: MuscleEffort) async -> Bool {
-        let (skin, flush, theme, isPlain, needsFinish) = (skin, flush, theme, isPlain, finish == nil && self.skin.isPerson && !self.isPlain)
+        let (skin, flush, theme, isPlain, needsFinish) = (skin, flush, theme, isPlain, finish == nil && !self.isPlain)
         let pictures = await Task.detached(priority: .utility) { () -> (surface: CGImage?, light: CGImage?, finish: CGImage?) in
             let sheet = FigurePaint.sheet(skin, effort, flush: flush, in: theme)
             return (
@@ -169,8 +169,8 @@ final class SkinPainter {
         if let grey = pictures.finish { finish = try? await TextureResource(image: grey, withName: nil, options: .init(semantic: .scalar, mipmapsMode: .allocateAndGenerateAll)) }
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: .white, texture: .init(surface))
-        material.metallic = .init(floatLiteral: Float(skin.metal))
-        material.roughness = finish.map { .init(scale: 1, texture: .init($0)) } ?? .init(floatLiteral: Float(skin.rough(.shirt)))
+        material.metallic = 0.0
+        material.roughness = finish.map { .init(scale: 1, texture: .init($0)) } ?? .init(floatLiteral: Float(FigureSkin.rough(.shirt)))
         // The colour is added to the picture, not multiplied with it. Anything but no light at all would light the whole body.
         material.emissiveColor = .init(color: UIColor(white: 0, alpha: 1), texture: .init(light))
         material.emissiveIntensity = 1

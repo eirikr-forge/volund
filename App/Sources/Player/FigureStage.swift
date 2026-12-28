@@ -730,7 +730,7 @@ final class FigureStage {
             isDrawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
         guard isDrawn, let light = picture.cgImage.flatMap(Pictures.light(in:)) else { return nil }
-        return FigureLook(body: body.map { light($0, 3) }, floor: floor.map { light($0, 0) }, ground: ColorToken.ground.color(.dark, in: theme).light, least: skin.leastLight(in: theme))
+        return FigureLook(body: body.map { light($0, 3) }, floor: floor.map { light($0, 0) }, ground: ColorToken.ground.color(.dark, in: theme).light, least: FigureSkin.leastLight(in: theme))
     }
 
     /// Writes down how the figure is at this moment.

@@ -61,8 +61,9 @@ final class ScreenTests: XCTestCase {
 
     /// Pages whose audit never came to its end, in all tests of this run.
     @MainActor private static var unanswered = 0
-    /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size.
-    @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat)] = [:]
+    /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size. Of a card with a
+    /// picture in it, the height of the word alone: the card is laid out anew for large letters, and can even become lower.
+    @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat, isCard: Bool)] = [:]
 
     /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
     @MainActor func testThemes() throws {
@@ -78,10 +79,10 @@ final class ScreenTests: XCTestCase {
         }
     }
 
-    /// The figure in every skin, standing and lying, as pictures to look at.
+    /// The man and the woman, standing and lying, as pictures to look at.
     @MainActor func testSkins() {
         continueAfterFailure = true
-        for skin in ["man", "woman", "steel", "bronze", "obsidian", "carbon"] {
+        for skin in ["man", "woman"] {
             for screen in ["player-work", "player-wide"] {
                 let app = open(screen, sheet: false, topic: nil, more: ["-skin", skin], largeText: false)
                 XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
@@ -99,7 +100,7 @@ final class ScreenTests: XCTestCase {
         let app = open("setup", sheet: false, topic: "figure", more: [], largeText: false)
         XCTAssertTrue(app.buttons["Man"].firstMatch.waitForExistence(timeout: 20))
         // From the top down: the page makes a card only when it comes into view.
-        for name in ["Woman", "Bronze", "Obsidian", "Tide"] {
+        for name in ["Woman", "Man", "Tide"] {
             let card = app.buttons[name].firstMatch
             for _ in 0..<6 where !card.exists || !card.isHittable { app.swipeUp() }
             XCTAssertTrue(card.waitForExistence(timeout: 10), "\(name) is missing")
@@ -151,7 +152,9 @@ final class ScreenTests: XCTestCase {
                     if largeText {
                         for (label, small) in doubted {
                             let large = app.descendants(matching: small.kind).matching(NSPredicate(format: "label == %@", label)).firstMatch
-                            if large.exists, large.frame.height > small.height * 1.2 { doubted[label] = nil }
+                            guard large.exists else { continue }
+                            let height = small.isCard ? wordHeight(label, in: large.frame, of: picture) ?? 0 : large.frame.height
+                            if height > small.height * 1.2 { doubted[label] = nil }
                         }
                     }
                 }
@@ -230,7 +233,10 @@ final class ScreenTests: XCTestCase {
                 }
                 if issue.auditType == .dynamicType, hasWheel || !name.hasSuffix("largest") && issue.compactDescription.contains("partially") {
                     if !name.hasSuffix("largest"), let element = issue.element, !element.label.isEmpty, self.doubted[element.label] == nil {
-                        self.doubted[element.label] = (element.elementType, element.frame.height)
+                        // Nothing but a picture makes a single word this high at the standard size.
+                        let isCard = element.frame.height > 120 && !element.label.contains(" ")
+                        let word = isCard ? self.wordHeight(element.label, in: element.frame, of: app.screenshot()) : nil
+                        self.doubted[element.label] = (element.elementType, word ?? element.frame.height, word != nil)
                     }
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | compared at the two sizes") { _ in }
                     return true
@@ -274,23 +280,33 @@ final class ScreenTests: XCTestCase {
     /// Whether every letter of these words is in the picture. Xcode also calls words clipped that stand there complete. Letters
     /// can be read wrongly, so one wrong letter is let through, but never a missing end.
     @MainActor private func isWhole(_ words: String, in frame: CGRect, of picture: XCUIScreenshot) -> Bool {
+        let read = lines(in: frame, of: picture).map(\.words).joined()
+        func letters(_ text: String) -> [Character] { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let (wanted, found) = (letters(words), letters(read))
+        return !wanted.isEmpty && wanted.suffix(3) == found.suffix(3) && found.difference(from: wanted).count <= 2
+    }
+
+    /// How high this one word stands in the picture, in points. Nothing when it cannot be read there.
+    @MainActor private func wordHeight(_ word: String, in frame: CGRect, of picture: XCUIScreenshot) -> CGFloat? {
+        lines(in: frame, of: picture).first { $0.words.lowercased() == word.lowercased() }?.height
+    }
+
+    /// The lines of words in one part of the picture, from the top down, and how high each stands in points.
+    @MainActor private func lines(in frame: CGRect, of picture: XCUIScreenshot) -> [(words: String, height: CGFloat)] {
         let scale = picture.image.scale
         let around = frame.insetBy(dx: -8, dy: -8)
         let area = CGRect(x: around.minX * scale, y: around.minY * scale, width: around.width * scale, height: around.height * scale).integral
-        guard let part = picture.image.cgImage?.cropping(to: area) else { return false }
+        guard let part = picture.image.cgImage?.cropping(to: area) else { return [] }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
-        do { try VNImageRequestHandler(cgImage: part, options: [:]).perform([request]) } catch { return false }
+        do { try VNImageRequestHandler(cgImage: part, options: [:]).perform([request]) } catch { return [] }
         // From the top down, and from the left on one line. The places are counted from the bottom.
         let lines = (request.results ?? []).sorted { one, other in
             let (a, b) = (one.boundingBox, other.boundingBox)
             return abs(a.midY - b.midY) > min(a.height, b.height) / 2 ? a.midY > b.midY : a.minX < b.minX
         }
-        let read = lines.compactMap { $0.topCandidates(1).first?.string }.joined()
-        func letters(_ text: String) -> [Character] { text.lowercased().filter { $0.isLetter || $0.isNumber } }
-        let (wanted, found) = (letters(words), letters(read))
-        return !wanted.isEmpty && wanted.suffix(3) == found.suffix(3) && found.difference(from: wanted).count <= 2
+        return lines.compactMap { line in line.topCandidates(1).first.map { (words: $0.string, height: line.boundingBox.height * CGFloat(part.height) / scale) } }
     }
 
     /// The contrast between the ground, which is the most common colour, and the letters. One pixel in 200 has to reach it, so a

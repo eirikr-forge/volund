@@ -60,8 +60,8 @@ import Testing
         #expect(zip(lights, lights.dropFirst()).allSatisfy { $0 < $1 }, "\(lights)")
     }
 
-    /// In every skin the main muscle can be told from what is round it, from the first repetition on, and without its colour too.
-    @Test(arguments: FigureSkin.allCases) func theWorkingMuscleShowsInEverySkin(_ skin: FigureSkin) throws {
+    /// On both of them the main muscle can be told from what is round it, from the first repetition on, and without its colour too.
+    @Test(arguments: FigureSkin.allCases) func theWorkingMuscleShowsOnBoth(_ skin: FigureSkin) throws {
         let map = SkinMap.of(skin.build)
         for theme in Theme.allCases {
             let still = FigurePaint.sheet(skin, MuscleEffort(levels: [:]), in: theme)

@@ -224,28 +224,22 @@ public enum Metal: CaseIterable, Sendable {
     }
 }
 
-/// The 3D figure and the forge it stands in. Steel and the light of the fire have the tint of the theme. The colours of a muscle at work
+/// The 3D figure and the forge it stands in. The tools and the light of the fire have the tint of the theme. The colours of a muscle at work
 /// are in `FigurePaint`.
 public enum StageColor: CaseIterable, Sendable {
-    /// What a statue can be cast in or cut from.
-    case steel, bronze, obsidian, carbon
-    /// Its tools, and a wall one can see through.
+    /// The tools, and a wall one can see through.
     case wood, iron, rubber, stone, glass
-    /// A person: skin, hair and eyes, and what they train in.
+    /// The person: skin, hair and eyes, and what they train in.
     case skin, hair, eyeWhite, iris, pupil, lips, shirt, shorts, sock, shoe, sole
     /// The light from the roof, from the fire behind it, and from the window.
     case roofLight, fireLight, windowLight
-    /// What the steel mirrors, from the floor up to the roof, and the bright places in it.
+    /// What the tools and the eyes mirror, from the floor up to the roof, and the bright places in it.
     case mirrorFloor, mirrorLow, mirrorHigh, mirrorRoof, mirrorLamp, mirrorFire, mirrorWindow, mirrorDoor
 
     public func color(in theme: Theme) -> RGB {
         func of(_ token: ColorToken) -> RGB { token.color(.dark, in: theme) }
         return switch self {
-        case .steel: of(.steel)
         case .rubber: of(.action)
-        case .bronze: RGB(0xB8875A)
-        case .obsidian: RGB(0x3A3F4C)
-        case .carbon: RGB(0x565C66)
         case .wood: of(.edge).mixed(with: of(.line), 0.4)
         case .iron: of(.steel).mixed(with: of(.line), 0.4)
         case .stone: of(.edge).mixed(with: of(.line), 0.7)

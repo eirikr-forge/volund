@@ -2,7 +2,7 @@ import AppLogic
 import SwiftUI
 import UIKit
 
-/// What the figure looks like, as pictures of it. All of them are free, and all of them move the same.
+/// Who shows the exercises, as pictures, and how the working muscles colour.
 struct SkinPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -10,7 +10,7 @@ struct SkinPicker: View {
     let flush: FigurePaint.Flush
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.medium), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: Spacing.medium) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.medium), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Spacing.medium) {
             ForEach(FigureSkin.allCases, id: \.self) { skin in
                 SkinCard(skin: skin, isOn: skin == chosen) { model.setSkin(skin) }
             }
@@ -21,11 +21,11 @@ struct SkinPicker: View {
                 FlushCard(flush: one, isOn: one == flush) { model.setFlush(one) }
             }
         }
-        Text("The muscles at work show in every one of them. Their colour grows with every rep, and it is richer for a muscle you train often.").role(.small, .textQuiet)
+        Text("The colour grows with every rep, and it is richer for a muscle you train often.").role(.small, .textQuiet)
     }
 }
 
-/// One skin on the dark ground of a session. With the largest letters the name stands beside the picture, so it stays in one piece.
+/// One of them on the dark ground of a session. With the largest letters the name stands beside the picture, so it stays in one piece.
 private struct SkinCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let skin: FigureSkin
@@ -41,7 +41,7 @@ private struct SkinCard: View {
             let layout = isWide ? AnyLayout(HStackLayout(spacing: Spacing.medium)) : AnyLayout(VStackLayout(spacing: Spacing.small))
             layout {
                 if let picture = UIImage(named: "skin-\(skin.rawValue).png") {
-                    Image(uiImage: picture).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: isWide ? 90 : nil).accessibilityHidden(true)
+                    Image(uiImage: picture).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: isWide ? 90 : 134).accessibilityHidden(true)
                 }
                 Text(skin.title).font(TypeRole.bodyStrong.font).foregroundStyle(ColorToken.text.darkColor)
             }

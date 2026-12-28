@@ -288,7 +288,7 @@ import Testing
                 for metal in [Metal.blazing, .burning] { #expect(metal.stops(look, in: theme).map { $0.color.contrast(with: ground) }.max() ?? 0 >= 3) }
             }
             // The figure always stands in the dark. How its working muscles stand out is in `FigurePaintTests`.
-            #expect(StageColor.steel.color(in: theme).contrast(with: ColorToken.ground.color(.dark, in: theme)) >= 7)
+            for part in [StageColor.shirt, .skin] { #expect(part.color(in: theme).contrast(with: ColorToken.ground.color(.dark, in: theme)) >= 4.5) }
             #expect(theme.floorLine.contrast(with: theme.floor) > 1.2 && theme.shadow.contrast(with: .init(0xFFFFFF)) > theme.floor.contrast(with: .init(0xFFFFFF)))
         }
         #expect(Set(Theme.allCases.map { ColorToken.ground.color(.dark, in: $0) }).count == Theme.allCases.count)

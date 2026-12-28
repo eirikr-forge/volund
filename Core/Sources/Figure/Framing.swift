@@ -38,7 +38,7 @@ public struct Framing: Hashable, Sendable {
         // What is nearer to the eye looks larger, and how much depends on where the eye stands, so it is measured a few times. Each time
         // the eye goes only half of the way: a long body seen from its head would send it to and fro.
         var reach = Double.infinity
-        for _ in 0..<9 {
+        for _ in 0..<24 {
             let seen = points.map { lens.see($0, centre: centre, reach: reach) }
             guard let left = seen.map(\.x).min(), let right = seen.map(\.x).max(), let low = seen.map(\.y).min(), let high = seen.map(\.y).max() else { break }
             // In short steps: Apple's compiler gives up on one long line of vectors.
