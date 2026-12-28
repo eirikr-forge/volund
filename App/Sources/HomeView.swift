@@ -16,20 +16,31 @@ struct HomeView: View {
                 if model.reminders.isBlocked {
                     NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
                 }
+                if let journey = home.journey { NoteCard(symbol: "suitcase.fill", tint: .steel, title: "Away from home", text: journey) }
+                if let restored = model.restored { NoteCard(symbol: "checkmark.circle.fill", tint: .actionText, title: "Welcome back", text: restored) }
+                if let news = model.programNews { NoteCard(symbol: "flag.checkered", tint: .actionText, title: "Your program is over", text: news) }
                 if let status = model.backup.status, status.hasFailed {
                     NoteCard(symbol: "externaldrive.fill", tint: .steel, title: "No backup right now", text: status.problem)
                 }
                 if home.isOpen, let question = question(state) { ForgedRow(symbol: "heart.fill", title: question, detail: "Tap to answer") { model.show(.checkIn) } }
                 WeekWingPicture(home: home)
                 if let preview = home.preview { SessionCard(preview: preview, label: home.previewLabel) }
+                WeekHelp(state: state, isOpen: home.isOpen)
+                if let line = model.doorLine(now: now) { ForgedRow(symbol: "square.grid.2x2.fill", title: "More ways to train", detail: line) { model.openWays() } }
+                if let progress = model.progress(now: now) {
+                    ForgedRow(symbol: "chart.line.uptrend.xyaxis", title: "Progress", detail: progress.headline) { model.show(.progress) }
+                }
                 if model.backup.status == nil, !model.backup.isDeclined, !state.record.sessions.isEmpty { BackupOffer() }
             } footer: {
                 // The strong button is for what helps most now. After the work and on a rest day, that is never more training.
                 if home.isOpen {
-                    MainButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                    MainButton(title: home.action) { model.start(.today) }.accessibilityIdentifier("train")
                 } else {
                     if let question = question(state) { MainButton(title: question) { model.show(.checkIn) } }
-                    QuietButton(title: home.action) { model.show(.start) }.accessibilityIdentifier("train")
+                    // On a gentle day the quiet time is what the day is for.
+                    if home.isGentleDay, question(state) == nil { MainButton(title: "Calm") { model.openCalm() } }
+                    QuietButton(title: home.action) { model.start(.today) }.accessibilityIdentifier("train")
+                    if home.offersCalm, !home.isGentleDay || question(state) != nil { QuietButton(title: "Calm") { model.openCalm() } }
                 }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }
@@ -44,6 +55,33 @@ struct HomeView: View {
 
     /// What is still to be answered about how the body feels.
     private func question(_ state: AppState) -> String? { model.openCheckIn?.question(today: LocalDay(now, in: .current), in: state.record) }
+}
+
+/// What the week has to say today: the invitation to lay it out, a long session that can still find a day, and moving today's.
+private struct WeekHelp: View {
+    @Environment(AppModel.self) private var model
+    let state: AppState
+    let isOpen: Bool
+    @State private var isMoving = false
+
+    var body: some View {
+        if let editor = model.editor {
+            if editor.week(in: state) == nil {
+                ForgedRow(symbol: "calendar", title: "Lay out your week", detail: "Two questions. Then every day knows what it is for.") { model.openWeek() }
+            } else {
+                if let missed = editor.missed(in: state) {
+                    ForgedRow(symbol: "arrow.turn.down.right", title: missed.title, detail: missed.detail) {
+                        model.edit { $0.move(missed.day, to: missed.option.day, in: &$1) }
+                    }
+                }
+                let moves = isOpen ? editor.moves(in: state) : []
+                if !moves.isEmpty {
+                    QuietButton(title: "Move to another day") { isMoving = true }.accessibilityIdentifier("move")
+                        .sheet(isPresented: $isMoving) { MoveSheet(day: LocalDay(.now, in: .current), options: moves) }
+                }
+            }
+        }
+    }
 }
 
 /// The same wing as in the setup, as a picture of this week: today burns, a finished day is amber with a mark, a day to come is cold
@@ -65,7 +103,8 @@ struct WeekWingPicture: View {
                     CoolingBlade(blade: entry.blade, label: entry.label, day: entry.day, showsName: namesFit)
                 } else {
                     BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: metal(state),
-                              metalOpacity: state == .rest ? 0.55 : 1, showsName: namesFit)
+                              metalOpacity: state == .rest || state == .gentle ? 0.55 : 1, showsName: namesFit,
+                              mark: state == .gentle || state == .eased ? "leaf.fill" : nil)
                 }
             }
             WingHub(count: home.sessionsThisWeek)
@@ -89,7 +128,7 @@ struct WeekWingPicture: View {
 
     private func metal(_ state: HomeToday.BladeState) -> Metal {
         switch state {
-        case .rest, .planned: .cold
+        case .rest, .gentle, .eased, .planned: .cold
         case .today: .burning
         case .done: .finished
         }
@@ -125,6 +164,12 @@ private struct SessionCard: View {
                 if label == nil {
                     VStack(alignment: .leading, spacing: Spacing.tight) { ForEach(preview.main, id: \.self) { Text($0).role(.body) } }
                     Text(preview.toolWords).role(.small, .textQuiet)
+                    if let gentler = preview.gentler {
+                        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                            Image(systemName: "leaf.fill").foregroundStyle(ColorToken.steel.color).accessibilityHidden(true)
+                            Text(gentler).role(.small)
+                        }
+                    }
                 }
             }
             .multilineTextAlignment(.leading)

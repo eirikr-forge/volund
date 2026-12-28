@@ -7,6 +7,8 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var topic: SetupEditor.Topic?
     @State private var showsBackup = false
+    /// The two questions about the week are on the screen again.
+    @State private var asksAboutWeek = false
     @State private var hasSimpleVoice = false
 
     var body: some View {
@@ -14,9 +16,16 @@ struct SetupView: View {
             ZStack {
                 if let topic {
                     StepScreen(label: "Setup", title: topic.title, detail: topic.detail) {
-                        TopicView(topic: topic, state: state, editor: editor)
+                        TopicView(topic: topic, state: state, editor: editor, asksAboutWeek: $asksAboutWeek)
                     } footer: {
-                        MainButton(title: "Done") { self.topic = nil }
+                        // While the week is still being asked about, the strong button belongs to the question.
+                        if topic == .days, editor.week(in: state) == nil {
+                            QuietButton(title: "Not now", action: close)
+                        } else if topic == .days, asksAboutWeek {
+                            QuietButton(title: "Done", action: close)
+                        } else {
+                            MainButton(title: "Done", action: close)
+                        }
                     }
                     .id(topic)
                     .transition(.opacity)
@@ -29,6 +38,7 @@ struct SetupView: View {
             .animated(.settle, value: topic)
             .animated(.settle, value: showsBackup)
             .task { hasSimpleVoice = await Voice.isSimple() }
+            .onAppear { if let direct = model.directTopic { topic = direct } }
             #if DEBUG
                 .onAppear {
                     let words = ProcessInfo.processInfo.arguments
@@ -37,6 +47,11 @@ struct SetupView: View {
                 }
             #endif
         }
+    }
+
+    private func close() {
+        asksAboutWeek = false
+        if model.directTopic == nil { topic = nil } else { model.closeTopic() }
     }
 
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
@@ -103,6 +118,7 @@ private struct TopicView: View {
     let topic: SetupEditor.Topic
     let state: AppState
     let editor: SetupEditor
+    @Binding var asksAboutWeek: Bool
 
     var body: some View {
         let profile = state.record.profile
@@ -116,15 +132,30 @@ private struct TopicView: View {
                 }
             }
         case .goals: GoalList(chosen: profile.goals) { goal in model.edit { $0.toggle(goal, in: &$1) } }
-        case .days: DayPicker(days: SetupEditor.days(of: profile)) { day in model.edit { $0.toggle(day, in: &$1) } }
+        case .days: WeekAnswers(state: state, editor: editor, asks: $asksAboutWeek)
         case .reminder:
             if model.reminders.isBlocked {
                 NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
             }
             ReminderPicker(time: state.settings.reminder) { model.setReminder($0) }
+            if state.settings.reminder != nil {
+                Text("What comes just before it?").role(.heading).accessibilityAddTraits(.isHeader)
+                Text("A plan that hangs on something you do anyway is easier to keep.").role(.small, .textQuiet)
+                ChoiceList {
+                    ForEach(DayCue.allCases, id: \.self) { cue in
+                        ForgedRow(title: cue.title, isOn: state.settings.cue == cue) {
+                            model.edit { editor, state in
+                                editor.toggle(cue, in: &state)
+                                return true
+                            }
+                        }
+                    }
+                }
+            }
         case .rope:
             RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
         case .look: LookPicker(settings: state.settings)
+        case .figure: SkinPicker(chosen: state.settings.skin ?? .standard, flush: state.settings.flush ?? .standard)
         }
     }
 }
@@ -198,7 +229,8 @@ private struct KnownInjurySheet: View {
                                 Text("What it takes to reach “\(next.title)”").role(.heading).accessibilityAddTraits(.isHeader)
                                 Text("\(next.explained).").role(.small, .textQuiet)
                             }
-                            ForEach(asks, id: \.self) { AskRow(ask: $0) }
+                            ForEach(asks, id: \.self) { AskRow(isMet: $0.isMet, task: $0.task, standing: $0.standing) }
+                            Text("Take the tests and move up on the Progress page.").role(.small, .textQuiet)
                         }
                     }
                     let ways = editor.waysBack(for: joint, in: state)
@@ -236,22 +268,5 @@ private struct KnownInjurySheet: View {
             return editor.stepBack(joint, to: back, in: &state)
         }
         dismiss()
-    }
-}
-
-private struct AskRow: View {
-    let ask: RequirementStatus
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-            Image(systemName: ask.isMet ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle((ask.isMet ? ColorToken.actionText : .edge).color)
-                .accessibilityLabel(ask.isMet ? "Done" : "Open")
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(ask.task).role(.body)
-                Text(ask.standing).role(.small, .textQuiet)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

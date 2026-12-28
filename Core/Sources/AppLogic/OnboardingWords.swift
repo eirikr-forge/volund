@@ -100,7 +100,9 @@ extension Equipment {
         case .slantBoard: "Slant board"
         case .band: "Resistance band"
         case .rope: "Skipping rope"
-        case .dumbbell: "Dumbbell"
+        case .dumbbell: "One dumbbell"
+        case .dumbbells: "Two dumbbells"
+        case .pushUpBoard: "Push-up board"
         case .pullUpBar: "Pull-up bar"
         }
     }
@@ -183,6 +185,7 @@ extension OnboardingDraft {
 extension BaselineTest {
     /// A result with its unit, as short as it can be: "12 cm", "3 of 5".
     public func words(_ value: Double) -> String {
+        if isYesOrNo { return value >= 1 ? "Walked normally" : "Not yet" }
         let number = value == value.rounded() ? "\(Int(value))" : "\(value)"
         return kind.unit.isEmpty ? number : "\(number) \(kind.unit)"
     }

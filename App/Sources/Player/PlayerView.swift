@@ -19,6 +19,9 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 0) {
                     PlayerHead(face: face)
+                    // One at a time: a skip or a swap is taken back within seconds, or not at all.
+                    Group { if face.undo == nil, let question = face.question { EffortButtons(question: question) { player.tell($0) } } }
+                        .animated(.settle, value: face.question)
                     stage.overlay(alignment: .bottomLeading) { if let undo = face.undo { UndoButton(title: undo) { player.takeBack() } } }
                         .animated(.settle, value: face.undo)
                     PlayerWordsView(face: face, isVoiceOff: player.isVoiceOff) {
@@ -28,7 +31,7 @@ struct PlayerView: View {
                     }
                     .stopsAndGoesOn(player)
                     PlayerButtons(
-                        isWork: face.isWork, swap: { swap() }, pause: { player.pause() },
+                        stop: face.words.stop, maySwap: face.words.ropeTest == nil, isWork: face.isWork, swap: { swap() }, pause: { player.pause() },
                         addRest: face.mayAddRest && face.words.mode == .rest ? { player.addRest() } : nil, skip: { player.skip() })
                         .animated(.settle, value: face.words.mode == .rest)
                 }
@@ -116,7 +119,7 @@ private struct PlayerHead: View {
                 }
                 .lineLimit(1)
                 // "Step-Up" stays on one line.
-                Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(2).minimumScaleFactor(0.6)
+                Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(typeSize.isAccessibilitySize ? 3 : 2).minimumScaleFactor(0.6)
                     // The words come first and the figure takes what is left, or a long name is cut at the largest text.
                     .fixedSize(horizontal: false, vertical: true)
                     .id(face.words.title)
@@ -126,7 +129,7 @@ private struct PlayerHead: View {
                     if let side = face.words.side { Text(side).role(.far, .actionText).fixedSize() }
                     // At the largest text sizes there is room for one of them.
                     if let variant = face.words.variant, face.words.side == nil || !typeSize.isAccessibilitySize {
-                        Text(variant).role(face.words.side == nil ? .far : .action, .actionText).minimumScaleFactor(0.5)
+                        Text(variant).role(face.words.side == nil ? .far : .action, .actionText).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .lineLimit(1)
@@ -145,7 +148,7 @@ private struct PlayerHead: View {
 }
 
 /// Keeps words easy to read where the figure or the light is behind them.
-private struct Shade: View {
+struct Shade: View {
     let isTop: Bool
 
     var body: some View {
@@ -176,7 +179,7 @@ private struct PlayerWordsView<Place: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     NumberPlate(words: words, size: 132).spoken(words)
                     // One line of one height, so the plate stands still while the words change.
-                    beside.lineLimit(1).frame(width: 172, height: typeSize.isAccessibilitySize ? 80 : 60, alignment: .leading)
+                    beside.lineLimit(1).frame(width: typeSize.isAccessibilitySize ? 200 : 172, height: typeSize.isAccessibilitySize ? 80 : 60, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Up to the edge of the screen.
@@ -286,7 +289,48 @@ private struct UndoButton: View {
     }
 }
 
+/// One question with three answers, for as long as the rest lasts. No answer is fine as well. It has a place of its own above the
+/// figure, so it never covers the head or the feet.
+private struct EffortButtons: View {
+    let question: EffortQuestion
+    let tell: (Effort) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text(question.title).role(.bodyStrong).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Spacing.small) {
+                ForEach(Effort.allCases, id: \.self) { effort in
+                    let isChosen = effort == question.answer
+                    Button { tell(effort) } label: {
+                        Text(effort.title)
+                            .role(.action, isChosen ? .onAction : .actionText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(isChosen ? ColorToken.action.color : ColorToken.raised.color, in: .capsule)
+                            .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(PressedStyle())
+                    .accessibilityHint(effort.meaning)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.regular)
+        .padding(.bottom, Spacing.small)
+        .transition(.opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(question.title)
+        .accessibilityIdentifier("effort")
+    }
+}
+
 private struct PlayerButtons: View {
+    /// Ends the run of a rope test, instead of all the others.
+    let stop: String?
+    let maySwap: Bool
     let isWork: Bool
     let swap: () -> Void
     let pause: () -> Void
@@ -296,10 +340,9 @@ private struct PlayerButtons: View {
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
-            round("arrow.triangle.2.circlepath", "Swap exercise", swap)
+            if stop == nil, maySwap { round("arrow.triangle.2.circlepath", "Swap exercise", swap) }
             Button(action: pause) {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 28, weight: .bold))
+                Group { if let stop { Text(stop).role(.farTitle).lineLimit(1).minimumScaleFactor(0.6) } else { Image(systemName: "pause.fill").font(.system(size: 28, weight: .bold)) } }
                     .foregroundStyle(ColorToken.text.color)
                     .frame(maxWidth: .infinity, minHeight: 72)
                     .background(ColorToken.raised.color, in: .capsule)
@@ -307,7 +350,7 @@ private struct PlayerButtons: View {
                     .contentShape(.capsule)
             }
             .buttonStyle(PressedStyle())
-            .accessibilityLabel("Pause")
+            .accessibilityLabel(stop ?? "Pause")
             // Pressed from the floor, by someone who is out of breath. The middle of the row stays the pause.
             if let addRest {
                 Button(action: addRest) {
@@ -325,7 +368,7 @@ private struct PlayerButtons: View {
                 .accessibilityLabel("20 seconds more rest")
                 .transition(.opacity)
             }
-            round("forward.end.fill", isWork ? "Skip this set" : "Skip rest", skip)
+            if stop == nil { round("forward.end.fill", isWork ? "Skip this set" : "Skip rest", skip) }
         }
         .padding(.horizontal, Spacing.regular)
         .padding(.top, Spacing.regular)
@@ -415,6 +458,7 @@ private struct HeldView: View {
     let player: SessionPlayer
     let swap: () -> Void
     @State private var isEnding = false
+    @State private var cards: ExerciseCards?
 
     var body: some View {
         let words = player.face.words
@@ -433,8 +477,9 @@ private struct HeldView: View {
                             MainButton(title: "Finish here") { player.finishHere() }
                         } else {
                             MainButton(title: "Resume") { player.goOn() }.stopsAndGoesOn(player)
-                            ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap)
+                            if words.ropeTest == nil { ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap) }
                             ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { if player.isLastExercise { isEnding = true } else { player.skipExercise() } }
+                            if let found = model.cards(of: player.run.item.exerciseID) { ForgedRow(symbol: "figure.stand", title: "What it trains", detail: found.line) { cards = found } }
                             SwitchRow(symbol: "waveform", title: "Voice", isOn: !player.isVoiceOff) {
                                 player.setVoice(isOff: !$0)
                                 model.setVoice(isOff: !$0)
@@ -454,6 +499,7 @@ private struct HeldView: View {
             }
         }
         .accessibilityAddTraits(.isModal)
+        .sheet(item: $cards) { BodyCardSheet($0) }
         .confirmationDialog("Finish here?", isPresented: $isEnding, titleVisibility: .visible) {
             Button("Finish the session") { player.finishHere() }
             Button("Cancel", role: .cancel) {}

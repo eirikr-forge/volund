@@ -80,10 +80,18 @@ enum Runs {
             let work = steps.filter(\.kind.isWork)
             var expected: [String] = []
             for (b, block) in session.blocks.enumerated() {
+                func add(_ i: Int, _ set: Int) {
+                    guard set < block.items[i].dose.sets else { return }
+                    let sides = block.interval == nil && block.items[i].sides == 2 ? ["left", "right"] : ["both"]
+                    expected += sides.map { "\(b).\(i).\(set).\($0)" }
+                }
                 for (i, item) in block.items.enumerated() {
-                    for set in 0..<item.dose.sets {
-                        let sides = block.interval == nil && item.sides == 2 ? ["left", "right"] : ["both"]
-                        expected += sides.map { "\(b).\(i).\(set).\($0)" }
+                    // The two of a pair stand next to each other and take turns, a set each.
+                    if i > 0, let pairing = item.pairing, block.items[i - 1].pairing?.number == pairing.number { continue }
+                    let partner = i + 1 < block.items.count && item.pairing != nil && block.items[i + 1].pairing?.number == item.pairing?.number
+                    for set in 0..<max(item.dose.sets, partner ? block.items[i + 1].dose.sets : 0) {
+                        add(i, set)
+                        if partner { add(i + 1, set) }
                     }
                 }
             }

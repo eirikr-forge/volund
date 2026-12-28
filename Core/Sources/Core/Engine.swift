@@ -43,8 +43,11 @@ public struct Engine: Sendable {
         let state = state(for: record, today: request.preCheckIn, day: request.day, now: request.date)
         let program = ProgramRules(engine: self, record: record, now: request.date, day: request.day).shape()
         let (plan, reasons) = planner(state, record: record, request: request, program: program).update(random: &random)
-        var generator = generator(state, record: record, request: request, plan: plan)
+        // Only this door follows the hour. What the user chooses to do late in the evening is theirs to choose.
+        let moment = Moment(record: record, request: request, library: library)
+        var generator = generator(state, record: record, request: request, plan: plan, isQuiet: moment.isLate)
         generator.program = program
+        generator.moment = moment
         return generator.today(plan: plan, planReasons: reasons, random: &random)
     }
 
@@ -96,6 +99,15 @@ public struct Engine: Sendable {
         return check
     }
 
+    /// For the list the user picks exercises from: why one would be swapped today, by the same rules that swap it. An exercise
+    /// that is allowed is not in it.
+    public func reasonsAgainst(for record: TrainingRecord, day: LocalDay, now: Date) -> [String: Reason] {
+        let availability = availability(state(for: record, today: nil, day: day, now: now), record: record)
+        return library.exercises.reduce(into: [:]) { found, exercise in
+            if let first = availability.blockers(for: exercise).first { found[exercise.id] = Reason(.lock, first.phrase) }
+        }
+    }
+
     /// The dose to suggest for an exercise in the user's own workout: the planned one, or the usual one.
     public func suggestedDose(for exerciseID: String, in record: TrainingRecord) -> Dose? {
         record.plan?.slots.first { $0.exerciseID == exerciseID }?.dose ?? library[exerciseID]?.defaultDose
@@ -111,8 +123,8 @@ public struct Engine: Sendable {
         let state = state(for: record, today: session.preCheckIn, day: session.day, now: now)
         let inIntervals = session.blocks.contains { $0.interval != nil && $0.items.contains { $0.exerciseID == exerciseID } }
         let availability = availability(
-            state, record: record, equipment: session.door.choices?.equipment, isQuiet: session.door.choices?.isQuiet ?? false,
-            inIntervals: inIntervals)
+            state, record: record, equipment: record.profile.schedule.journey(on: session.day).map { session.door.choices?.equipment?.intersection($0.equipment) ?? $0.equipment } ?? session.door.choices?.equipment,
+            isQuiet: session.isQuiet ?? session.door.choices?.isQuiet ?? false, inIntervals: inIntervals)
         let others = session.items.filter { $0.exerciseID != exerciseID }.reduce(0) { $0 + $1.plannedContacts }
         let replaced = session.items.filter { $0.exerciseID == exerciseID }
         // Sets already done of the exercise that goes out have used up their landings.
@@ -138,8 +150,11 @@ public struct Engine: Sendable {
             exerciseID: exercise.id, track: exercise.track, dose: dose, tempo: exercise.tempo, sides: exercise.sides,
             restSeconds: item.restSeconds, slot: item.slot, isFullDose: false,
             swap: Swap(from: item.exerciseID, to: exercise.id, reason: reason), reasons: [reason], performed: [],
-            contactsPerSet: exercise.hasLandings ? exercise.contacts(perSetOf: dose) : nil)
+            contactsPerSet: exercise.hasLandings ? exercise.contacts(perSetOf: dose) : nil, pairing: item.pairing)
     }
+
+    /// The rests of a block after an exercise in it was replaced.
+    public func settleRests(in block: inout Block) { CorePairs(library: library, clock: clock).settle(&block) }
 
     /// Exercises in a session that today's limits do not allow. Check a stored session with this before starting it:
     /// pain logged since it was made may have changed the limits, and other sessions may have used up the foot contacts.
@@ -164,31 +179,37 @@ public struct Engine: Sendable {
     // MARK: What every door is built from
 
     /// Everything that is decided before any exercise is picked.
-    private struct State {
+    struct State {
         var adaptation: Adaptation
         var standing: Limits
         var today: Limits
         var budget: RopeBudget
-        var isLighterWeek: Bool
+        var feelings: Feelings
+        var easing: Easing?
     }
 
-    private func state(for record: TrainingRecord, today: CheckIn?, day: LocalDay, now: Date) -> State {
+    func state(for record: TrainingRecord, today: CheckIn?, day: LocalDay, now: Date) -> State {
         let adaptation = adaptation(for: record, today: today)
         let isReady = gates.readiness(tests: record.tests, now: now).isOpen
+        let feelings = Feelings(sessions: record.sessions, config: config.feeling)
         return State(
             adaptation: adaptation,
             standing: Limits(injuries: record.profile.injuries, tables: tables, isReadyForHighImpact: isReady),
             today: limits(for: record, adaptation: adaptation, now: now),
             budget: ropeBudget(for: record, day: day),
-            isLighterWeek: CorePlanner.isLighterWeek(record.plan, day: day, config: config))
+            feelings: feelings, easing: easing(record.plan, day: day, feelings))
     }
 
-    private func availability(
+    private func easing(_ plan: CorePlan?, day: LocalDay, _ feelings: Feelings) -> Easing? {
+        CorePlanner.isLighterWeek(plan, day: day, config: config) ? .week : feelings.easesNext ? .feeling : nil
+    }
+
+    func availability(
         _ state: State, record: TrainingRecord, equipment: Set<Equipment>? = nil, isQuiet: Bool = false, inIntervals: Bool = false
     ) -> Availability {
         Availability(
             record: record, limits: state.today, adaptation: state.adaptation, library: library, config: config, equipment: equipment,
-            isQuiet: isQuiet, inIntervals: inIntervals, isLighterWeek: state.isLighterWeek)
+            isQuiet: isQuiet, inIntervals: inIntervals, isLighterWeek: state.easing != nil)
     }
 
     private func planner(_ state: State, record: TrainingRecord, request: SessionRequest, program: ProgramShape?) -> CorePlanner {
@@ -196,21 +217,26 @@ public struct Engine: Sendable {
             library: library, config: config,
             standing: Availability(
                 record: record, limits: state.standing, adaptation: state.adaptation, library: library, config: config,
-                isLighterWeek: state.isLighterWeek),
-            adaptation: state.adaptation, record: record, day: request.day, now: request.date, program: program)
+                isLighterWeek: state.easing != nil),
+            adaptation: state.adaptation, record: record, day: request.day, now: request.date, program: program,
+            isEased: state.feelings.easesNext)
     }
 
     private func generator(
         _ state: State, record: TrainingRecord, request: SessionRequest, plan: CorePlan, equipment: Set<Equipment>? = nil,
         isQuiet: Bool = false
     ) -> SessionGenerator {
-        let isLighter = CorePlanner.isLighterWeek(plan, day: request.day, config: config)
+        let journey = record.profile.schedule.journey(on: request.day)
+        // Away from home there is what came along, whatever was asked for.
+        let equipment = journey.map { equipment?.intersection($0.equipment) ?? $0.equipment } ?? equipment
+        let isQuiet = isQuiet || journey?.hasRoomToJump == false
+        let easing = easing(plan, day: request.day, state.feelings)
         return SessionGenerator(
             library: library, config: config, clock: clock, limits: state.today,
             availability: availability(state, record: record, equipment: equipment, isQuiet: isQuiet),
             intervalAvailability: availability(state, record: record, equipment: equipment, isQuiet: isQuiet, inIntervals: true),
-            adaptation: state.adaptation, budget: isLighter ? ropeBudget(for: record, day: request.day, isLighterWeek: true) : state.budget,
-            record: record, request: request, isLighterWeek: isLighter)
+            adaptation: state.adaptation, budget: easing != nil ? ropeBudget(for: record, day: request.day, isLighterWeek: true) : state.budget,
+            record: record, request: request, easing: easing, feelings: state.feelings)
     }
 
     /// Every door but today's: the plan is used, never changed.
@@ -285,6 +311,16 @@ public struct Engine: Sendable {
         record.currentProgram.map { ProgramRules(engine: self, record: record, now: now, day: day).status(of: $0) }
     }
 
+    /// Where a program stood when it ended, with its first and its last result. The current one as it stands now.
+    public func programStatus(of run: ProgramRun, in record: TrainingRecord, day: LocalDay, now: Date) -> ProgramStatus {
+        guard let ended = run.ended else { return ProgramRules(engine: self, record: record, now: now, day: day).status(of: run) }
+        // What came after it is not its doing.
+        var past = record
+        past.sessions.removeAll { $0.date > ended }
+        past.tests.removeAll { $0.date > ended }
+        return ProgramRules(engine: self, record: past, now: ended, day: day).status(of: run)
+    }
+
     /// Closes the program once its finish line is reached or its weeks are done and tested. Otherwise nothing changes.
     public func finishProgram(in record: TrainingRecord, day: LocalDay, now: Date) -> TrainingRecord {
         guard let status = programStatus(for: record, day: day, now: now), status.run.state == .active,
@@ -314,7 +350,7 @@ public struct Engine: Sendable {
     /// The records the app may invite the user to beat today: only where today's limits allow the exercise.
     public func recordsToBeat(for record: TrainingRecord, request: SessionRequest, timeZone: TimeZone) -> [PersonalRecord] {
         let state = state(for: record, today: request.preCheckIn, day: request.day, now: request.date)
-        guard !state.adaptation.holdsProgress, !state.isLighterWeek else { return [] }
+        guard !state.adaptation.holdsProgress, state.easing == nil else { return [] }
         let availability = availability(state, record: record)
         return personalRecords(for: record, timeZone: timeZone).filter { found in
             guard let exercise = library[found.exerciseID], availability.allows(exercise) else { return false }

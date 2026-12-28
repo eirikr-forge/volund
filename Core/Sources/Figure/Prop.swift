@@ -12,6 +12,10 @@ public struct Prop: Hashable, Sendable {
         case wall
         /// Its bar runs along x.
         case dumbbell
+        /// A board on the floor with two handles that far from its middle, each turned out from the line of the body by so many degrees.
+        case pushUpBoard(half: Double, turn: Double)
+        /// The handle of a rope, along z. Its place is its middle.
+        case handle
         /// A round bar along x.
         case bar(Double)
         /// A stretched band from its place along +z, that long.

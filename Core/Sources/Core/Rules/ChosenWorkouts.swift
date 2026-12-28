@@ -33,8 +33,7 @@ extension SessionGenerator {
         if choices.style != nil { attempts.append((nil, area)) }
         if area != nil { attempts.append((nil, nil)) }
 
-        var notes: [Reason] = isLighterWeek
-            ? [Reason(.lighterWeek, "This is the lighter week of your 4-week block, so this workout has about two thirds of the sets")] : []
+        var notes: [Reason] = easing.map { [$0.reason()] } ?? []
         for (index, attempt) in attempts.enumerated() {
             var trial = random
             let isLast = index == attempts.count - 1
@@ -139,7 +138,8 @@ extension SessionGenerator {
         }
         var wanted = plan
         wanted.slots.removeAll { slot in library[slot.exerciseID].map { !matching($0) } ?? true }
-        var core = coreItems(plan: wanted, used: &used, secondsLeft: &left, notes: &notes)
+        var core: [WorkItem] = []
+        coreItems(&core, plan: wanted, used: &used, secondsLeft: &left, notes: &notes)
         add(style?.heart.map { heart in pool.filter { $0.track != heart } } ?? pool, upTo: 12, share: 1)
         fillWithCoreSets(&core, plan: wanted, used: &used, secondsLeft: &left)
         addSets(to: &rotating, secondsLeft: &left)
@@ -152,7 +152,7 @@ extension SessionGenerator {
         return ([
             frame.warmUp,
             Block(kind: .spring, items: rotating.filter(isSpring)),
-            Block(kind: .core, items: core),
+            Block(kind: .core, items: pairs.arranged(core)),
             Block(kind: .accessory, items: rotating.filter { !isSpring($0) }),
             frame.filler,
             frame.balance,

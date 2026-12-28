@@ -86,7 +86,9 @@ import Testing
             #expect(two.current == 4 && two.graceLeft == 0 && two.graceUsed == [end + -1, end])
             let third = streak(trained, schedule: schedule, today: end + 4)
             #expect(third.current == 0 && third.longest == 4 && third.reason.text.contains("\(end + 3)"))
-            #expect(streak(trained + [end + 4], schedule: schedule, today: end + 4).current == 1)
+            // The next day is one of the two on which a streak can come back (ComebackTests). The third day is not.
+            #expect(streak(trained + [end + 4], schedule: schedule, today: end + 4).current == 5)
+            #expect(streak(trained + [end + 6], schedule: schedule, today: end + 6).current == 1)
         }
     }
 
@@ -97,7 +99,8 @@ import Testing
             // Misses two days, then one more `gap` days after the first miss.
             let missed: Set = [first + 1, first + 2, first + 2 + gap]
             let days = (0...30).map { first + $0 }.filter { !missed.contains($0) }
-            let survived = streak(days, schedule: schedule, today: first + 30).current == days.count
+            let status = streak(days, schedule: schedule, today: first + 30)
+            let survived = status.cameBackOn == nil && status.current == days.count
             // On the day of the third miss, the first two must not both be inside the last 14 days.
             #expect(survived == (gap + 1 >= 14), "gap \(gap)")
         }

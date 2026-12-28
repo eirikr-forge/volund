@@ -21,7 +21,7 @@ struct RootView: View {
         ZStack {
             ForgeGround()
             // Behind the start screen already, so that everything is drawn once before the session begins.
-            if model.screen == .start || model.screen.isSession && model.player?.isClosed != true {
+            if model.screen == .start || model.isTouring || model.screen.isSession && model.player?.isClosed != true {
                 ZStack {
                     ForgeGround()
                     FigureView()
@@ -37,6 +37,11 @@ struct RootView: View {
             case .finish: if let session = model.finished { FinishView(session: session).environment(\.colorScheme, .dark).transition(.opacity) }
             case .checkIn: CheckInView().transition(.opacity)
             case .setup: SetupView().transition(.opacity)
+            case .progress: ProgressScreen().transition(.opacity)
+            case .ways: WaysView().transition(.opacity)
+            case .calm: CalmView().transition(.opacity)
+            case .history: HistoryView().transition(.opacity)
+            case .restore: RestoreView().transition(.opacity)
             case .workshop: WorkshopView().transition(.opacity)
             case .debugSession: DebugSessionView().transition(.opacity)
             case .failed(let reason): FailureView(reason: reason)
@@ -44,6 +49,7 @@ struct RootView: View {
         }
         .tint(ColorToken.actionText.color)
         .animated(.settle, value: model.screen)
+        .animated(.settle, value: model.isTouring)
         // The whole window follows, so the bar at the top and every sheet do as well.
         .onChange(of: model.style, initial: true) { wear(model.style) }
         .onChange(of: phase) {

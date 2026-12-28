@@ -615,11 +615,29 @@ next-broad-jump	Next: Broad Jump.
 load-your-hips-and-throw-your-arms	Load your hips and throw your arms.
 jump-forward-land-on-both-feet	Jump forward, land on both feet.
 stick-it-for-two-seconds	Stick it for two seconds.
+first-calf-stretch-at-the-wall	First: Calf Stretch at the Wall.
+next-calf-stretch-at-the-wall	Next: Calf Stretch at the Wall.
+keep-your-back-leg-straight-and-its-heel-down	Keep your back leg straight and its heel down.
+lean-in-until-you-feel-a-mild-pull-in-the-calf	Lean in until you feel a mild pull in the calf.
+breathe-slowly-and-stay-there	Breathe slowly and stay there.
 first-cat-cow	First: Cat-Cow.
 next-cat-cow	Next: Cat-Cow.
 hands-under-your-shoulders	Hands under your shoulders.
 round-up-slowly-one-bone-at-a-time	Round up slowly, one bone at a time.
 then-open-your-chest	Then open your chest.
+first-chest-stretch-at-the-wall	First: Chest Stretch at the Wall.
+next-chest-stretch-at-the-wall	Next: Chest Stretch at the Wall.
+place-your-hand-on-the-wall-behind-you	Place your hand on the wall behind you.
+turn-your-chest-slowly-away-from-it	Turn your chest slowly away from it.
+keep-your-shoulder-low-and-breathe	Keep your shoulder low and breathe.
+first-child-s-pose	First: Child's Pose.
+next-child-s-pose	Next: Child's Pose.
+sit-back-toward-your-heels	Sit back toward your heels.
+reach-your-arms-long-and-rest-your-head	Reach your arms long and rest your head.
+let-your-back-widen-with-every-breath	Let your back widen with every breath.
+first-child-s-pose-toes-tucked	First: Child's Pose, Toes Tucked.
+next-child-s-pose-toes-tucked	Next: Child's Pose, Toes Tucked.
+tuck-your-toes-under-and-sit-back	Tuck your toes under and sit back.
 first-copenhagen-plank-short-lever	First: Copenhagen Plank, Short Lever.
 next-copenhagen-plank-short-lever	Next: Copenhagen Plank, Short Lever.
 top-knee-on-the-step-elbow-under-shoulder	Top knee on the step, elbow under shoulder.
@@ -676,6 +694,33 @@ next-split-squat-one-dumbbell	Next: Split Squat, One Dumbbell.
 hold-the-dumbbell-at-your-chest	Hold the dumbbell at your chest.
 down-slowly-pause-at-the-bottom	Down slowly, pause at the bottom.
 knee-tracks-over-your-second-toe	Knee tracks over your second toe.
+first-two-dumbbell-floor-press	First: Two-Dumbbell Floor Press.
+next-two-dumbbell-floor-press	Next: Two-Dumbbell Floor Press.
+lower-both-elbows-slowly-to-the-floor	Lower both elbows slowly to the floor.
+rest-there-for-a-breath-then-press	Rest there for a breath, then press.
+keep-your-wrists-above-your-elbows	Keep your wrists above your elbows.
+first-front-squat-two-dumbbells	First: Front Squat, Two Dumbbells.
+next-front-squat-two-dumbbells	Next: Front Squat, Two Dumbbells.
+rest-a-dumbbell-on-each-shoulder	Rest a dumbbell on each shoulder.
+sit-down-between-your-hips	Sit down between your hips.
+elbows-high-chest-up	Elbows high, chest up.
+first-two-dumbbell-overhead-press	First: Two-Dumbbell Overhead Press.
+next-two-dumbbell-overhead-press	Next: Two-Dumbbell Overhead Press.
+squeeze-your-glutes-and-stand-tall	Squeeze your glutes and stand tall.
+press-both-dumbbells-straight-up	Press both dumbbells straight up.
+lower-them-slowly-to-your-shoulders	Lower them slowly to your shoulders.
+first-two-dumbbell-hinge	First: Two-Dumbbell Hinge.
+next-two-dumbbell-hinge	Next: Two-Dumbbell Hinge.
+slide-both-dumbbells-down-your-thighs	Slide both dumbbells down your thighs.
+first-reverse-lunge-two-dumbbells	First: Reverse Lunge, Two Dumbbells.
+next-reverse-lunge-two-dumbbells	Next: Reverse Lunge, Two Dumbbells.
+hold-a-dumbbell-at-each-side	Hold a dumbbell at each side.
+step-back-softly-and-sink-straight-down	Step back softly and sink straight down.
+push-up-through-the-front-foot	Push up through the front foot.
+first-bent-over-row-two-dumbbells	First: Bent-Over Row, Two Dumbbells.
+next-bent-over-row-two-dumbbells	Next: Bent-Over Row, Two Dumbbells.
+hinge-forward-and-keep-your-back-long	Hinge forward and keep your back long.
+pull-both-elbows-toward-your-hips	Pull both elbows toward your hips.
 first-fast-hands-straight-punches	First: Fast Hands, Straight Punches.
 next-fast-hands-straight-punches	Next: Fast Hands, Straight Punches.
 stand-firm-knees-soft	Stand firm, knees soft.
@@ -686,6 +731,11 @@ next-fast-step-up	Next: Fast Step-Up.
 whole-foot-on-the-step	Whole foot on the step.
 up-up-down-down-steady-beat	Up, up, down, down, steady beat.
 change-the-leading-leg-halfway	Change the leading leg halfway.
+first-figure-four-stretch	First: Figure-Four Stretch.
+next-figure-four-stretch	Next: Figure-Four Stretch.
+cross-one-ankle-over-the-other-knee	Cross one ankle over the other knee.
+draw-that-thigh-gently-toward-you	Draw that thigh gently toward you.
+let-your-head-and-shoulders-rest	Let your head and shoulders rest.
 first-glute-bridge	First: Glute Bridge.
 next-glute-bridge	Next: Glute Bridge.
 heels-close-ribs-down	Heels close, ribs down.
@@ -694,13 +744,17 @@ squeeze-at-the-top-for-two	Squeeze at the top for two.
 first-goblet-squat-one-dumbbell	First: Goblet Squat, One Dumbbell.
 next-goblet-squat-one-dumbbell	Next: Goblet Squat, One Dumbbell.
 hold-the-dumbbell-close-to-your-chest	Hold the dumbbell close to your chest.
-sit-down-between-your-hips	Sit down between your hips.
 heels-stay-heavy-on-the-floor	Heels stay heavy on the floor.
 first-half-kneeling-hip-stretch	First: Half-Kneeling Hip Stretch.
 next-half-kneeling-hip-stretch	Next: Half-Kneeling Hip Stretch.
 tuck-your-hips-under	Tuck your hips under.
 squeeze-the-back-glute	Squeeze the back glute.
 shift-forward-a-little	Shift forward a little.
+first-lying-hamstring-stretch	First: Lying Hamstring Stretch.
+next-lying-hamstring-stretch	Next: Lying Hamstring Stretch.
+hold-behind-your-thigh-with-both-hands	Hold behind your thigh with both hands.
+straighten-the-knee-only-as-far-as-feels-easy	Straighten the knee only as far as feels easy.
+relax-your-neck-and-breathe-slowly	Relax your neck and breathe slowly.
 first-heel-elevated-step-up-knee-forward	First: Heel-Elevated Step-Up, Knee Forward.
 next-heel-elevated-step-up-knee-forward	Next: Heel-Elevated Step-Up, Knee Forward.
 heel-raised-chest-tall	Heel raised, chest tall.
@@ -793,6 +847,11 @@ ankles-held-firmly-band-taking-some-weight	Ankles held firmly, band taking some 
 straight-line-from-knees-to-head	Straight line from knees to head.
 lower-as-slowly-as-you-can	Lower as slowly as you can.
 catch-with-your-hands-then-pull-back	Catch with your hands, then pull back.
+first-overhead-side-stretch	First: Overhead Side Stretch.
+next-overhead-side-stretch	Next: Overhead Side Stretch.
+reach-one-arm-long-over-your-head	Reach one arm long over your head.
+bend-to-the-side-in-one-smooth-bow	Bend to the side in one smooth bow.
+keep-both-feet-heavy-on-the-floor	Keep both feet heavy on the floor.
 first-pallof-press-band	First: Pallof Press, Band.
 next-pallof-press-band	Next: Pallof Press, Band.
 stand-side-on-to-the-band	Stand side-on to the band.
@@ -838,6 +897,31 @@ first-push-up	First: Push-Up.
 next-push-up	Next: Push-Up.
 tight-glutes-straight-body	Tight glutes, straight body.
 chest-to-the-floor-push-away	Chest to the floor, push away.
+first-board-push-up-shoulder-width	First: Board Push-Up, Shoulder Width.
+next-board-push-up-shoulder-width	Next: Board Push-Up, Shoulder Width.
+handles-right-under-your-shoulders	Handles right under your shoulders.
+wrists-straight-body-in-one-line	Wrists straight, body in one line.
+lower-your-chest-between-the-handles	Lower your chest between the handles.
+first-board-push-up-feet-raised	First: Board Push-Up, Feet Raised.
+next-board-push-up-feet-raised	Next: Board Push-Up, Feet Raised.
+put-your-feet-on-the-step	Put your feet on the step.
+handles-under-your-shoulders-body-in-one-line	Handles under your shoulders, body in one line.
+lower-slowly-and-press-all-the-way-up	Lower slowly and press all the way up.
+first-board-push-up-narrow	First: Board Push-Up, Narrow.
+next-board-push-up-narrow	Next: Board Push-Up, Narrow.
+set-the-handles-close-together	Set the handles close together.
+keep-your-elbows-near-your-ribs	Keep your elbows near your ribs.
+body-in-one-line-press-all-the-way-up	Body in one line, press all the way up.
+first-board-push-up-slow-with-a-pause	First: Board Push-Up, Slow, with a Pause.
+next-board-push-up-slow-with-a-pause	Next: Board Push-Up, Slow, with a Pause.
+take-four-slow-seconds-down	Take four slow seconds down.
+hold-low-for-two-without-resting	Hold low for two, without resting.
+press-up-in-one-smooth-move	Press up in one smooth move.
+first-board-push-up-wide	First: Board Push-Up, Wide.
+next-board-push-up-wide	Next: Board Push-Up, Wide.
+set-the-handles-a-hand-wider-than-your-shoulders	Set the handles a hand wider than your shoulders.
+elbows-out-a-little-not-straight-to-the-side	Elbows out a little, not straight to the side.
+press-the-floor-away	Press the floor away.
 first-push-up-from-knees	First: Push-Up, From Knees.
 next-push-up-from-knees	Next: Push-Up, From Knees.
 elbows-point-back-not-wide	Elbows point back, not wide.
@@ -964,7 +1048,6 @@ next-split-squat-front-heel-elevated	Next: Split Squat, Front Heel Elevated.
 long-stance-chest-tall	Long stance, chest tall.
 knee-glides-over-your-second-toe	Knee glides over your second toe.
 go-only-as-deep-as-stays-pain-free	Go only as deep as stays pain-free.
-push-up-through-the-front-foot	Push up through the front foot.
 first-split-squat-hand-on-wall	First: Split Squat, Hand on Wall.
 next-split-squat-hand-on-wall	Next: Split Squat, Hand on Wall.
 one-hand-on-the-wall-for-balance	One hand on the wall for balance.
@@ -1046,3 +1129,13 @@ next-wall-sit	Next: Wall Sit.
 back-flat-on-the-wall	Back flat on the wall.
 press-through-your-whole-foot	Press through your whole foot.
 keep-your-knees-in-line-with-your-toes	Keep your knees in line with your toes.
+verse-genesis-2-7	And the LORD God formed man of the dust of the ground, and breathed into his nostrils the breath of life; and man became a living soul.	And the Lord God formed man of the dust of the ground, and breathed into his nostrils the breath of life; and man became a living soul.
+verse-job-33-4	The Spirit of God hath made me, and the breath of the Almighty hath given me life.
+verse-psalm-23-2	He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul.
+verse-psalm-46-10	Be still, and know that I am God.
+verse-psalm-150-6	Let every thing that hath breath praise the LORD. Praise ye the LORD.	Let every thing that hath breath praise the Lord. Praise ye the Lord.
+verse-isaiah-26-3	Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee.
+verse-isaiah-40-31	But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.	But they that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.
+verse-matthew-11-28	Come unto me, all ye that labour and are heavy laden, and I will give you rest.
+verse-john-14-27	Peace I leave with you, my peace I give unto you.
+verse-philippians-4-7	And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus.

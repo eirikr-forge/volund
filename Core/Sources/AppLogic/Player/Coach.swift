@@ -69,6 +69,8 @@ public struct Coach: Sendable {
         case .sideSwitch:
             sheet.countIn()
             sheet.say(Phrase.switched(to: step.side == .right ? .right : .left), from: 0)
+        case .work where run.session.blocks[step.place.block].kind == .ropeTest:
+            ropeTest(step, item, isSpeed: run.session.door == .ropeTest(kind: .speed), into: &sheet)
         case .work:
             work(step, item, exercise, timing, into: &sheet)
         }
@@ -97,7 +99,14 @@ public struct Coach: Sendable {
             let station = stations > 1 && step.seconds >= 15 ? Phrase.station(step.place.item + 1, of: stations) : nil
             return [step.kind == .rest ? nil : Phrase.round(timing.round, of: timing.rounds), station, name].compactMap { $0 }
         }
-        guard step.set == 0 else { return [Phrase.set(step.set + 1, of: item.dose.sets)] }
+        guard step.set == 0 else {
+            // In a pair the other exercise was in between, so the name comes first.
+            return (item.pairing == nil ? [] : [name]) + [Phrase.set(step.set + 1, of: item.dose.sets)]
+        }
+        if run.session.blocks[step.place.block].kind == .ropeTest {
+            // The dose is only where the app would stop it. A speed test is told by its time.
+            return [name] + (run.session.door == .ropeTest(kind: .speed) ? [Phrase.dose(Int(RopeRun.speedSeconds), .seconds)] : [])
+        }
         return [name, Phrase.dose(item.dose.amount, item.dose.unit)]
             + (item.sides == 2 ? [Phrase.eachSide] : [])
     }
@@ -108,6 +117,19 @@ public struct Coach: Sendable {
     static func cue(for step: SessionStep, _ exercise: Exercise, _ timing: IntervalTiming?) -> String? {
         let number = (timing.map { $0.round - 1 } ?? step.set) + (step.kind.isWork ? 1 : 0)
         return exercise.cues.isEmpty ? nil : exercise.cues[number % exercise.cues.count]
+    }
+
+    /// Nothing is counted out loud: the user counts, and a number from somebody else would only confuse. In a race the hammer strikes
+    /// where the best run ended.
+    private func ropeTest(_ step: SessionStep, _ item: WorkItem, isSpeed: Bool, into sheet: inout Sheet) {
+        sheet.add(Cue(at: 0, say: Phrase.go, feel: .roundWork, sound: .work))
+        sheet.add(Cue(at: step.seconds, feel: .setDone))
+        if isSpeed {
+            sheet.countIn()
+            sheet.say(Phrase.halfway, from: step.seconds / 2)
+        } else if let rival = item.ropeRival, rival.seconds < step.seconds - 1 {
+            sheet.add(Cue(at: rival.seconds, feel: .setDone, sound: .anvil))
+        }
     }
 
     private func work(_ step: SessionStep, _ item: WorkItem, _ exercise: Exercise, _ timing: IntervalTiming?, into sheet: inout Sheet) {

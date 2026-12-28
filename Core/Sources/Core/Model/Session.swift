@@ -21,6 +21,14 @@ public struct CheckIn: Codable, Hashable, Sendable {
     public var highestPain: Int { painByRegion.values.max() ?? 0 }
 }
 
+/// How a session felt, in one tap. It steers variety and can make the next session easier. It never makes one
+/// harder, and it is no answer about pain.
+public enum Feeling: Int, CaseIterable, Codable, Comparable, Sendable {
+    case unpleasant = 1, poor, fine, good, great
+
+    public static func < (a: Feeling, b: Feeling) -> Bool { a.rawValue < b.rawValue }
+}
+
 public enum SessionLength: Int, CaseIterable, Codable, Sendable {
     case minimum = 7
     case short = 15
@@ -61,7 +69,23 @@ public struct Swap: Codable, Hashable, Sendable {
 
 /// The places in a 4-week block's fixed core.
 public enum CoreSlot: String, CaseIterable, Codable, Sendable {
-    case squat, push, hinge, pull, kneeLunge, shin
+    case squat, push, hinge, pull, kneeLunge, shin, calf
+}
+
+/// How the last set of a core exercise went, in one tap. It can move the next step a session, and nothing else.
+public enum Effort: String, CaseIterable, Codable, Sendable {
+    case easy
+    /// About two or three more good reps were left.
+    case right
+    case hard
+}
+
+/// Two exercises of one block that are done in turn, a set of each.
+public struct Pairing: Codable, Hashable, Sendable {
+    /// The same for both, and another one for every pair of the block.
+    public var number: Int
+    /// The rest before the next set once the partner has none left.
+    public var restAlone: Double
 }
 
 public struct WorkItem: Codable, Hashable, Sendable {
@@ -70,7 +94,7 @@ public struct WorkItem: Codable, Hashable, Sendable {
     public var dose: Dose
     public var tempo: Tempo
     public var sides: Int
-    /// Between sets of this exercise.
+    /// Between sets of this exercise. In a pair, the rest before each set after the partner's.
     public var restSeconds: Double
     /// Set for core exercises.
     public var slot: CoreSlot?
@@ -85,6 +109,12 @@ public struct WorkItem: Codable, Hashable, Sendable {
     public var countedContacts: Int? = nil
     /// For a rope test or a race.
     public var ropeRun: RopeRun? = nil
+    /// The user's best run at the time, to race against. Nil when there was none.
+    public var ropeRival: RopeRun? = nil
+    /// Set when it takes turns with another exercise of its block.
+    public var pairing: Pairing? = nil
+    /// Nil when it was not asked or not answered.
+    public var effort: Effort? = nil
 
     public var completedAsPrescribed: Bool {
         performed.count >= dose.sets && performed.allSatisfy { $0.amount >= dose.amount && $0.atTempo }
@@ -109,6 +139,35 @@ public struct Block: Codable, Hashable, Sendable {
         self.kind = kind
         self.items = items
         self.interval = interval
+    }
+
+    /// One set of one of its exercises.
+    public struct SetPlace: Hashable, Sendable {
+        public var item: Int
+        public var set: Int
+    }
+
+    /// Its sets in the order they are done: one exercise after the other, and the two of a pair in turn.
+    public var setOrder: [SetPlace] {
+        var order: [SetPlace] = []
+        var isTaken = Set<Int>()
+        for index in items.indices where !isTaken.contains(index) {
+            let partner = items[index].pairing.flatMap { pairing in
+                items.indices.first { $0 > index && items[$0].pairing?.number == pairing.number }
+            }
+            if let partner { isTaken.insert(partner) }
+            for set in 0..<max(items[index].dose.sets, partner.map { items[$0].dose.sets } ?? 0, 0) {
+                if set < items[index].dose.sets { order.append(SetPlace(item: index, set: set)) }
+                if let partner, set < items[partner].dose.sets { order.append(SetPlace(item: partner, set: set)) }
+            }
+        }
+        return order
+    }
+
+    /// Both are the two halves of one pair.
+    public func isPair(_ a: Int, _ b: Int) -> Bool {
+        guard a != b, let pairing = items[a].pairing else { return false }
+        return items[b].pairing?.number == pairing.number
     }
 }
 
@@ -152,6 +211,12 @@ public struct Session: Codable, Hashable, Identifiable, Sendable {
     /// What was allowed when the session was made. Records count only against this.
     public var limits: Limits?
     public var program: ProgramTag?
+    /// Nil when it was not asked or not answered, and in every session from before the question.
+    public var feeling: Feeling? = nil
+    /// The stretches done after it, in their order. Nil when there were none. They are no sets and move nothing.
+    public var stretched: [String]? = nil
+    /// Made without anything that lands: late in the evening, or where there is no room. A swap keeps to it. Nil in older sessions.
+    public var isQuiet: Bool? = nil
 
     public init(
         id: UUID, date: Date, day: LocalDay, length: SessionLength, style: SessionStyle = .full, blocks: [Block],

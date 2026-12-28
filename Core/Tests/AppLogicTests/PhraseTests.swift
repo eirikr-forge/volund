@@ -73,7 +73,7 @@ struct PhraseTests {
         for line in Self.lines {
             let read = Phrase.read(line)
             #expect(read.last == "." || read.last == "!", "\(read)")
-            #expect(read.allSatisfy { $0.isLetter || " ,.:'’-!".contains($0) }, "\(read)")
+            #expect(read.allSatisfy { $0.isLetter || " ,.:;'’-!".contains($0) }, "\(read)")
             #expect(!read.split { !$0.isLetter }.contains { $0.count > 1 && $0.allSatisfy(\.isUppercase) }, "\(read)")
         }
         #expect(Phrase.read("7") == "Seven." && Phrase.read("Set 2 of 4.") == "Set two of four." && Phrase.read("About 1500 landings.") == "About one thousand five hundred landings.")

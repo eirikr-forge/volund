@@ -68,7 +68,9 @@ extension Motions {
         return .balanced(over: midFoot, from: -0.1 * down) { z in
             var stance = Stance(
                 hips: Vec(0, (Body.standing - 0.012).mix(depth, down), z),
-                trunk: Trunk(pitch: 1.0.mix(lean, down), curl: 2, look: 0.0.mix(-lean * 0.55, down)))
+                // The hips tip first and the chest is held up against them, so the back works and is not one board.
+                trunk: Trunk(pitch: 1.0.mix(lean + 5, stage(down, 0, 0.88)), curl: 3.0.mix(-6, stage(down, 0.1, 0.8))))
+            stance.gaze(at: Stance.ahead)
             stance.plantBoth(half: half, out: out)
             arms(&stance, down)
             return stance
@@ -77,7 +79,9 @@ extension Motions {
 
     static func armsForward(_ stance: inout Stance, _ down: Double) {
         let lean = asin((-stance.trunk.pelvis.z.y).limited(-1...1)).degrees
-        for side in Side.allCases { stance.hang(side, raise: 6.0.mix(82 + lean, down), out: 8, bend: 14.0.mix(8, down)) }
+        // They leave a moment after the hips, and are there a moment before them.
+        let go = stage(down, 0.06, 0.94)
+        for side in Side.allCases { stance.hang(side, raise: 6.0.mix(80 + lean, go), out: 9.0.mix(5, go), bend: 16.0.mix(14, go) + 10 * sin(go * .pi)) }
     }
 
     /// Arms back on the way down, thrown forward and up on the way up: the start of every jump.
@@ -118,7 +122,7 @@ extension Motions {
     /// Reaches tall on the toes' whole foot, drops fast and freezes.
     private static func snapDown(_ moment: Moment) -> Stance {
         squat(moment, depth: 0.62, lean: 34, half: 0.14, out: 8) { stance, down in
-            for side in Side.allCases { stance.hang(side, raise: 172.0.mix(-42, down), out: 6.0.mix(14, down), bend: 6.0.mix(20, down)) }
+            for side in Side.allCases { stance.hang(side, raise: 152.0.mix(-34, down), out: 9.0.mix(14, down), bend: 14.0.mix(20, down)) }
         }
     }
 

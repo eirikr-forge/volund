@@ -17,7 +17,7 @@ struct TestsStep: View {
                 }
             }
         }
-        .sheet(item: $open) { TestSheet(test: $0) }
+        .sheet(item: $open) { SetupTestSheet(test: $0) }
         #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { open = BaselineTest(.kneeToWall) } }
         #endif
@@ -35,7 +35,7 @@ struct TestsStep: View {
     }
 }
 
-private struct LockedTest: View {
+struct LockedTest: View {
     let title: String
     let reason: String
 
@@ -52,66 +52,5 @@ private struct LockedTest: View {
         .padding(.vertical, Spacing.medium)
         .overlay { RoundedRectangle(cornerRadius: Radius.control).strokeBorder(ColorToken.line.color, lineWidth: Spacing.hairline) }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// One test: how to do it, then the result and the pain for each side.
-private struct TestSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let test: BaselineTest
-    @State private var values: [Side?: Double] = [:]
-    @State private var pains: [Side?: Int] = [:]
-
-    var body: some View {
-        ZStack {
-            ForgeGround()
-            StepScreen(label: "Your starting point", title: test.kind.title, detail: test.how) {
-                Text("A side you leave at “not done” is not saved.").role(.small, .textQuiet)
-                ForEach(test.sides, id: \.self) { side in
-                    Card {
-                        if let side { Text(side.rawValue.capitalized).role(.heading).accessibilityAddTraits(.isHeader) }
-                        NumberStepper(label: name("Result", side), words: words(side), value: value(side), range: notDone...test.range.upperBound, step: test.step)
-                        if values[side] != nil {
-                            LevelPad(kind: .pain, title: "Pain during the test", words: pains[side].map(PainQuestion.word) ?? "10 is the worst", value: pains[side]) {
-                                pains[side] = $0
-                            }
-                        }
-                    }
-                }
-            } footer: {
-                MainButton(title: "Save") { save() }.disabled(test.sides.contains { values[$0] != nil && pains[$0] == nil })
-                QuietButton(title: "Cancel") { dismiss() }
-            }
-            .sheetEdge()
-        }
-        .onAppear {
-            for side in test.sides {
-                guard let known = model.draft.test(test.kind, side) else { continue }
-                values[side] = known.value
-                pains[side] = known.pain
-            }
-        }
-    }
-
-    private func name(_ what: String, _ side: Side?) -> String { side.map { "\(what), \($0.rawValue)" } ?? what }
-
-    private func words(_ side: Side?) -> String { values[side].map(test.words) ?? "Not done" }
-
-    /// One step below the lowest result. Stepping down to it takes a result away again.
-    private var notDone: Double { test.range.lowerBound - test.step }
-
-    private func value(_ side: Side?) -> Binding<Double> { Binding { values[side] ?? notDone } set: { values[side] = $0 < test.range.lowerBound ? nil : $0 } }
-
-    private func save() {
-        guard let engine = model.engine else { return }
-        for side in test.sides {
-            guard let value = values[side], let pain = pains[side] else {
-                model.draft.removeTest(test.kind, side: side, engine: engine)
-                continue
-            }
-            model.draft.record(test.kind, side: side, value: value, pain: pain, on: .now, engine: engine)
-        }
-        dismiss()
     }
 }

@@ -22,7 +22,7 @@ struct Availability {
         self.library = library
         self.isQuiet = isQuiet
         self.inIntervals = inIntervals
-        self.equipment = (equipment ?? record.profile.equipment).union(Equipment.alwaysAvailable)
+        self.equipment = Equipment.atHand(equipment ?? record.profile.equipment)
         startingLevel = record.profile.startingLevel
         impactEntryLevel = config.rotation.impactEntryLevel
 
@@ -34,11 +34,13 @@ struct Availability {
         }
         let core = Set(record.plan?.slots.map(\.exerciseID) ?? [])
         let mayProgress = adaptation.allowsHarderExercises(config: config) && !isLighterWeek
+        let owned = Equipment.atHand(record.profile.equipment)
         earned = Set(library.exercises.filter { exercise in
             // A core exercise was earned when the plan moved up to it. One bad day does not take it away again.
             if timesDone[exercise.id, default: 0] > 0 || core.contains(exercise.id) { return true }
-            guard mayProgress, let easier = exercise.progressionOf else { return false }
-            return timesDone[easier, default: 0] >= config.rotation.timesBeforeHarderExercise
+            // A rung whose tool the user does not own is passed over, or nothing above it could ever be earned.
+            guard mayProgress, let easier = library.chainDown(from: exercise).first(where: { owned.isSuperset(of: $0.equipment) }) else { return false }
+            return timesDone[easier.id, default: 0] >= config.rotation.timesBeforeHarderExercise
         }.map(\.id))
         allowed = Set(library.exercises.filter { blockers(for: $0).isEmpty }.map(\.id))
     }

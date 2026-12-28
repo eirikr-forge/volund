@@ -43,7 +43,7 @@ public struct OnboardingDraft: Codable, Hashable, Sendable {
     }
 
     /// What there is to own. The floor and a wall are always assumed.
-    public static let equipmentChoices: [Equipment] = [.dumbbell, .band, .rope, .step, .slantBoard, .pullUpBar]
+    public static let equipmentChoices: [Equipment] = [.dumbbells, .dumbbell, .pushUpBoard, .band, .rope, .step, .slantBoard, .pullUpBar]
     /// The most the engine uses, so the control never offers more.
     public static let ropeMinutesRange = 0...25
     public static let levels = 1...5
@@ -79,7 +79,7 @@ public struct OnboardingDraft: Codable, Hashable, Sendable {
 
     public mutating func toggle(_ tool: Equipment) {
         guard OnboardingDraft.equipmentChoices.contains(tool) else { return }
-        if equipment.remove(tool) == nil { equipment.insert(tool) }
+        equipment.toggle(tool)
     }
 
     // MARK: The way through

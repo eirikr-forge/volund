@@ -20,15 +20,17 @@ final class ReminderCenter {
         let ids = Set(plan.map(\.id))
         center.removePendingNotificationRequests(withIdentifiers: waiting.filter { !ids.contains($0) })
         for reminder in plan {
+            // A newer plan is on its way.
+            if Task.isCancelled { return }
             let content = UNMutableNotificationContent()
             content.title = Reminder.title
-            content.body = Reminder.body
+            content.body = reminder.body
             content.sound = .default
-            var when = DateComponents()
-            (when.weekday, when.hour, when.minute) = (reminder.calendarWeekday, reminder.time.hour, reminder.time.minute)
+            let day = reminder.day.civil
+            let when = DateComponents(year: day.year, month: day.month, day: day.day, hour: reminder.time.hour, minute: reminder.time.minute)
             // The same name replaces the old one, so a day never rings twice.
             try? await center.add(
-                UNNotificationRequest(identifier: reminder.id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: true)))
+                UNNotificationRequest(identifier: reminder.id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }
         isBlocked = plan.isEmpty ? false : await center.notificationSettings().authorizationStatus != .authorized
     }

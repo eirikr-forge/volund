@@ -8,6 +8,14 @@ public struct RequirementStatus: Hashable, Sendable {
     public var standing: String
     /// The test to take, when it is one.
     public var test: TestKind?
+    /// The side it has to be done on. Nil when both count together.
+    public var side: Side?
+    /// What that test asks for, in its own unit.
+    public var minimum: Double?
+    /// Only the user can answer this one: whether a clinician has said yes.
+    public var asksClinician = false
+    /// No result yet that counts for this gate.
+    public var isUntested = false
 }
 
 public struct GateStatus: Hashable, Sendable {
@@ -102,7 +110,7 @@ public struct GateKeeper: Sendable {
                 guard let status = status(of: stage, tests: tests, sessions: sessions, now: now) else { break }
                 // A later gate is only opened from inside the phase before it, so nothing there is met yet.
                 toDo += stage.phase == region.phase ? status.missing : status.requirements.map {
-                    RequirementStatus(isMet: false, task: $0.task, standing: "Comes once you reach \(stage.phase.title)", test: $0.test)
+                    RequirementStatus(isMet: false, task: $0.task, standing: "Comes once you reach \(stage.phase.title)", test: $0.test, minimum: $0.minimum)
                 }
                 stage.moveUpOnePhase(on: now)
             }
@@ -150,7 +158,7 @@ public struct GateKeeper: Sendable {
             return RequirementStatus(
                 isMet: region.clearedForImpactByClinician,
                 task: "A clinician clears your \(region.joint.phrase) for impact",
-                standing: region.clearedForImpactByClinician ? "Cleared" : "Not cleared yet")
+                standing: region.clearedForImpactByClinician ? "Cleared" : "Not cleared yet", asksClinician: true)
         }
     }
 
@@ -178,14 +186,18 @@ public struct GateKeeper: Sendable {
         let latest = tests
             .filter { $0.kind == kind && $0.side == side && $0.date <= now && $0.date >= (since ?? .distantPast) }
             .max { ($0.date, -$0.value) < ($1.date, -$1.value) }
-        guard let latest else { return RequirementStatus(isMet: false, task: task, standing: "Not tested yet", test: kind) }
+        guard let latest else {
+            let isOld = tests.contains { $0.kind == kind && $0.side == side && $0.date <= now }
+            return RequirementStatus(
+                isMet: false, task: task, standing: isOld ? "Not tested in this phase yet" : "Not tested yet", test: kind, side: side, minimum: minimum, isUntested: true)
+        }
         guard latest.date >= oldest else {
-            return RequirementStatus(isMet: false, task: task, standing: "Last tested over \(config.testsValidForDays) days ago", test: kind)
+            return RequirementStatus(isMet: false, task: task, standing: "Last tested over \(config.testsValidForDays) days ago", test: kind, side: side, minimum: minimum)
         }
         let isMet = latest.value.isFinite && latest.value >= minimum && (0...maximumPain).contains(latest.pain)
         let result = kind == .painFreeWalk
             ? (latest.value >= minimum ? "Walk done" : "Walk not managed")
             : "Last result: \(latest.value.plain) \(kind.unit)"
-        return RequirementStatus(isMet: isMet, task: task, standing: "\(result), pain \(latest.pain) out of 10", test: kind)
+        return RequirementStatus(isMet: isMet, task: task, standing: "\(result), pain \(latest.pain) out of 10", test: kind, side: side, minimum: minimum)
     }
 }

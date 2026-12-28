@@ -9,7 +9,7 @@ extension Motions {
     // MARK: On the back
 
     /// On the back, head towards -z. `pitch` below -90 lifts the hips over the shoulders.
-    private static func onBack(_ pitch: Double = -90, y: Double = 0.119, curl: Double = 0, look: Double = -8) -> Stance {
+    static func onBack(_ pitch: Double = -90, y: Double = 0.119, curl: Double = 0, look: Double = -8) -> Stance {
         Stance(hips: Vec(0, y, 0), trunk: Trunk(pitch: pitch, curl: curl, look: look))
     }
 
@@ -70,8 +70,9 @@ extension Motions {
     /// Both knees drop to one side and come back; the shoulders stay down.
     private static func kneeRocks(_ moment: Moment) -> Stance {
         let way = turnOf(moment).sign * moment.travel
-        let roll = 16 * way
-        var stance = Stance(hips: Vec(0, 0.119 + 0.021 * abs(way), 0), trunk: Trunk(pelvis: Rotation(-90, about: .left) * Rotation(roll, about: .up), twist: -roll, look: -8))
+        // The hips roll after the knees and the waist lets them go; the ribs stay on the floor, and the head looks the other way.
+        let roll = 27 * way
+        var stance = Stance(hips: Vec(-0.012 * way, 0.119 + 0.030 * abs(way), 0), trunk: Trunk(pelvis: Rotation(-90, about: .left) * Rotation(roll, about: .up), twist: -roll, look: -8, glance: -14 * way))
         let drop = 44 * way
         for side in Side.allCases {
             let foot = Rotation(-drop * 0.52, about: .ahead)
@@ -92,10 +93,11 @@ extension Motions {
         let shoulder = Pose.shoulder(.left, chest: Pose.trunkFrames(stance).chest)
         // At the bottom the upper arm rests on the floor, half way out from the body, and the forearm stands upright on it.
         let low = Vec(shoulder.x + 0.205, 0.057 + Body.forearm, shoulder.z + 0.21)
-        let high = shoulder + Vec(0.01, 0.553, 0.015)
+        let high = shoulder + Vec(0.005, 0.572, 0.015)
         let wrist = mix(low, high, up)
         let grip = wrist + Vec(0, Body.fist, 0)
         stance.hold(.left, grip, along: Vec(-1, 0, 0.25), out: .up, elbow: Vec(0.7, -0.35, 0.7))
+        stance.shrug(.left)
         stance.props = [Prop("dumbbell", .dumbbell, grip, Rotation(atan2(0.25, 1).degrees, about: .up))]
         return stance
     }
@@ -104,12 +106,12 @@ extension Motions {
 
     private static func proneW(_ moment: Moment) -> Stance {
         let up = moment.lifted
-        var stance = Stance(hips: Vec(0, 0.112, 0), trunk: Trunk(pitch: 87.5, curl: -3 * up, look: -4))
+        var stance = Stance(hips: Vec(0, 0.135, 0), trunk: Trunk(pitch: 87.5, curl: -3 * up, look: -4))
         let chest = Pose.trunkFrames(stance).chest
         for side in Side.allCases {
             let shoulder = Pose.shoulder(side, chest: chest)
             stance.reach(
-                side, Vec(shoulder.x + 0.19 * side.sign, 0.045 + 0.125 * up, shoulder.z + 0.06), elbow: Vec(0.55 * side.sign, 0.1 + 0.25 * up, -1),
+                side, Vec(shoulder.x + 0.19 * side.sign, 0.045 + 0.137 * up, shoulder.z + 0.06), elbow: Vec(0.55 * side.sign, 0.1 + 0.25 * up, -1),
                 hand: Rotation(y: Vec(-0.35 * side.sign, 0, -1), z: Vec(0, 1, 0)))
             stance.legs[side] = Leg(ankle: Vec(0.10 * side.sign, 0.10, -0.845), foot: Rotation(145, about: .left), knee: .towards(Vec(0.05 * side.sign, -1, 0)))
         }
@@ -167,9 +169,9 @@ extension Motions {
             stance.swing(low, raise: 0, bend: 90, point: 56)
             stance.swing(top, raise: 0, out: -8, bend: 90, point: 56)
         case .step:
-            // The inner side of the upper knee lies on the step; the lower leg hangs free under it.
+            // The inner side of the upper knee lies on the step; the lower leg hangs free in front of it.
             stance.swing(top, raise: 4, out: 3, bend: 62, point: 12)
-            stance.swing(low, raise: 34, out: 2, bend: 78, point: 8)
+            stance.swing(low, raise: 42, out: 2, bend: 46, point: 8)
             let knee = stance.hips + pelvis(Vec(Body.hipHalf * top.sign, 0, 0)) + pelvis(Rotation(3 * top.sign, about: .ahead)(Rotation(-4, about: .left)(Vec(0, -Body.thigh, 0))))
             let height = knee.y - 0.062
             stance.props = [Prop("bench", .box(Vec(0.40, height, 0.34)), Vec(knee.x - 0.06 * s, 0, knee.z - 0.12))]
@@ -314,7 +316,7 @@ extension Motions {
 
     /// The same line, but it turns about the knees.
     private static func kneePushUp(_ moment: Moment) -> Stance {
-        let knee = Vec(0.09, 0.062, 0)
+        let knee = Vec(0.09, 0.074, 0)
         let shoulders = 0.572.mix(0.178, moment.travel)
         let up = (shoulders - knee.y) / (Body.thigh + Stance.shoulderUp)
         let lean = acos(up).degrees
@@ -385,16 +387,19 @@ extension Motions {
     private static func shoulderTap(_ moment: Moment) -> Stance {
         let (side, share) = (turnOf(moment), moment.travel)
         var stance = plank(shoulders: 0.572, half: 0.24)
-        // The hips barely move: only this much, towards the hand that stays.
-        stance.hips.x = -0.02 * side.sign * share
+        // First the weight goes over to the hand that stays, and only then does the other one leave the floor. The hips keep still; the
+        // chest gives a little.
+        let (over, away) = (stage(share, 0, 0.55), stage(share, 0.12, 0.94))
+        stance.hips.x = -0.022 * side.sign * over
+        stance.trunk.chest = Rotation(3.5 * side.sign * away, about: .up) * stance.trunk.chest
         for hand in Side.allCases { stance.pressFloor(hand, half: 0.17, z: 1.42) }
         guard share > 0 else { return stance }
         stance.planted.removeAll { $0 == .palm(side) }
         let chest = Pose.trunkFrames(stance).chest
         let tap = Arm(
-            wrist: chest(Vec(-0.05 * side.sign, 0.21, 0.165)), hand: .palm(side, towards: chest.rotation(Vec(0, 0, -1)), fingers: chest.rotation(Vec(-side.sign, 0.25, -0.1))),
-            elbow: chest.rotation(Vec(0.6 * side.sign, -1, 0.4)))
-        stance.sweep(side, to: tap, share)
+            wrist: chest(Vec(-0.085 * side.sign, 0.235, 0.150)), hand: .palm(side, towards: chest.rotation(Vec(-0.15 * side.sign, 0, -1)), fingers: chest.rotation(Vec(-side.sign, 0.30, -0.22))),
+            elbow: chest.rotation(Vec(0.7 * side.sign, -1, 0.45)), girdle: Vec(-0.02 * side.sign, 0.004, 0.022))
+        stance.sweep(side, to: tap, away)
         return stance
     }
 
@@ -411,7 +416,7 @@ extension Motions {
     private static func reverseNordic(_ moment: Moment) -> Stance {
         let back = 33 * moment.travel
         var stance = kneelTall(-back, look: back * 0.5)
-        for side in Side.allCases { stance.hang(side, raise: 72 + back * 0.5, out: 2, bend: 8) }
+        for side in Side.allCases { stance.hang(side, raise: 74 - back * 0.85, out: 2, bend: 8) }
         return stance
     }
 
@@ -443,7 +448,7 @@ extension Motions {
         "hollow-hold": Motion(.side, free: false) { hollow($0) },
         "supine-knee-rocks": Motion(.front, free: false) { kneeRocks($0) },
         "dumbbell-floor-press": Motion(.side, fists: Both(true, false), free: false) { floorPress($0) },
-        "prone-w-raise": Motion(.side, free: false) { proneW($0) },
+        "prone-w-raise": Motion(.angled, free: false) { proneW($0) },
         "thoracic-rotation": Motion(.front, free: false) { openBook($0) },
         "side-plank": Motion(.front, free: false) { sidePlank($0, .feet) },
         "side-plank-knees": Motion(.front, free: false) { sidePlank($0, .knees) },

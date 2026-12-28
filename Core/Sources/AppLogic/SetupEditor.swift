@@ -5,7 +5,7 @@ import Foundation
 /// limit that a gate or a test is meant to open.
 public struct SetupEditor: Sendable {
     public enum Topic: String, CaseIterable, Hashable, Identifiable, Sendable {
-        case injuries, equipment, goals, days, reminder, rope, look
+        case injuries, equipment, goals, days, reminder, rope, look, figure
 
         public var id: String { rawValue }
 
@@ -14,10 +14,11 @@ public struct SetupEditor: Sendable {
             case .injuries: "Injuries"
             case .equipment: "Tools"
             case .goals: "Goals"
-            case .days: "Training days"
+            case .days: "Your week"
             case .reminder: "Reminder"
             case .rope: "Skipping rope"
             case .look: "Theme"
+            case .figure: "Figure"
             }
         }
 
@@ -26,17 +27,18 @@ public struct SetupEditor: Sendable {
             case .injuries: "A change counts from your next session. To move up a phase, pass its tests."
             case .equipment: "What you have at home."
             case .goals: "They come up more often. Keep at least one."
-            case .days: "New days count from today. Your past days stay as they were."
-            case .reminder: "One quiet reminder on each training day, and nothing else."
+            case .days: "Every day knows what it is for. A change counts from today, and your past days stay as they were."
+            case .reminder: "One quiet reminder on each training day, and nothing else. A day with its own time is reminded then."
             case .rope: "How much you skipped in a normal week before you started with Völund."
             case .look: "Colours change. Their meaning stays: amber is work, red is pain."
+            case .figure: "Who shows you the exercises. Both move the same."
             }
         }
     }
 
-    private let engine: Engine
-    private let now: Date
-    private let today: LocalDay
+    let engine: Engine
+    let now: Date
+    let today: LocalDay
 
     public init(engine: Engine, now: Date, timeZone: TimeZone) {
         (self.engine, self.now, today) = (engine, now, LocalDay(now, in: timeZone))
@@ -55,6 +57,7 @@ public struct SetupEditor: Sendable {
             return own.isEmpty ? "The floor and a wall" : own.map(\.title).joined(separator: ", ")
         case .goals: return Track.allCases.filter(profile.goals.contains).map(\.title).joined(separator: ", ")
         case .days:
+            if let week = profile.schedule.week { return week.summary }
             let days = SetupEditor.days(of: profile)
             return days.count == 7 ? "Every day" : Weekday.allCases.filter(days.contains).map(\.short).joined(separator: ", ")
         case .reminder: return state.settings.reminder?.text() ?? "None"
@@ -66,6 +69,7 @@ public struct SetupEditor: Sendable {
             case .dark: "\(theme), dark"
             case .light: "\(theme), light"
             }
+        case .figure: return (state.settings.skin ?? .standard).title
         }
     }
 
@@ -85,7 +89,7 @@ public struct SetupEditor: Sendable {
 
     public func toggle(_ tool: Equipment, in state: inout AppState) {
         guard OnboardingDraft.equipmentChoices.contains(tool) else { return }
-        if state.record.profile.equipment.remove(tool) == nil { state.record.profile.equipment.insert(tool) }
+        state.record.profile.equipment.toggle(tool)
     }
 
     /// False when it would leave no training day.
@@ -99,6 +103,9 @@ public struct SetupEditor: Sendable {
     }
 
     public func setReminder(_ time: ReminderTime?, in state: inout AppState) { state.settings.reminder = time }
+
+    /// The same one again takes it away.
+    public func toggle(_ cue: DayCue, in state: inout AppState) { state.settings.cue = state.settings.cue == cue ? nil : cue }
 
     // MARK: Skipping
 

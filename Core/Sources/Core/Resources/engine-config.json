@@ -20,6 +20,13 @@
     "setsBeforeAdvancing": 3,
     "maximumSets": 4
   },
+  "weeklyDose": {
+    "days": 7,
+    "sessions": 3,
+    "floors": { "chest": 6, "back": 6, "quads": 6, "hamstrings": 6, "glutes": 6, "calves": 6, "shoulders": 5 },
+    "ceiling": 12,
+    "mostSetsToCatchUp": 3
+  },
   "rope": {
     "firstWeekContacts": 300,
     "weeklyGrowthPercent": 10,
@@ -40,7 +47,9 @@
   "clock": {
     "transitionSeconds": 12,
     "sideSwitchSeconds": 5,
-    "coreRest": 45,
+    "coreRest": 60,
+    "sameMuscleRest": 75,
+    "shortestChange": 15,
     "accessoryRest": 30,
     "springRest": 45,
     "lightRest": 10,
@@ -53,7 +62,8 @@
     "standard": { "warmUp": { "low": 187, "aim": 240, "high": 295 }, "balance": { "low": 126, "aim": 150, "high": 175 }, "accessories": 2, "maximumAccessories": 3 },
     "long":     { "warmUp": { "low": 187, "aim": 250, "high": 295 }, "balance": { "low": 126, "aim": 165, "high": 175 }, "accessories": 4, "maximumAccessories": 5 }
   },
-  "streak": { "graceDays": 2, "windowDays": 14, "minimumSessionSeconds": 420 },
+  "streak": { "graceDays": 2, "windowDays": 14, "minimumSessionSeconds": 420, "comebackDays": 2, "comebackEveryDays": 30 },
+  "feeling": { "remembersSessions": 6, "usualWeight": 4, "likedWeight": 6, "dislikedWeight": 1 },
   "trends": {
     "testEveryDays": 30,
     "meaningfulChange": {

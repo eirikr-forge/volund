@@ -1116,6 +1116,90 @@
       "media": {}
     },
     {
+      "id": "calf-stretch-wall",
+      "name": "Calf Stretch at the Wall",
+      "track": "mobility",
+      "pattern": "isolation",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["calves"], "secondary": []},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": "seated-heel-slide",
+      "regressionOf": null,
+      "cues": [
+        "Keep your back leg straight and its heel down.",
+        "Lean in until you feel a mild pull in the calf.",
+        "Breathe slowly and stay there."
+      ],
+      "faults": [
+        "Back heel lifting",
+        "Back foot turning out",
+        "Bouncing"
+      ],
+      "media": {}
+    },
+    {
+      "id": "chest-stretch-wall",
+      "name": "Chest Stretch at the Wall",
+      "track": "mobility",
+      "pattern": "rotation",
+      "equipment": ["wall"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["chest"], "secondary": ["shoulders", "biceps"]},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": null,
+      "regressionOf": null,
+      "cues": [
+        "Place your hand on the wall behind you.",
+        "Turn your chest slowly away from it.",
+        "Keep your shoulder low and breathe."
+      ],
+      "faults": [
+        "Shoulder creeping up to the ear",
+        "Lower back arching",
+        "Forcing the arm back"
+      ],
+      "media": {}
+    },
+    {
+      "id": "overhead-side-stretch",
+      "name": "Overhead Side Stretch",
+      "track": "mobility",
+      "pattern": "isolation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "obliques"], "secondary": ["shoulders", "triceps"]},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": null,
+      "regressionOf": null,
+      "cues": [
+        "Reach one arm long over your head.",
+        "Bend to the side in one smooth bow.",
+        "Keep both feet heavy on the floor."
+      ],
+      "faults": [
+        "Leaning forward",
+        "Hips turning",
+        "Holding the breath"
+      ],
+      "media": {}
+    },
+    {
       "id": "half-kneeling-hip-stretch",
       "name": "Half-Kneeling Hip Stretch",
       "track": "mobility",
@@ -1167,6 +1251,118 @@
         "Lower back arching",
         "Knee on a hard floor",
         "Forcing through knee pain"
+      ],
+      "media": {}
+    },
+    {
+      "id": "figure-four-stretch",
+      "name": "Figure-Four Stretch",
+      "track": "mobility",
+      "pattern": "rotation",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["glutes"], "secondary": ["lowerBack"]},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": null,
+      "regressionOf": null,
+      "cues": [
+        "Cross one ankle over the other knee.",
+        "Draw that thigh gently toward you.",
+        "Let your head and shoulders rest."
+      ],
+      "faults": [
+        "Pressing on the knee",
+        "Hips rolling to one side",
+        "Shoulders lifting off the floor"
+      ],
+      "media": {}
+    },
+    {
+      "id": "hamstring-stretch-lying",
+      "name": "Lying Hamstring Stretch",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": true,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings"], "secondary": ["calves"]},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": null,
+      "regressionOf": null,
+      "cues": [
+        "Hold behind your thigh with both hands.",
+        "Straighten the knee only as far as feels easy.",
+        "Relax your neck and breathe slowly."
+      ],
+      "faults": [
+        "Pulling behind the knee",
+        "Hips lifting off the floor",
+        "Bouncing"
+      ],
+      "media": {}
+    },
+    {
+      "id": "childs-pose",
+      "name": "Child's Pose",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "lowerBack"], "secondary": ["shoulders", "glutes", "quads"]},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": "cat-cow",
+      "regressionOf": null,
+      "cues": [
+        "Sit back toward your heels.",
+        "Reach your arms long and rest your head.",
+        "Let your back widen with every breath."
+      ],
+      "faults": [
+        "Hips floating high",
+        "Shoulders tense",
+        "Knees too close together"
+      ],
+      "media": {}
+    },
+    {
+      "id": "childs-pose-toes-tucked",
+      "name": "Child's Pose (Toes Tucked)",
+      "track": "mobility",
+      "pattern": "hinge",
+      "equipment": ["none"],
+      "level": 1,
+      "unilateral": false,
+      "tempo": {"eccentric": 0, "pauseBottom": 0, "concentric": 0, "pauseTop": 0},
+      "defaultDose": {"sets": 1, "amount": 30, "unit": "seconds"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "lowerBack"], "secondary": ["shoulders", "glutes"]},
+      "intervalUse": false,
+      "isStretch": true,
+      "progressionOf": "cat-cow",
+      "regressionOf": null,
+      "cues": [
+        "Tuck your toes under and sit back.",
+        "Reach your arms long and rest your head.",
+        "Let your back widen with every breath."
+      ],
+      "faults": [
+        "Hips floating high",
+        "Shoulders tense",
+        "Pressing hard on the toes"
       ],
       "media": {}
     },
@@ -1617,7 +1813,7 @@
       "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
       "intervalUse": false,
       "progressionOf": "push-up-knees",
-      "regressionOf": "pike-push-up",
+      "regressionOf": "push-up-board",
       "cues": [
         "Hands under your shoulders.",
         "Tight glutes, straight body.",
@@ -1627,6 +1823,114 @@
         "Hips sagging",
         "Elbows flaring wide",
         "Head dropping first"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up-board",
+      "name": "Board Push-Up (Shoulder Width)",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["pushUpBoard"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "push-up",
+      "regressionOf": "push-up-board-narrow",
+      "cues": [
+        "Handles right under your shoulders.",
+        "Wrists straight, body in one line.",
+        "Lower your chest between the handles."
+      ],
+      "faults": [
+        "Hips sag",
+        "Elbows flare wide",
+        "Stopping halfway down"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up-board-wide",
+      "name": "Board Push-Up (Wide)",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["pushUpBoard"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "push-up-board",
+      "regressionOf": null,
+      "cues": [
+        "Set the handles a hand wider than your shoulders.",
+        "Elbows out a little, not straight to the side.",
+        "Press the floor away."
+      ],
+      "faults": [
+        "Hips sag",
+        "Elbows level with the shoulders",
+        "Head drops"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up-board-narrow",
+      "name": "Board Push-Up (Narrow)",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["pushUpBoard"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["triceps", "chest"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "push-up-board",
+      "regressionOf": "push-up-board-slow",
+      "cues": [
+        "Set the handles close together.",
+        "Keep your elbows near your ribs.",
+        "Body in one line, press all the way up."
+      ],
+      "faults": [
+        "Elbows flare wide",
+        "Hips sag",
+        "Shoulders creep to the ears"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up-board-slow",
+      "name": "Board Push-Up (Slow, with a Pause)",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["pushUpBoard"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 4, "pauseBottom": 2, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 6, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "push-up-board-narrow",
+      "regressionOf": "pike-push-up",
+      "cues": [
+        "Take four slow seconds down.",
+        "Hold low for two, without resting.",
+        "Press up in one smooth move."
+      ],
+      "faults": [
+        "Dropping into the bottom",
+        "Resting on the floor",
+        "Hips sag"
       ],
       "media": {}
     },
@@ -1643,8 +1947,8 @@
       "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
       "muscles": {"primary": ["shoulders", "triceps"], "secondary": ["chest", "abs"]},
       "intervalUse": false,
-      "progressionOf": "push-up",
-      "regressionOf": null,
+      "progressionOf": "push-up-board-slow",
+      "regressionOf": "push-up-board-feet-raised",
       "cues": [
         "Hips high, body like an upside-down V.",
         "Lower your head in front of your hands.",
@@ -1654,6 +1958,33 @@
         "Turning it into a push-up",
         "Elbows flaring wide",
         "Landing on the head"
+      ],
+      "media": {}
+    },
+    {
+      "id": "push-up-board-feet-raised",
+      "name": "Board Push-Up (Feet Raised)",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["pushUpBoard", "step"],
+      "level": 5,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 6, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "pike-push-up",
+      "regressionOf": null,
+      "cues": [
+        "Put your feet on the step.",
+        "Handles under your shoulders, body in one line.",
+        "Lower slowly and press all the way up."
+      ],
+      "faults": [
+        "Hips sag",
+        "Head drops first",
+        "Feet slide off the step"
       ],
       "media": {}
     },
@@ -1724,7 +2055,7 @@
       "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
       "muscles": {"primary": ["back", "biceps"], "secondary": ["forearms", "abs"]},
       "intervalUse": false,
-      "progressionOf": "dumbbell-row",
+      "progressionOf": "dumbbells-row",
       "regressionOf": "pull-up-lowering",
       "cues": [
         "Bar at hip height, body straight.",
@@ -1942,7 +2273,7 @@
       "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 1, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
       "muscles": {"primary": ["quads"], "secondary": ["glutes", "calves"]},
       "intervalUse": false,
-      "progressionOf": "goblet-squat",
+      "progressionOf": "dumbbells-front-squat",
       "regressionOf": null,
       "cues": [
         "Heels up, chest tall.",
@@ -1970,7 +2301,7 @@
       "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors", "abs"]},
       "intervalUse": false,
       "progressionOf": "squat",
-      "regressionOf": "slant-board-squat",
+      "regressionOf": "dumbbells-front-squat",
       "cues": [
         "Hold the dumbbell close to your chest.",
         "Sit down between your hips.",
@@ -1979,6 +2310,33 @@
       "faults": [
         "Heels lift",
         "Chest drops forward",
+        "Knees fall inward"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbells-front-squat",
+      "name": "Front Squat (Two Dumbbells)",
+      "track": "strength",
+      "pattern": "squat",
+      "equipment": ["dumbbells"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 2, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 3, "kneeShearLoad": 1, "spinalFlexionLoad": 0, "shoulderLoad": 1},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "goblet-squat",
+      "regressionOf": "slant-board-squat",
+      "cues": [
+        "Rest a dumbbell on each shoulder.",
+        "Sit down between your hips.",
+        "Elbows high, chest up."
+      ],
+      "faults": [
+        "Elbows drop and the chest falls forward",
+        "Heels lift off the floor",
         "Knees fall inward"
       ],
       "media": {}
@@ -1997,7 +2355,7 @@
       "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack", "back", "forearms"]},
       "intervalUse": false,
       "progressionOf": "wall-hip-hinge",
-      "regressionOf": "dumbbell-kickstand-rdl",
+      "regressionOf": "dumbbells-rdl",
       "cues": [
         "Push your hips back, soft knees.",
         "Keep the dumbbell close to your legs.",
@@ -2007,6 +2365,33 @@
         "Back rounds",
         "Bending the knees instead of the hips",
         "Dumbbell drifts away from the legs"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbells-rdl",
+      "name": "Two-Dumbbell Hinge (RDL)",
+      "track": "strength",
+      "pattern": "hinge",
+      "equipment": ["dumbbells"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 0},
+      "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack", "back", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-rdl",
+      "regressionOf": "dumbbell-kickstand-rdl",
+      "cues": [
+        "Push your hips back, soft knees.",
+        "Slide both dumbbells down your thighs.",
+        "Long back from head to hips."
+      ],
+      "faults": [
+        "Back rounds",
+        "Bending the knees instead of the hips",
+        "Dumbbells drift away from the legs"
       ],
       "media": {}
     },
@@ -2023,7 +2408,7 @@
       "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 1, "shoulderLoad": 0},
       "muscles": {"primary": ["hamstrings", "glutes"], "secondary": ["lowerBack", "forearms", "obliques"]},
       "intervalUse": false,
-      "progressionOf": "dumbbell-rdl",
+      "progressionOf": "dumbbells-rdl",
       "regressionOf": null,
       "cues": [
         "Back toes rest lightly, front leg works.",
@@ -2051,7 +2436,7 @@
       "muscles": {"primary": ["back", "biceps"], "secondary": ["shoulders", "forearms"]},
       "intervalUse": false,
       "progressionOf": "band-row",
-      "regressionOf": "inverted-row",
+      "regressionOf": "dumbbells-row",
       "cues": [
         "Lean on a firm seat, back flat.",
         "Pull your elbow toward your hip.",
@@ -2061,6 +2446,33 @@
         "Twisting to lift",
         "Shrugging the shoulder",
         "Back rounds"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbells-row",
+      "name": "Bent-Over Row (Two Dumbbells)",
+      "track": "strength",
+      "pattern": "pull",
+      "equipment": ["dumbbells"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 2, "pauseBottom": 0, "concentric": 1, "pauseTop": 1},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 2, "shoulderLoad": 1},
+      "muscles": {"primary": ["back", "biceps"], "secondary": ["shoulders", "forearms", "lowerBack"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-row",
+      "regressionOf": "inverted-row",
+      "cues": [
+        "Hinge forward and keep your back long.",
+        "Pull both elbows toward your hips.",
+        "Pause at the top, then lower slowly."
+      ],
+      "faults": [
+        "Back rounds",
+        "Standing up with every rep",
+        "Shoulders shrug to the ears"
       ],
       "media": {}
     },
@@ -2078,7 +2490,7 @@
       "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
       "intervalUse": false,
       "progressionOf": "wall-push-up",
-      "regressionOf": "dumbbell-overhead-press",
+      "regressionOf": "dumbbells-floor-press",
       "cues": [
         "Lie down, knees bent, feet flat.",
         "Lower until your arm touches the floor.",
@@ -2088,6 +2500,33 @@
         "Elbow flares wide",
         "Bouncing the arm off the floor",
         "Rolling to one side"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbells-floor-press",
+      "name": "Two-Dumbbell Floor Press",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["dumbbells"],
+      "level": 3,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 1, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 10, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 0, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 2},
+      "muscles": {"primary": ["chest", "triceps"], "secondary": ["shoulders", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-floor-press",
+      "regressionOf": "dumbbell-overhead-press",
+      "cues": [
+        "Lower both elbows slowly to the floor.",
+        "Rest there for a breath, then press.",
+        "Keep your wrists above your elbows."
+      ],
+      "faults": [
+        "Elbows drop and bounce",
+        "Lower back arches off the floor",
+        "Dumbbells drift apart"
       ],
       "media": {}
     },
@@ -2104,8 +2543,8 @@
       "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
       "muscles": {"primary": ["shoulders", "triceps"], "secondary": ["obliques", "abs"]},
       "intervalUse": false,
-      "progressionOf": "dumbbell-floor-press",
-      "regressionOf": null,
+      "progressionOf": "dumbbells-floor-press",
+      "regressionOf": "dumbbells-overhead-press",
       "cues": [
         "Squeeze the glute of the kneeling leg.",
         "Press up, arm close to your ear.",
@@ -2115,6 +2554,33 @@
         "Leaning back",
         "Side bending",
         "Pressing out in front"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbells-overhead-press",
+      "name": "Two-Dumbbell Overhead Press",
+      "track": "strength",
+      "pattern": "push",
+      "equipment": ["dumbbells"],
+      "level": 4,
+      "unilateral": false,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 0, "anklePlantarflexedLoad": 0, "ankleInversionRisk": 0, "lateralCutting": 0, "kneeFlexionDepth": 1, "kneeShearLoad": 0, "spinalFlexionLoad": 0, "shoulderLoad": 3},
+      "muscles": {"primary": ["shoulders", "triceps"], "secondary": ["obliques", "abs"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-overhead-press",
+      "regressionOf": null,
+      "cues": [
+        "Squeeze your glutes and stand tall.",
+        "Press both dumbbells straight up.",
+        "Lower them slowly to your shoulders."
+      ],
+      "faults": [
+        "Lower back arches",
+        "Pressing forward instead of up",
+        "Knees push the weight up"
       ],
       "media": {}
     },
@@ -2213,7 +2679,7 @@
       "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors", "abs"]},
       "intervalUse": false,
       "progressionOf": "reverse-lunge",
-      "regressionOf": null,
+      "regressionOf": "dumbbells-reverse-lunge",
       "cues": [
         "Hold the dumbbell at your chest.",
         "Down slowly, pause at the bottom.",
@@ -2223,6 +2689,33 @@
         "Knee falls inward",
         "Front heel lifts",
         "Bouncing out of the bottom"
+      ],
+      "media": {}
+    },
+    {
+      "id": "dumbbells-reverse-lunge",
+      "name": "Reverse Lunge (Two Dumbbells)",
+      "track": "knees",
+      "pattern": "lunge",
+      "equipment": ["dumbbells"],
+      "level": 4,
+      "unilateral": true,
+      "tempo": {"eccentric": 3, "pauseBottom": 0, "concentric": 1, "pauseTop": 0},
+      "defaultDose": {"sets": 2, "amount": 8, "unit": "reps"},
+      "loads": {"impact": 0, "ankleDorsiflexionDepth": 1, "anklePlantarflexedLoad": 2, "ankleInversionRisk": 1, "lateralCutting": 0, "kneeFlexionDepth": 2, "kneeShearLoad": 2, "spinalFlexionLoad": 0, "shoulderLoad": 0},
+      "muscles": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "adductors", "abs", "forearms"]},
+      "intervalUse": false,
+      "progressionOf": "dumbbell-split-squat",
+      "regressionOf": null,
+      "cues": [
+        "Hold a dumbbell at each side.",
+        "Step back softly and sink straight down.",
+        "Push up through the front foot."
+      ],
+      "faults": [
+        "Front knee falls inward",
+        "Pushing off the back foot",
+        "Dumbbells swing"
       ],
       "media": {}
     },

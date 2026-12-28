@@ -109,6 +109,17 @@ public struct LegHistory: Codable, Hashable, Sendable {
         }
         if let date = setBacks.map(\.phaseStarted).max() { changes.append(Change(date: date, isHealthy: false)) }
     }
+
+    /// Every change either of the two knows of, and then what is true for `regions`.
+    fileprivate func joined(with other: LegHistory, for regions: [InjuryRegion]) -> LegHistory {
+        var both = LegHistory()
+        both.changes = (changes + other.changes.filter { !changes.contains($0) }).sorted { ($0.date, $0.isHealthy ? 0 : 1) < ($1.date, $1.isHealthy ? 0 : 1) }
+        let areHealthy = LegHistory.areHealthy(regions)
+        if both.isHealthy != areHealthy {
+            both.changes.append(Change(date: max(both.changes.last?.date ?? .distantPast, regions.map(\.phaseStarted).max() ?? .distantPast), isHealthy: areHealthy))
+        }
+        return both
+    }
 }
 
 public struct InjuryProfile: Codable, Hashable, Sendable {
@@ -127,6 +138,28 @@ public struct InjuryProfile: Codable, Hashable, Sendable {
     }
 
     public var joints: Set<Joint> { Set(regions.map(\.joint)) }
+
+    /// Two profiles of the same person in one. Of an injury both know, one stays, with the tightest of the user's own limits.
+    ///
+    /// Without a common past, that is the more careful one: the earlier phase, then the later start of it, because evidence from before
+    /// does not count. When the two were one until `parted`, it is the one with the latest change, up or down, because that was decided
+    /// knowing all the rest. Then an injury that is gone here has healed, unless the other profile got it only after that.
+    func joined(with other: InjuryProfile, parted: Date?) -> InjuryProfile {
+        var merged = self
+        merged.regions = regions.map { mine in
+            guard let theirs = other.regions.first(where: { $0.id == mine.id }) else { return mine }
+            let isTheirs =
+                parted != nil && mine.phaseStarted != theirs.phaseStarted
+                ? theirs.phaseStarted > mine.phaseStarted : (theirs.phase, mine.phaseStarted) < (mine.phase, theirs.phaseStarted)
+            let (kept, spare) = isTheirs ? (theirs, mine) : (mine, theirs)
+            return InjuryRegion(
+                joint: kept.joint, injuryType: kept.injuryType, label: kept.label.isEmpty ? spare.label : kept.label, phase: kept.phase,
+                phaseStarted: kept.phaseStarted, userCaps: kept.userCaps.merging(spare.userCaps, uniquingKeysWith: min),
+                clearedForImpactByClinician: kept.clearedForImpactByClinician)
+        } + other.regions.filter { theirs in !regions.contains { $0.id == theirs.id } && parted.map { theirs.phaseStarted > $0 } ?? true }
+        merged.legs = legs.joined(with: other.legs, for: merged.regions)
+        return merged
+    }
 
     public var hasAnkleBelowReturnToSport: Bool {
         regions.contains { $0.joint.group == .ankle && $0.phase < .returnToSport }

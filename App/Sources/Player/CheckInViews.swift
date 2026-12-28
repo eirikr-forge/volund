@@ -111,10 +111,14 @@ struct StartView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var start: SessionStart?
-    @State private var made: GeneratedSession?
+    @State private var offer: SessionOffer?
     /// The session as the home screen shows it, on a day without pain.
     @State private var planned: GeneratedSession?
     @State private var isChanging = false
+    /// The way of training it is for. Kept while the screen fades away.
+    @State private var words: StartWords?
+
+    private var made: GeneratedSession? { offer?.made }
 
     var body: some View {
         StepScreen(
@@ -123,18 +127,23 @@ struct StartView: View {
         ) {
             if let binding = Binding($start) {
                 PainQuestions(form: binding.form)
-                if let made { answer(to: made, binding) }
+                answer(to: offer, binding)
+                if let words { StartCard(words: words) }
                 setting(binding)
             }
         } footer: {
             let isAnswered = start?.form.isAnswered == true
-            MainButton(title: "Start") { begin() }.disabled(!isAnswered)
-            QuietButton(title: "Back") { model.show(.home) }
+            MainButton(title: "Start") { begin() }.disabled(!isAnswered || made == nil)
+            QuietButton(title: "Back") { model.show(model.starting == .today ? .home : .ways) }
         }
-        .onAppear { if start == nil, let record = model.state?.record { start = SessionStart(for: record) } }
+        .onAppear { if start == nil, let record = model.state?.record, let engine = model.engine { start = SessionStart(for: record, door: model.starting, on: LocalDay(.now, in: .current), engine: engine) } }
         .onChange(of: start, initial: true) {
-            made = make(start)
-            planned = make(start.map(\.withoutPain))
+            offer = make(start)
+            planned = make(start.map(\.withoutPain))?.made
+            words = start.flatMap { start in
+                guard !start.isGentle, let offer, let engine = model.engine else { return nil }
+                return StartWords(start.door, offer, engine: engine)
+            }
         }
         // The figure gets ready while the user answers, so the session begins at once.
         .task(id: made?.session.id) {
@@ -145,22 +154,23 @@ struct StartView: View {
         }
     }
 
-    private func make(_ start: SessionStart?) -> GeneratedSession? {
+    private func make(_ start: SessionStart?) -> SessionOffer? {
         guard let start, let engine = model.engine, let record = model.state?.record else { return nil }
-        return start.make(for: record, engine: engine, now: .now, timeZone: .current)
+        return start.offer(for: record, engine: engine, now: .now, timeZone: .current)
     }
 
     /// Made once more at this moment, in case the screen was open past midnight. On the same day it is the same session.
-    private func begin() { if let made = make(start) { model.begin(made) } }
+    private func begin() { if let made = make(start)?.made { model.begin(made) } else { offer = make(start) } }
 
     /// What the answers change.
-    @ViewBuilder private func answer(to made: GeneratedSession, _ start: Binding<SessionStart>) -> some View {
-        if made.advice != nil || start.wrappedValue.isGentle {
-            if let advice = made.advice { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Go easy today", text: advice.text) }
+    @ViewBuilder private func answer(to offer: SessionOffer?, _ start: Binding<SessionStart>) -> some View {
+        // Where there is nothing to start, there is still something to do.
+        if made?.advice != nil || start.wrappedValue.isGentle || offer != nil && made == nil {
+            if let advice = made?.advice { NoteCard(symbol: "exclamationmark.triangle.fill", title: "Go easy today", text: advice.text) }
             ForgedRow(symbol: Track.mobility.symbol, title: "Mobility only", detail: "Gentle, and the day still counts in full.", isOn: start.wrappedValue.isGentle) {
                 start.wrappedValue.isGentle.toggle()
             }
-        } else if let planned, start.wrappedValue.form.isAnswered, !made.session.hasTheSameWork(as: planned.session) {
+        } else if let made, let planned, start.wrappedValue.form.isAnswered, !made.session.hasTheSameWork(as: planned.session) {
             NoteCard(symbol: "arrow.triangle.2.circlepath", tint: .steel, title: "Adjusted for today", text: "Your session changed to suit how you feel.")
         }
     }
@@ -182,11 +192,11 @@ struct StartView: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressedStyle())
-        .accessibilityLabel("Time and energy")
+        .accessibilityLabel(start.wrappedValue.hasLengths ? "Time and energy" : "Energy")
         .accessibilityValue(start.wrappedValue.words)
         .animated(.strike, value: isChanging)
         if isChanging {
-            lengths(start)
+            if start.wrappedValue.hasLengths { lengths(start) }
             Card {
                 let energy = start.wrappedValue.form.energy
                 LevelPad(kind: .energy, title: "Energy", words: CheckInForm.word(forEnergy: energy), value: energy) { start.wrappedValue.form.energy = $0 }
@@ -227,6 +237,8 @@ struct FinishView: View {
     @State private var isAsking = false
     /// The session that ended here. By the time this screen is gone, the next one may have begun.
     @State private var player: SessionPlayer?
+    /// Offered once, and only until it was done.
+    @State private var stretches: Session?
 
     var body: some View {
         if let engine = model.engine {
@@ -235,12 +247,9 @@ struct FinishView: View {
                     question.background(ForgeGround()).transition(.opacity)
                 } else {
                     Moment(summary: SessionSummary(session, history: model.state?.record.sessions ?? [], engine: engine), session: session) {
-                        // Without an injury there is nothing to rate, so the answer is one tap away.
-                        if form?.joints.isEmpty == true {
-                            MainButton(title: "Nothing hurts") { save() }
-                            QuietButton(title: "Something hurts") { isAsking = true }
-                        } else {
+                        VStack(spacing: Spacing.small) {
                             MainButton(title: "Continue") { isAsking = true }
+                            if stretches != nil { QuietButton(title: "Stretch and finish · 5 min") { model.stretch(after: session) } }
                         }
                     }
                     .transition(.opacity)
@@ -249,8 +258,14 @@ struct FinishView: View {
             .animated(.settle, value: isAsking)
             .onAppear {
                 player = model.player
-                player?.afterglow()
+                if model.isAskingNow { isAsking = true } else {
+                    player?.afterglow()
+                    stretches = model.stretches(after: session)
+                }
                 if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) }
+                #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("count") { isAsking = true }
+                #endif
             }
             // The question covers the figure. Once it does, the figure rests as well: it costs power, seen or not.
             .task(id: isAsking) {
@@ -263,7 +278,10 @@ struct FinishView: View {
 
     private var question: some View {
         StepScreen(label: "Session over", title: "How do you feel now?", detail: "Your next session depends on your answer.") {
+            // First, while the number is still in the user's head.
+            if let count = model.state?.record.sessions.first(where: { $0.id == session.id }).flatMap(RopeCount.init) { RopeCountCard(count: count) }
             if let binding = Binding($form) { PainQuestions(form: binding) }
+            FeelingPad(session: session.id)
         } footer: {
             MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { save() }.disabled(form?.isAnswered != true)
             QuietButton(title: "Not now") { model.putOff(.after(session)) }
@@ -295,7 +313,7 @@ private struct Moment<Footer: View>: View {
                     if let home = model.home(now: .now) { WeekWingPicture(home: home, cooling: session.day.weekday) }
                     HStack(alignment: .top, spacing: Spacing.medium) {
                         VStack(alignment: .leading, spacing: Spacing.medium) {
-                            if let deed = summary.deed { Text(deed).role(.statement, .effort) }
+                            if let deed = summary.deed { Text(deed.replacing("-", with: "-\u{2060}")).role(.statement, .effort) }
                             Text(summary.size).role(.bodyStrong, .textQuiet)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -336,6 +354,8 @@ struct CheckInView: View {
             detail: "Your next session depends on your answer."
         ) {
             if let binding = Binding($form) { PainQuestions(form: binding) }
+            // The morning asks about the body only: the session itself was yesterday.
+            if let open, open.moment == .after, let last = open.sessions.last { FeelingPad(session: last) }
         } footer: {
             let isAnswered = form?.isAnswered == true
             MainButton(title: form?.joints.isEmpty == true ? "Nothing hurts" : "Save") { if let open, let form { model.answer(open, with: form) } }

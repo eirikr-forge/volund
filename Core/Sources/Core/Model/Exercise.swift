@@ -101,6 +101,8 @@ public struct Exercise: Hashable, Identifiable, Sendable {
     public let muscles: Muscles
     /// Simple and safe enough to do fast and tired.
     public let intervalUse: Bool
+    /// Held quietly after the work. Never part of a warm-up: a long hold does nothing good right before hard work.
+    public let isStretch: Bool
     /// The easier exercise this one advances from: one rung down.
     public let progressionOf: String?
     /// The harder exercise this one steps back from: one rung up, on the main path.
@@ -110,7 +112,7 @@ public struct Exercise: Hashable, Identifiable, Sendable {
     init(
         id: String, name: String, track: Track, pattern: Pattern, equipment: [Equipment], level: Int, unilateral: Bool,
         tempo: Tempo, defaultDose: Dose, cues: [String], faults: [String], loads: JointLoads,
-        muscles: Muscles = Muscles(primary: []), intervalUse: Bool = false, progressionOf: String?, regressionOf: String?,
+        muscles: Muscles = Muscles(primary: []), intervalUse: Bool = false, isStretch: Bool = false, progressionOf: String?, regressionOf: String?,
         media: MediaRef
     ) {
         self.id = id
@@ -127,6 +129,7 @@ public struct Exercise: Hashable, Identifiable, Sendable {
         self.loads = loads
         self.muscles = muscles
         self.intervalUse = intervalUse
+        self.isStretch = isStretch
         self.progressionOf = progressionOf
         self.regressionOf = regressionOf
         self.media = media

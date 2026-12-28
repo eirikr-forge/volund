@@ -41,6 +41,9 @@ import Testing
         #expect(home(try record([.thursday])).previewLabel == "Next, tomorrow")
         let monday = home(try record([.monday]))
         #expect(monday.headline == "Rest day" && monday.previewLabel == "Next, on Monday" && monday.action == "Train today anyway")
+        // Only then is there room for Calm next to it.
+        #expect(monday.isRestDay)
+        #expect(!home(try record([.wednesday])).isRestDay)
         #expect(home(try record([.wednesday]), on: wednesday + 1).previewLabel == "Next, on Wednesday")
     }
 
@@ -57,7 +60,8 @@ import Testing
         let home = self.home(try record([.wednesday], trained: [wednesday]))
         #expect(home.headline == "Today’s work is done" && home.previewLabel == "Next, on Wednesday" && home.week[.wednesday] == .done && home.action == "Do one more session" && !home.isOpen)
         // Training on a rest day counts as well.
-        #expect(self.home(try record([.monday], trained: [wednesday])).week[.wednesday] == .done)
+        let extra = self.home(try record([.monday], trained: [wednesday]))
+        #expect(extra.week[.wednesday] == .done && !extra.isRestDay)
     }
 
     @Test func aFewMinutesLeaveTheDayOpenAndSevenCloseIt() throws {

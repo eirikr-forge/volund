@@ -29,7 +29,11 @@ import Testing
     @Test func twoCompleteSessionsAddRepsOnly() {
         var record = Fixture.record(ankle)
         let made = train(&record, 3)
-        for slot in made[0].plan.slots {
+        // A place that was left out once, or done with fewer sets, waits. Most were done in full both times.
+        func isFull(_ made: GeneratedSession, _ slot: CoreSlot) -> Bool { made.session.items.contains { $0.slot == slot && $0.isFullDose } }
+        let complete = made[0].plan.slots.filter { slot in made.prefix(2).allSatisfy { isFull($0, slot.slot) } }
+        #expect(complete.count >= 5)
+        for slot in complete {
             let third = made[2].plan.slots.first { $0.slot == slot.slot }!
             #expect(made[1].plan.slots.first { $0.slot == slot.slot }?.dose == slot.dose)
             #expect(third.dose.amount == slot.dose.amount + 2 && third.dose.sets == slot.dose.sets && third.exerciseID == slot.exerciseID)
@@ -155,8 +159,8 @@ import Testing
             for equipment in Fixture.equipmentSets {
                 let record = Fixture.record(regions, equipment: equipment)
                 let plan = Fixture.engine.makeSession(for: record, request: Fixture.request(.standard, checkIn: Fixture.checkIn(regions, 0))).plan
-                #expect((4...6).contains(plan.slots.count))
-                #expect(Set(plan.slots.map(\.slot)).isSuperset(of: [.squat, .hinge, .push, .pull, .shin]))
+                #expect((5...7).contains(plan.slots.count))
+                #expect(Set(plan.slots.map(\.slot)).isSuperset(of: [.squat, .hinge, .push, .pull, .shin, .calf]))
                 #expect(Set(plan.slots.map(\.exerciseID)).count == plan.slots.count)
             }
         }
@@ -179,11 +183,13 @@ import Testing
         let worse = train(&record, 1, from: 1)[0]
         let swapped = worse.plan.slots.first { $0.slot == .kneeLunge }
         #expect(swapped?.exerciseID == "box-squat-high" && swapped?.swap?.from == "step-up-low")
-        let item = try #require(worse.session.items.first { $0.slot == .kneeLunge })
+        // It has its turn in one of the next three sessions at the latest.
+        let turns = [worse] + train(&record, 2, from: 2)
+        let item = try #require(turns.flatMap(\.session.items).first { $0.slot == .kneeLunge })
         #expect(item.swap?.reason.text == "Swapped: ankle-rolling risk too high for your left ankle this phase")
 
         record.profile.injuries = InjuryProfile(regions: [Fixture.region(.leftAnkle, .rebuild)])
-        let better = train(&record, 1, from: 2)[0].plan.slots.first { $0.slot == .kneeLunge }
+        let better = train(&record, 1, from: 4)[0].plan.slots.first { $0.slot == .kneeLunge }
         #expect(better?.exerciseID == "step-up-low" && better?.swap == nil)
     }
 }

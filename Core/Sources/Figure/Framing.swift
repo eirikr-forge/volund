@@ -6,7 +6,7 @@ public struct Framing: Hashable, Sendable {
     /// The eye stands this many times as far away as the picture is large, so the figure looks the same in every exercise.
     public static let distance = 5.2
     /// Empty room round the figure, as a share of its size.
-    static let margin = 0.03
+    static let margin = 0.035
 
     public var centre: Vec
     /// Half the width and height of what has to be seen, in metres, at the distance of the centre.
@@ -35,9 +35,10 @@ public struct Framing: Hashable, Sendable {
     private init(_ points: [Vec], angle: Double, least: Double) {
         let lens = Lens(angle: angle)
         var (centre, width, height) = (Vec(0, 0.9, 0), 1.0, 1.0)
-        // What is nearer to the eye looks larger, and how much depends on where the eye stands, so it is measured a few times.
-        for round in 0..<4 {
-            let reach = round == 0 ? Double.infinity : max(width, height)
+        // What is nearer to the eye looks larger, and how much depends on where the eye stands, so it is measured a few times. Each time
+        // the eye goes only half of the way: a long body seen from its head would send it to and fro.
+        var reach = Double.infinity
+        for _ in 0..<24 {
             let seen = points.map { lens.see($0, centre: centre, reach: reach) }
             guard let left = seen.map(\.x).min(), let right = seen.map(\.x).max(), let low = seen.map(\.y).min(), let high = seen.map(\.y).max() else { break }
             // In short steps: Apple's compiler gives up on one long line of vectors.
@@ -47,6 +48,8 @@ public struct Framing: Hashable, Sendable {
             centre += lens.above * upward
             width = (right - left) / 2
             height = (high - low) / 2
+            let now = max(width, height)
+            reach = reach.isFinite ? (reach + now) / 2 : now
         }
         let grow = max(1 + Framing.margin, least / max(width, height))
         (self.centre, self.width, self.height) = (centre, width * grow, height * grow)
@@ -56,13 +59,14 @@ public struct Framing: Hashable, Sendable {
     static func points(of pose: Pose, focus: [Part]?) -> [Vec] {
         var points = (focus ?? Part.all).flatMap { part in
             let frame = pose[part]
-            return corners(from: box(of: part).low, to: box(of: part).high).map { frame($0) - pose.path }
+            return outlines[part.index].map { frame($0) - pose.path }
         }
         guard focus == nil else { return points }
         for prop in pose.props {
             let box: (low: Vec, high: Vec)
             switch prop.shape {
             case .box(let size), .cushion(let size): box = (Vec(-size.x / 2, 0, -size.z / 2), Vec(size.x / 2, size.y, size.z / 2))
+            case .pushUpBoard: box = (Vec(-0.41, 0, -0.125), Vec(0.41, Motions.handle, 0.125))
             case .dumbbell: box = (Vec(-0.15, -0.06, -0.06), Vec(0.15, 0.06, 0.06))
             default: continue
             }
@@ -71,23 +75,37 @@ public struct Framing: Hashable, Sendable {
         return points
     }
 
-    /// Round the armour of each part, in its own frame.
-    static func box(of part: Part) -> (low: Vec, high: Vec) {
-        switch part {
-        case .head: (Vec(-0.078, -0.018, -0.095), Vec(0.078, 0.238, 0.095))
-        case .neck: (Vec(-0.058, -0.02, -0.058), Vec(0.058, 0.11, 0.055))
-        case .chest: (Vec(-0.182, -0.015, -0.116), Vec(0.182, 0.322, 0.13))
-        case .waist: (Vec(-0.145, -0.018, -0.086), Vec(0.145, 0.148, 0.098))
-        case .pelvis: (Vec(-0.166, -0.075, -0.126), Vec(0.166, 0.118, 0.096))
-        case .thigh: (Vec(-0.09, -0.415, -0.09), Vec(0.09, 0.055, 0.096))
-        case .shank: (Vec(-0.056, -0.398, -0.07), Vec(0.056, 0.053, 0.068))
-        case .foot: (Vec(-0.047, -0.081, -0.062), Vec(0.047, 0.04, 0.13))
-        case .toes: (Vec(-0.046, -0.001, 0), Vec(0.046, 0.034, 0.07))
-        case .upperArm: (Vec(-0.066, -0.288, -0.062), Vec(0.066, 0.052, 0.062))
-        case .forearm: (Vec(-0.044, -0.25, -0.046), Vec(0.044, 0.041, 0.046))
-        case .hand: (Vec(-0.031, -0.182, -0.042), Vec(0.031, 0.027, 0.081))
+    /// The outermost points of each part of either body as it stands, and of the limbs also raised and bent, in the part's own frame.
+    private static let outlines: [[Vec]] = {
+        var bent = Stance.standing
+        for side in Side.allCases {
+            bent.hang(side, raise: 165, out: 4, bend: 5)
+            bent.swing(side, raise: 95, bend: 110)
         }
-    }
+        let bodies = { (stance: Stance) in Skin.Build.allCases.map { Skin.shapes(of: $0, in: stance.solved(), fists: Both(false)) } }
+        let (straight, folded, pressed) = (bodies(.standing), bodies(bent), bodies(Motions.stance("push-up", tempo: Tempo(eccentric: 1, pauseBottom: 0, concentric: 1, pauseTop: 0), at: 0) ?? bent))
+        // To every side, every edge and every corner of a box.
+        let steps: [Float] = [-1, 0, 1]
+        var ways: [SIMD3<Float>] = []
+        for x in steps { for y in steps { for z in steps where x != 0 || y != 0 || z != 0 {
+            let way = SIMD3<Float>(x, y, z)
+            let long: Float = (way * way).sum().squareRoot()
+            ways.append(way / long)
+        } } }
+        return Part.all.map { (part: Part) -> [Vec] in
+            var points = straight.flatMap { $0[part.index].points }
+            switch part {
+            case .upperArm, .forearm, .thigh, .shank: points += folded.flatMap { $0[part.index].points }
+            // An open hand is longer than one at ease, and a wrist that carries the body bends far.
+            case .hand: points += pressed.flatMap { $0[part.index].points }
+            default: break
+            }
+            return ways.map { (way: SIMD3<Float>) -> Vec in
+                let far = points.max { ($0 * way).sum() < ($1 * way).sum() } ?? .zero
+                return Vec(far + way * 0.008)
+            }
+        }
+    }()
 
     private static func corners(from low: Vec, to high: Vec) -> [Vec] {
         [low.x, high.x].flatMap { x in [low.y, high.y].flatMap { y in [Vec(x, y, low.z), Vec(x, y, high.z)] } }

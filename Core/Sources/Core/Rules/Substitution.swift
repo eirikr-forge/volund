@@ -35,7 +35,7 @@ struct Substitution {
         }
         let replacement = library.chainDown(from: exercise).first(where: isUsable)
             ?? library.exercises
-                .filter { $0.pattern == exercise.pattern && $0.track == exercise.track && isUsable($0) }
+                .filter { $0.pattern == exercise.pattern && $0.track == exercise.track && $0.isStretch == exercise.isStretch && isUsable($0) }
                 .min { closeness($0, to: exercise) < closeness($1, to: exercise) }
 
         guard let replacement else {
@@ -53,7 +53,7 @@ struct Substitution {
     /// What the swap button may offer: allowed exercises only, same pattern and track first.
     func alternatives(to exercise: Exercise, avoiding taken: Set<String>) -> [Exercise] {
         library.exercises
-            .filter { $0.id != exercise.id && !taken.contains($0.id) && availability.allows($0) }
+            .filter { $0.id != exercise.id && $0.isStretch == exercise.isStretch && !taken.contains($0.id) && availability.allows($0) }
             .filter { $0.pattern == exercise.pattern || $0.track == exercise.track }
             .sorted { rank($0, exercise) < rank($1, exercise) }
     }

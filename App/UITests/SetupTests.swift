@@ -55,7 +55,7 @@ final class SetupTests: XCTestCase {
         press("Continue", in: app)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { allow.tap() }
-        press("Dumbbell", in: app)
+        press("Two dumbbells", in: app)
         press("Continue", in: app)
         XCTAssertTrue(app.staticTexts["Where are you starting from?"].waitForExistence(timeout: 10), "a hurt ankle skips the rope question")
         press("Later", in: app)
@@ -105,7 +105,9 @@ final class SetupTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         app.activate()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["Resume"].exists, "a short absence needs no tap")
+        // The pause can still be seen while the app comes back.
+        XCTAssertTrue(app.buttons["Resume"].waitForNonExistence(timeout: 10), "a short absence needs no tap")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10))
 
         // Closed in the middle: it waits where it was, and what was done is kept.
         app.terminate()
@@ -145,7 +147,7 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["Right knee"].firstMatch.waitForExistence(timeout: 10), "the new injury is not asked about")
         press("Back", in: app)
         press("Setup", in: app)
-        XCTAssertEqual(app.buttons["Tools"].value as? String, "Dumbbell, Resistance band")
+        XCTAssertEqual(app.buttons["Tools"].value as? String, "Two dumbbells, Resistance band")
         XCTAssertTrue((app.buttons["Theme"].value as? String)?.contains("Pine") == true, "the theme is lost")
     }
 

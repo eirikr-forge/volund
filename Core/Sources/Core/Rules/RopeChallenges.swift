@@ -94,9 +94,15 @@ extension SessionGenerator {
         let amount = challenge.kind == .speed ? challenge.needs : challenge.limit
         let title = challenge.kind == .speed ? "Most jumps in 30 seconds" : "The longest run without a miss"
         let race = challenge.best.map { ", against your best of \($0.jumps)" } ?? ""
-        let run = item(
+        var run = item(
             carrier, dose: Dose(sets: 1, amount: amount, unit: .footContacts), rest: config.clock.springRest,
             reasons: [Reason(.selection, title + race)])
+        if let best = challenge.best, best.seconds > 0 {
+            // The figure skips as fast as the best run did, so it is the one to race against.
+            run.ropeRival = best
+            let beat = min(1, max(0.25, best.seconds / Double(best.jumps)))
+            run.tempo = Tempo(eccentric: beat / 2, pauseBottom: 0, concentric: beat / 2, pauseTop: 0)
+        }
         let warmUp = timedItems(
             filling: config.shapes.short.warmUp.aim, from: warmUpExercises(random: &random),
             reason: Reason(.selection, "Warms up the joints this session uses"))

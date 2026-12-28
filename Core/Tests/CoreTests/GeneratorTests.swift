@@ -25,7 +25,8 @@ import Testing
         for item in session.items {
             guard let exercise = Fixture.library[item.exerciseID] else { must(false, label()); continue }
             must(Fixture.isSafe(exercise, regions, ready: ready), label())
-            must(exercise.equipment.allSatisfy { equipment.contains($0) || $0 == .none || $0 == .wall }, label())
+            // Whoever has two dumbbells has one.
+            must(exercise.equipment.allSatisfy { equipment.contains($0) || $0 == .none || $0 == .wall || ($0 == .dumbbell && equipment.contains(.dumbbells)) }, label())
             must(item.dose.sets > 0 && item.dose.amount > 0 && !item.reasons.isEmpty && item.performed.isEmpty, label())
             must(item.swap == nil || (item.swap!.to == item.exerciseID && !item.swap!.reason.text.isEmpty), label())
         }

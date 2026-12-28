@@ -22,8 +22,11 @@ struct DebugSessionView: View {
 
 /// Every exercise of a session, with its reasons.
 struct OutlineView: View {
+    @Environment(AppModel.self) private var model
     let outline: SessionOutline
     let showsLoads: Bool
+    /// The exercise whose muscles are looked at.
+    @State private var cards: ExerciseCards?
 
     var body: some View {
         Card {
@@ -36,9 +39,27 @@ struct OutlineView: View {
                     Text(part.title).role(.heading).accessibilityAddTraits(.isHeader)
                     Text(part.minutes).role(.small, .textQuiet)
                 }
-                ForEach(part.rows) { SessionRow(row: $0, showsLoads: showsLoads) }
+                ForEach(part.rows) { row in
+                    if !showsLoads, let found = model.cards(of: row.exerciseID) {
+                        Button {
+                            HapticPlayer.shared.play(.tap)
+                            cards = found
+                        } label: {
+                            HStack(spacing: Spacing.medium) {
+                                SessionRow(row: row, showsLoads: false).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "chevron.right").font(TypeRole.small.font).foregroundStyle(ColorToken.actionText.color).accessibilityHidden(true)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(PressedStyle())
+                        .accessibilityHint("Shows the muscles it trains")
+                    } else {
+                        SessionRow(row: row, showsLoads: showsLoads)
+                    }
+                }
             }
         }
+        .sheet(item: $cards) { BodyCardSheet($0) }
     }
 }
 
@@ -52,6 +73,7 @@ private struct SessionRow: View {
             Text([row.dose, row.tempo].filter { !$0.isEmpty }.joined(separator: " · "))
                 .role(.small, .actionText)
                 .accessibilityLabel([row.spokenDose, row.tempo].filter { !$0.isEmpty }.joined(separator: ", "))
+            if let partner = row.partner { Text(partner).role(.small, .textQuiet) }
             if let swap = row.swap { Text(swap).role(.small, .steel) }
             ForEach(row.reasons, id: \.self) { Text($0).role(.small, .textQuiet) }
             if showsLoads, !row.loads.isEmpty { Text("Loads: " + row.loads.joined(separator: ", ")).role(.small, .steel) }

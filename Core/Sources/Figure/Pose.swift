@@ -41,6 +41,9 @@ public struct Pose: Sendable {
     public private(set) var miss: Double
     public private(set) var path: Vec
     public private(set) var load: Vec?
+    /// As in the stance: what the surface of the body shows and no joint.
+    public private(set) var breath: Double
+    public private(set) var ease: Both<Double>
 
     public subscript(part: Part) -> Frame { frames[part.index] }
     public func place(of anchor: Anchor) -> Vec { self[anchor.part](anchor.point) }
@@ -50,6 +53,7 @@ public struct Pose: Sendable {
         props = stance.props
         planted = stance.planted
         (path, load) = (stance.path, stance.load)
+        (breath, ease) = (stance.breath, stance.ease)
         miss = 0
 
         let trunk = Pose.trunkFrames(stance)
@@ -59,8 +63,15 @@ public struct Pose: Sendable {
         for side in Side.allCases {
             solveLeg(stance.legs[side], side, pelvis: trunk.pelvis)
             solveArm(stance.arms[side], side, chest: trunk.chest)
+            // Fingers at ease rest on the floor and do not reach through it.
+            let hand = self[.hand(side)]
+            let (closed, flat) = (hand(Vec(-0.060 * side.sign, -0.165, 0)).y, hand(Vec(-0.012 * side.sign, -0.178, 0)).y)
+            if closed < 0, flat > closed { ease[side] = min(ease[side], (flat / (flat - closed)).limited(0...1)) }
         }
     }
+
+    /// Puts every piece where it is told, joints or no joints. Only for tests.
+    mutating func set(_ frames: [Frame]) { self.frames = frames }
 
     // MARK: On the way from one pose to another
 
@@ -70,8 +81,14 @@ public struct Pose: Sendable {
         return self[parent].rotation.inverse * self[part].rotation
     }
 
-    /// The same pose with every joint turned further.
-    func turned(_ turns: [Rotation], hips: Vec) -> Pose {
+    /// Where a piece hangs on the one that carries it, seen from there. Only a shoulder ever moves.
+    func hang(of part: Part) -> Vec {
+        guard let parent = part.parent else { return .zero }
+        return self[parent].rotation.inverse(self[part].place - self[parent].place)
+    }
+
+    /// The same pose with every joint turned further. `shoulders` moves those as well, and `calm` leads the breath and the hands over.
+    func turned(_ turns: [Rotation], hips: Vec, shoulders: Both<Vec> = Both(.zero), calm: (breath: Double, ease: Both<Double>, share: Double)? = nil) -> Pose {
         var next = self
         (next.planted, next.miss) = ([], 0)
         // In this order every piece comes after the one it hangs on.
@@ -81,9 +98,13 @@ public struct Pose: Sendable {
                 next.frames[part.index] = Frame(self[part].place + hips, turn)
                 continue
             }
-            // Where it hangs on its parent never changes.
-            let place = self[parent].rotation.inverse(self[part].place - self[parent].place)
+            var place = hang(of: part)
+            if case .upperArm(let side) = part { place += shoulders[side] }
             next.frames[part.index] = Frame(next[parent](place), next[parent].rotation * turn)
+        }
+        if let calm {
+            next.breath = breath.mix(calm.breath, calm.share)
+            for side in Side.allCases { next.ease[side] = ease[side].mix(calm.ease[side], calm.share) }
         }
         return next
     }
@@ -109,7 +130,7 @@ public struct Pose: Sendable {
         return (pelvis, waist, chest, neck, next(neck, Body.neckUp, trunk.head))
     }
 
-    static func shoulder(_ side: Side, chest: Frame) -> Vec { chest(Vec(Body.shoulderHalf * side.sign, Body.shoulderUp, 0)) }
+    static func shoulder(_ side: Side, chest: Frame, girdle: Vec = .zero) -> Vec { chest(Vec(Body.shoulderHalf * side.sign, Body.shoulderUp, 0) + girdle) }
 
     // MARK: Limbs
 
@@ -170,7 +191,7 @@ public struct Pose: Sendable {
     }
 
     private mutating func solveArm(_ arm: Arm, _ side: Side, chest: Frame) {
-        let shoulder = Pose.shoulder(side, chest: chest)
+        let shoulder = Pose.shoulder(side, chest: chest, girdle: arm.girdle)
         let (elbow, wrist, way) = bend(from: shoulder, to: arm.wrist, Body.upperArm, Body.forearm, pole: arm.elbow)
         let hinge = (wrist - shoulder).unit(or: -.up).cross(way)
         frames[Part.upperArm(side).index] = Frame(shoulder, Rotation(y: shoulder - elbow, z: hinge.cross(shoulder - elbow)))
@@ -181,14 +202,15 @@ public struct Pose: Sendable {
 
     // MARK: What can be read from it
 
-    /// The middle of the body's weight, with the dumbbell it holds.
+    /// The middle of the body's weight, with what it holds in one hand or in both.
     public var balance: Vec {
         let body = Part.all.reduce(Vec.zero) { sum, part in
             let (share, middle) = Body.mass(part)
             return sum + self[part](middle) * share
         }
         guard let load else { return body }
-        return (body + load * Body.dumbbell) / (1 + Body.dumbbell)
+        let weight = Body.dumbbell * Double(max(1, props.count { $0.shape == .dumbbell }))
+        return (body + load * weight) / (1 + weight)
     }
 
     /// How high the lowest point of the body is. Below 0 is under the floor.
@@ -212,6 +234,7 @@ public struct Pose: Sendable {
         var mirrored = self
         for part in Part.all { mirrored.frames[part.mirrored.index] = self[part].mirrored }
         (mirrored.path, mirrored.load) = (path.mirrored, load?.mirrored)
+        mirrored.ease = Both(ease.right, ease.left)
         mirrored.props = props.map(\.mirrored)
         mirrored.planted = planted.map { Anchor(part: $0.part.mirrored, point: $0.point.mirrored) }
         return mirrored

@@ -23,7 +23,7 @@ public enum Blocker: Hashable, Sendable {
     case equipment([Equipment])
     /// Too much landing load for intervals, for now.
     case intervalImpact
-    /// The user asked for a quiet session.
+    /// The session stays quiet: the user asked for it, it is late, or there is no room.
     case noise
     /// Harder than the user has earned. `after` is the exercise to do first.
     case notEarned(after: String?)
@@ -47,7 +47,7 @@ public enum Blocker: Hashable, Sendable {
         case .readiness: "high-impact work stays locked until you pass the readiness tests"
         case .equipment(let missing): "it needs \(missing.map(\.phrase).spokenList)"
         case .intervalImpact: "after recent pain, intervals stay low-impact until three sessions in a row are calm"
-        case .noise: "you asked for a quiet session"
+        case .noise: "this session stays quiet"
         case .notEarned(let after):
             after.map { "do \($0) without pain first" } ?? "it is harder than your current level"
         }

@@ -25,13 +25,9 @@ enum DoorCheck {
                 total += Double(block.items.count * (round.workSeconds + round.restSeconds) + round.restAfter)
                 continue
             }
-            for item in block.items {
-                starts += 1
-                let unit = item.dose.unit == .seconds
-                    ? 1 : item.tempo.eccentric + item.tempo.pauseBottom + item.tempo.concentric + item.tempo.pauseTop
-                let oneSet = Double(item.dose.amount) * unit * Double(item.sides) + (item.sides == 2 ? 5 : 0)
-                total += oneSet * Double(item.dose.sets) + item.restSeconds * Double(item.dose.sets - 1)
-            }
+            let part = Fixture.onPaper(block.items)
+            starts += part.starts
+            total += part.seconds
         }
         return total + 12 * Double(max(0, starts - 1))
     }

@@ -89,8 +89,9 @@ extension Motions {
         let up = moment.lifted
         var stance = halfKneeling(ahead: 0.07, front: 0.46)
         let shoulder = Pose.shoulder(.left, chest: Pose.trunkFrames(stance).chest)
-        let grip = mix(shoulder + Vec(0.065, 0.0, 0.175), shoulder + Vec(-0.005, 0.64, 0.01), up) + Vec(0, 0, 0.03 * sin(up * .pi))
+        let grip = mix(shoulder + Vec(0.065, 0.0, 0.175), shoulder + Vec(-0.03, 0.70, 0.01), up) + Vec(0, 0, 0.03 * sin(up * .pi))
         stance.hold(.left, grip, along: -.ahead, out: .up, elbow: Vec(0.35, -1, 0.35))
+        stance.shrug(.left)
         stance.hang(.right, raise: 4, out: 12, bend: 16)
         stance.props = [Prop("dumbbell", .dumbbell, grip, Rotation(90, about: .up))]
         return stance
@@ -104,6 +105,7 @@ extension Motions {
             let grip = bar + Vec(half * side.sign, 0, 0)
             let way = (grip - Pose.shoulder(side, chest: chest)).square(to: .left)
             stance.hold(side, grip, along: Vec(-side.sign, 0, 0), out: way.y > 0.35 ? way : mix(.up, way, max(0, way.y / 0.35)), elbow: Vec(elbow.x * side.sign, elbow.y, elbow.z))
+            stance.shrug(side)
             stance.planted.append(Anchor(part: .hand(side), point: Vec(0, -Body.fist, 0)))
         }
         stance.props.append(Prop("bar", .bar(1.2), bar))
@@ -129,7 +131,7 @@ extension Motions {
 
     private static func hangFrom(_ bar: Vec, up: Double) -> Stance {
         var stance = Stance(hips: .zero, trunk: Trunk(pitch: -10 * up, look: -6 * up))
-        stance.rest(.chest, Vec(0, Body.shoulderUp, 0), at: Vec(0, bar.y - 0.632.mix(0.175, up), bar.z - 0.03.mix(0.15, up)))
+        stance.rest(.chest, Vec(0, Body.shoulderUp, 0), at: Vec(0, bar.y - 0.688.mix(0.175, up), bar.z - 0.03.mix(0.15, up)))
         grab(&stance, bar: bar, half: 0.25, elbow: Vec(0.5, -1, 0.35))
         return stance
     }

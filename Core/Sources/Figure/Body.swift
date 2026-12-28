@@ -113,7 +113,7 @@ public enum Body {
     /// Hips above the ground with straight legs and flat feet.
     public static let standing = thigh + shank + ankleHeight
 
-    /// The weight of the dumbbell, as a share of the body's: 8 kg for 80.
+    /// The weight of one dumbbell, as a share of the body's: 8 kg for 80.
     static let dumbbell = 0.10
 
     /// A place in the middle of a part, from its own joint. Whoever looks at it from anywhere sees steel there.

@@ -14,6 +14,7 @@ struct ExerciseRecord: Decodable {
     var loads: [String: Int]?
     var muscles: [String: [String]]?
     var intervalUse: Bool?
+    var isStretch: Bool?
     var progressionOf: String?
     var regressionOf: String?
     var media: MediaRef?
@@ -175,7 +176,7 @@ struct LibraryValidator {
         return Exercise(
             id: id, name: name, track: track, pattern: pattern, equipment: equipment, level: level, unilateral: unilateral,
             tempo: tempo, defaultDose: dose, cues: cues, faults: faults, loads: loads, muscles: muscles,
-            intervalUse: intervalUse, progressionOf: record.progressionOf, regressionOf: record.regressionOf, media: record.media ?? MediaRef())
+            intervalUse: intervalUse, isStretch: record.isStretch ?? false, progressionOf: record.progressionOf, regressionOf: record.regressionOf, media: record.media ?? MediaRef())
     }
 
     private func readLoads(_ raw: [String: Int]?, id: String, issues: inout [LibraryIssue]) -> JointLoads? {
@@ -283,7 +284,7 @@ struct LibraryValidator {
             }
         }
         let universal = exercises.filter { $0.loads.isAllZero && Set($0.equipment).isSubset(of: Equipment.alwaysAvailable) }
-        if !universal.contains(where: { $0.track == .mobility }) { issues.append(.noUniversalFallback("mobility")) }
+        if !universal.contains(where: { $0.track == .mobility && !$0.isStretch }) { issues.append(.noUniversalFallback("mobility")) }
         if !universal.contains(where: { $0.pattern == .balance }) { issues.append(.noUniversalFallback("balance")) }
         return issues
     }

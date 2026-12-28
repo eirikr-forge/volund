@@ -70,6 +70,17 @@ public struct EngineConfig: Codable, Hashable, Sendable {
         public var share: Double
     }
 
+    /// What the week as a whole owes every muscle.
+    public struct WeeklyDose: Codable, Hashable, Sendable {
+        public var days: Int
+        /// Sessions of 25 minutes or more, in a row, that have to reach the floors together.
+        public var sessions: Int
+        public var floors: [Muscle: Double]
+        /// From here on, extra work goes to other muscles.
+        public var ceiling: Double
+        public var mostSetsToCatchUp: Int
+    }
+
     public struct Rotation: Codable, Hashable, Sendable {
         public var blockDays: Int
         public var accessoryGapSessions: Int
@@ -84,6 +95,10 @@ public struct EngineConfig: Codable, Hashable, Sendable {
         public var transitionSeconds: Double
         public var sideSwitchSeconds: Double
         public var coreRest: Double
+        /// Before the same muscles work again in a pair.
+        public var sameMuscleRest: Double
+        /// From one exercise of a pair to the other.
+        public var shortestChange: Double
         public var accessoryRest: Double
         public var springRest: Double
         public var lightRest: Double
@@ -125,6 +140,19 @@ public struct EngineConfig: Codable, Hashable, Sendable {
         public var graceDays: Int
         public var windowDays: Int
         public var minimumSessionSeconds: Double
+        /// Scheduled days after a break on which training brings the streak back.
+        public var comebackDays: Int
+        /// At most one comeback in this many days.
+        public var comebackEveryDays: Int
+    }
+
+    /// What the one tap after a session does to the choice among the rotating exercises.
+    public struct Feeling: Codable, Hashable, Sendable {
+        /// How many of the last sessions with an answer count.
+        public var remembersSessions: Int
+        public var usualWeight: Int
+        public var likedWeight: Int
+        public var dislikedWeight: Int
     }
 
     public struct Trends: Codable, Hashable, Sendable {
@@ -136,11 +164,13 @@ public struct EngineConfig: Codable, Hashable, Sendable {
     public var testsValidForDays: Int
     public var pain: Pain
     public var overload: Overload
+    public var weeklyDose: WeeklyDose
     public var rope: Rope
     public var rotation: Rotation
     public var clock: Clock
     public var shapes: Shapes
     public var streak: Streak
+    public var feeling: Feeling
     public var trends: Trends
     public var intervals: Intervals
     public var lighterWeek: LighterWeek
@@ -187,6 +217,11 @@ public struct EngineConfig: Codable, Hashable, Sendable {
                 "Harder intervals must be earned, and pain must keep them low-impact")
         require((0..<rotation.blockDays).contains(lighterWeek.firstDay) && lighterWeek.share > 0 && lighterWeek.share < 1,
                 "The lighter week must be inside the block, with fewer sets")
+        require(weeklyDose.days == 7 && (2...7).contains(weeklyDose.sessions) && !weeklyDose.floors.isEmpty
+                    && weeklyDose.floors.values.allSatisfy { $0 > 0 && $0 < weeklyDose.ceiling } && (1...4).contains(weeklyDose.mostSetsToCatchUp),
+                "The weekly dose needs a floor below its ceiling")
+        require((60...180).contains(clock.sameMuscleRest) && (12...60).contains(clock.shortestChange),
+                "The same muscles need at least a minute of rest")
         require(rotation.blockDays > 0 && rotation.accessoryGapSessions >= 0 && rotation.goalWeight > 0
                     && rotation.timesBeforeHarderExercise > 0, "Rotation values must be positive")
         require((10...15).contains(clock.transitionSeconds), "Transitions take 10 to 15 seconds")
@@ -205,6 +240,9 @@ public struct EngineConfig: Codable, Hashable, Sendable {
         }
         require(streak.graceDays >= 0 && streak.windowDays > 0 && streak.minimumSessionSeconds > 0,
                 "Streak values must be positive")
+        require(streak.comebackDays >= 0 && streak.comebackEveryDays > 0, "A comeback needs a limit")
+        require(feeling.remembersSessions > 0 && feeling.dislikedWeight > 0 && feeling.usualWeight >= feeling.dislikedWeight
+                    && feeling.likedWeight >= feeling.usualWeight, "A session that felt good never makes its exercises rarer")
         require(trends.testEveryDays > 0 && trends.meaningfulChange.values.allSatisfy { $0 > 0 }
                     && TestKind.allCases.filter(\.isMonthly).allSatisfy { trends.meaningfulChange[$0] != nil },
                 "Every monthly test needs a meaningful change")

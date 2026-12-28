@@ -88,11 +88,13 @@ enum Fixture {
             nextMorningCheckIn: morning.map { CheckIn(painByRegion: [joint: $0]) }, completedFully: true)
     }
 
-    /// Every combination of the equipment that some exercise needs.
+    /// Every combination of the equipment that some exercise needs. One dumbbell and two are one answer, so two of them, with the
+    /// push-up board, stand once in the place of one; and the board stands alone.
     static let equipmentSets: [Set<Equipment>] = {
-        let used = Set(library.exercises.flatMap(\.equipment)).subtracting(Equipment.alwaysAvailable)
+        let used = Set(library.exercises.flatMap(\.equipment)).subtracting(Equipment.alwaysAvailable).subtracting([.dumbbells, .pushUpBoard])
             .sorted { $0.rawValue < $1.rawValue }
-        return (0..<(1 << used.count)).map { mask in Set(used.indices.filter { mask >> $0 & 1 == 1 }.map { used[$0] }) }
+        let all = (0..<(1 << used.count)).map { mask in Set(used.indices.filter { mask >> $0 & 1 == 1 }.map { used[$0] }) }
+        return all + all.filter { $0.contains(.dumbbell) }.map { $0.subtracting([.dumbbell]).union([.dumbbells, .pushUpBoard]) } + [[.pushUpBoard]]
     }()
 
     /// No injury, every joint in every phase, every pair of joints in protect, and everything injured at once.
@@ -120,14 +122,40 @@ enum Fixture {
 
     /// The length of a session, worked out from the wording of the rules instead of `SessionClock`.
     static func seconds(_ session: Session) -> Double {
+        let parts = session.blocks.filter { !$0.items.isEmpty }.map { onPaper($0.items) }
+        return parts.reduce(0) { $0 + $1.seconds } + 12 * Double(max(0, parts.reduce(0) { $0 + $1.starts } - 1))
+    }
+
+    /// One set by the clock on the wall: reps at their tempo, both sides, and 5 seconds to change them.
+    static func oneSet(_ item: WorkItem) -> Double {
+        let unit = item.dose.unit == .seconds
+            ? 1 : item.tempo.eccentric + item.tempo.pauseBottom + item.tempo.concentric + item.tempo.pauseTop
+        return Double(item.dose.amount) * unit * Double(item.sides) + (item.sides == 2 ? 5 : 0)
+    }
+
+    /// A part of a session without its moves into something new, and how many of those there are. The two of a pair take turns
+    ///: a rest before every set but the first of them, and the long one when the partner has no set left.
+    static func onPaper(_ items: [WorkItem]) -> (starts: Int, seconds: Double) {
+        var starts = 0
         var total = 0.0
-        for item in session.items {
-            let unit = item.dose.unit == .seconds
-                ? 1 : item.tempo.eccentric + item.tempo.pauseBottom + item.tempo.concentric + item.tempo.pauseTop
-            let oneSet = Double(item.dose.amount) * unit * Double(item.sides) + (item.sides == 2 ? 5 : 0)
-            total += oneSet * Double(item.dose.sets) + item.restSeconds * Double(item.dose.sets - 1)
+        for (number, group) in Dictionary(grouping: items.enumerated(), by: { $0.element.pairing?.number ?? -1 - $0.offset }) {
+            starts += 1
+            let items = group.sorted { $0.offset < $1.offset }.map(\.element)
+            total += items.reduce(0) { $0 + oneSet($1) * Double($1.dose.sets) }
+            guard number >= 0, items.count == 2 else {
+                total += items.reduce(0) { $0 + $1.restSeconds * Double($1.dose.sets - 1) }
+                continue
+            }
+            var left = items.map(\.dose.sets)
+            var last: Int?
+            while left != [0, 0] {
+                let next = last.map { left[1 - $0] > 0 ? 1 - $0 : $0 } ?? 0
+                if let last { total += next == last ? items[next].pairing!.restAlone : items[next].restSeconds }
+                left[next] -= 1
+                last = next
+            }
         }
-        return total + 12 * Double(max(0, session.items.count - 1))
+        return (starts, total)
     }
 }
 
