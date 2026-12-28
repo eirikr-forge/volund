@@ -93,10 +93,11 @@ extension Motions {
         let shoulder = Pose.shoulder(.left, chest: Pose.trunkFrames(stance).chest)
         // At the bottom the upper arm rests on the floor, half way out from the body, and the forearm stands upright on it.
         let low = Vec(shoulder.x + 0.205, 0.057 + Body.forearm, shoulder.z + 0.21)
-        let high = shoulder + Vec(0.01, 0.553, 0.015)
+        let high = shoulder + Vec(0.005, 0.572, 0.015)
         let wrist = mix(low, high, up)
         let grip = wrist + Vec(0, Body.fist, 0)
         stance.hold(.left, grip, along: Vec(-1, 0, 0.25), out: .up, elbow: Vec(0.7, -0.35, 0.7))
+        stance.shrug(.left)
         stance.props = [Prop("dumbbell", .dumbbell, grip, Rotation(atan2(0.25, 1).degrees, about: .up))]
         return stance
     }
@@ -415,7 +416,7 @@ extension Motions {
     private static func reverseNordic(_ moment: Moment) -> Stance {
         let back = 33 * moment.travel
         var stance = kneelTall(-back, look: back * 0.5)
-        for side in Side.allCases { stance.hang(side, raise: 72 + back * 0.5, out: 2, bend: 8) }
+        for side in Side.allCases { stance.hang(side, raise: 74 - back * 0.85, out: 2, bend: 8) }
         return stance
     }
 

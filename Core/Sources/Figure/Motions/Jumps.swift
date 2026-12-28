@@ -105,7 +105,11 @@ extension Motions {
         var stance = crouch(leg + hop.height, at: Vec(0, max(0, hop.height), 0), half: x, rise: 13 + (hop.isInAir ? 10 * sin(hop.share * .pi) : 0), isDown: !hop.isInAir)
         stance.trunk = Trunk(pitch: 3 + 2 * max(0, -hop.height) / 0.014, curl: 3.0.mix(-3, moment.travel))
         stance.gaze(at: Stance.ahead)
-        for side in Side.allCases { stance.hang(side, raise: 4 + 10 * sin(moment.travel * .pi), out: 9.0.mix(160, moment.travel), bend: 16 + 22 * sin(moment.travel * .pi)) }
+        for side in Side.allCases {
+            stance.hang(side, raise: 4 + 10 * sin(moment.travel * .pi), out: 9.0.mix(160, moment.travel), bend: 16.0.mix(8, moment.travel) + 22 * sin(moment.travel * .pi))
+            // The hands open as they go up.
+            stance.ease[side] = 1 - 0.8 * moment.travel
+        }
         return stance
     }
 

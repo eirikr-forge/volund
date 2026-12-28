@@ -101,7 +101,7 @@ public struct Framing: Hashable, Sendable {
             }
             return ways.map { (way: SIMD3<Float>) -> Vec in
                 let far = points.max { ($0 * way).sum() < ($1 * way).sum() } ?? .zero
-                return Vec(far + way * 0.004)
+                return Vec(far + way * 0.008)
             }
         }
     }()

@@ -5,7 +5,7 @@ import Foundation
 /// limit that a gate or a test is meant to open.
 public struct SetupEditor: Sendable {
     public enum Topic: String, CaseIterable, Hashable, Identifiable, Sendable {
-        case injuries, equipment, goals, days, reminder, rope, look
+        case injuries, equipment, goals, days, reminder, rope, look, figure
 
         public var id: String { rawValue }
 
@@ -18,6 +18,7 @@ public struct SetupEditor: Sendable {
             case .reminder: "Reminder"
             case .rope: "Skipping rope"
             case .look: "Theme"
+            case .figure: "Figure"
             }
         }
 
@@ -30,6 +31,7 @@ public struct SetupEditor: Sendable {
             case .reminder: "One quiet reminder on each training day, and nothing else."
             case .rope: "How much you skipped in a normal week before you started with Völund."
             case .look: "Colours change. Their meaning stays: amber is work, red is pain."
+            case .figure: "Who shows you the exercises. All of them move the same."
             }
         }
     }
@@ -66,6 +68,7 @@ public struct SetupEditor: Sendable {
             case .dark: "\(theme), dark"
             case .light: "\(theme), light"
             }
+        case .figure: return (state.settings.skin ?? .standard).title
         }
     }
 

@@ -362,7 +362,7 @@ enum Render {
         init(_ exercise: Exercise, done: Double, skin: FigureSkin? = nil) {
             self.skin = skin ?? FigureSkin(rawValue: Paint.words["SKIN"] ?? "") ?? .standard
             let effort = Paint.words["ALL"] == nil ? MuscleEffort(exercise, done: Paint.done ?? done, trained: Paint.words["TRAINED"] == nil ? [:] : Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, 1) })) : MuscleEffort(levels: Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, Paint.done ?? 1) }))
-            sheet = FigurePaint.sheet(self.skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .blood, in: Render.theme)
+            sheet = FigurePaint.sheet(self.skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: Render.theme)
         }
 
         private static let light = (0...255).map { Float(RGB.decoded(Double($0) / 255)) }

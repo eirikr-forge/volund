@@ -46,7 +46,7 @@ final class SkinPiece {
 
     /// Where each corner lies on the painted sheet. RealityKit counts from the bottom of a picture, and the map from its top.
     private static func spots(_ piece: Skin.Piece) -> [SIMD2<Float>] {
-        Fault.isOn("-map-from-top") ? piece.spots : piece.spots.map { SIMD2($0.x, 1 - $0.y) }
+        piece.spots.map { SIMD2($0.x, 1 - $0.y) }
     }
 
     private static func net(_ piece: Skin.Piece, _ part: Part) throws -> LowLevelMesh {
@@ -95,6 +95,7 @@ final class SkinPiece {
 final class SkinPainter {
     private(set) var material: any RealityKit.Material
     private let skin: FigureSkin
+    private let flush = SkinInUse.flush
     private let theme: Theme
     private let isPlain: Bool
     private var finish: TextureResource?
@@ -145,9 +146,9 @@ final class SkinPainter {
     }
 
     private func lay(_ effort: MuscleEffort) async -> Bool {
-        let (skin, theme, isPlain, needsFinish) = (skin, theme, isPlain, finish == nil && self.skin.isPerson && !self.isPlain)
+        let (skin, flush, theme, isPlain, needsFinish) = (skin, flush, theme, isPlain, finish == nil && self.skin.isPerson && !self.isPlain)
         let pictures = await Task.detached(priority: .utility) { () -> (surface: CGImage?, light: CGImage?, finish: CGImage?) in
-            let sheet = FigurePaint.sheet(skin, effort, in: theme)
+            let sheet = FigurePaint.sheet(skin, effort, flush: flush, in: theme)
             return (
                 SkinPainter.picture(sheet.surface, sheet.size), isPlain ? nil : SkinPainter.picture(sheet.light, sheet.size),
                 needsFinish ? SkinPainter.grey(FigurePaint.finish(skin), sheet.size) : nil
@@ -170,7 +171,8 @@ final class SkinPainter {
         material.baseColor = .init(tint: .white, texture: .init(surface))
         material.metallic = .init(floatLiteral: Float(skin.metal))
         material.roughness = finish.map { .init(scale: 1, texture: .init($0)) } ?? .init(floatLiteral: Float(skin.rough(.shirt)))
-        material.emissiveColor = .init(color: UIColor(white: 1, alpha: 1), texture: .init(light))
+        // The colour is added to the picture, not multiplied with it. Anything but no light at all would light the whole body.
+        material.emissiveColor = .init(color: UIColor(white: 0, alpha: 1), texture: .init(light))
         material.emissiveIntensity = 1
         self.material = material
         return true
@@ -195,4 +197,5 @@ final class SkinPainter {
 @MainActor
 enum SkinInUse {
     static var skin = FigureSkin.standard
+    static var flush = FigurePaint.Flush.standard
 }

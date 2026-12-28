@@ -15,6 +15,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var coach: CoachVoice?
     /// What the figure looks like. Nil in data from before there was a choice: the first one.
     public var skin: FigureSkin?
+    /// The colour of a muscle at work. Nil in the same way.
+    public var flush: FigurePaint.Flush?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder

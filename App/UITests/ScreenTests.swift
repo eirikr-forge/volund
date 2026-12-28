@@ -33,6 +33,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testSetup() throws { try check("setup") }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
+    @MainActor func testFigureChoice() throws { try check("setup", topic: "figure") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
     @MainActor func testDebug() throws { try check("debug", pages: 4) }
@@ -85,24 +86,23 @@ final class ScreenTests: XCTestCase {
                 let app = open(screen, sheet: false, topic: nil, more: ["-skin", skin], largeText: false)
                 XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
                 Thread.sleep(forTimeInterval: 7)
-                keep(app.screenshot(), as: "skin-\(skin)-\(screen)-dark")
+                let picture = app.screenshot()
+                keep(picture, as: "skin-\(skin)-\(screen)-dark")
+                if screen == "player-work" { XCTAssertLessThan(try paleShare(picture), 0.1, "\(skin) is washed out") }
             }
         }
-        // The painted sheet the other way up. Should this one look right, the app has it wrong.
-        let app = open("player-work", sheet: false, topic: nil, more: ["-map-from-top", "1"], largeText: false)
-        XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
-        Thread.sleep(forTimeInterval: 7)
-        keep(app.screenshot(), as: "skin-upside-down-dark")
     }
 
     /// Another figure is chosen by touching its picture, and it stays chosen.
     @MainActor func testChoosingASkin() {
         continueAfterFailure = false
-        let app = open("setup", sheet: false, topic: "look", more: [], largeText: false)
-        for name in ["Bronze", "Obsidian", "Woman"] {
+        let app = open("setup", sheet: false, topic: "figure", more: [], largeText: false)
+        XCTAssertTrue(app.buttons["Man"].firstMatch.waitForExistence(timeout: 20))
+        // From the top down: the page makes a card only when it comes into view.
+        for name in ["Woman", "Bronze", "Obsidian", "Tide"] {
             let card = app.buttons[name].firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 20), "\(name) is missing")
-            for _ in 0..<6 where !card.isHittable { app.swipeUp() }
+            for _ in 0..<6 where !card.exists || !card.isHittable { app.swipeUp() }
+            XCTAssertTrue(card.waitForExistence(timeout: 10), "\(name) is missing")
             card.tap()
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", name)).firstMatch.waitForExistence(timeout: 10), "\(name) is not chosen")
         }
@@ -167,6 +167,23 @@ final class ScreenTests: XCTestCase {
             }
         }
         XCTAssertTrue(doubted.isEmpty, "\(screen): these words do not grow: \(doubted.keys.sorted())")
+    }
+
+    /// How much of the place where the figure stands is nearly white. A washed-out figure fills a quarter of it; shoes, socks and
+    /// highlights take a fiftieth.
+    @MainActor private func paleShare(_ picture: XCUIScreenshot) throws -> Double {
+        let whole = try XCTUnwrap(picture.image.cgImage)
+        let (width, height) = (Double(whole.width), Double(whole.height))
+        let part = try XCTUnwrap(whole.cropping(to: CGRect(x: width * 0.6, y: height * 0.36, width: width * 0.4, height: height * 0.42).integral))
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        try bytes.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        }
+        let pale = stride(from: 0, to: bytes.count, by: 4).count { min(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) > 185 }
+        return Double(pale) / Double(part.width * part.height)
     }
 
     /// How bright the ground is, from 0 to 1, at the left edge just above the end of the screen.

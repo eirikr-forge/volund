@@ -250,6 +250,7 @@ final class AppModel {
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
     func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
     func setSkin(_ skin: FigureSkin) { update { $0.settings.skin = skin } }
+    func setFlush(_ flush: FigurePaint.Flush) { update { $0.settings.flush = flush } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
 
     /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little.
@@ -265,8 +266,9 @@ final class AppModel {
     private func dress() {
         let theme = state?.settings.theme ?? .midnight
         let skin = state?.settings.skin ?? .standard
-        guard theme != ThemeInUse.shared.theme || skin != SkinInUse.skin else { return }
-        SkinInUse.skin = skin
+        let flush = state?.settings.flush ?? .standard
+        guard theme != ThemeInUse.shared.theme || skin != SkinInUse.skin || flush != SkinInUse.flush else { return }
+        (SkinInUse.skin, SkinInUse.flush) = (skin, flush)
         if theme != ThemeInUse.shared.theme { ThemeInUse.shared.theme = theme }
         FigureStage.renew()
     }
@@ -356,6 +358,7 @@ private enum FrameLogFile {
             let words = ProcessInfo.processInfo.arguments
             if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
             if let place = words.firstIndex(of: "-skin"), words.indices.contains(place + 1), let skin = FigureSkin(rawValue: words[place + 1]) { setSkin(skin) }
+            if let place = words.firstIndex(of: "-flush"), words.indices.contains(place + 1), let flush = FigurePaint.Flush(rawValue: words[place + 1]) { setFlush(flush) }
             switch name {
             case "home": screen = .home
             case "start": screen = .start

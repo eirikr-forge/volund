@@ -13,20 +13,34 @@ public struct FigurePaint: Sendable {
         public let light: [UInt8]
     }
 
-    /// What a working muscle looks like. The first is the one the app uses.
-    public enum Flush: String, CaseIterable, Sendable {
-        /// Rose under the skin, as blood makes it.
-        case blood
-        /// Violet for little effort, rose for the most.
+    /// What a working muscle looks like. Chosen in the setup.
+    public enum Flush: String, CaseIterable, Codable, Sendable {
+        /// Violet for little effort, a light orchid for the most.
         case dawn
-        /// Clear water: deep teal for little effort, fresh green for the most. Nothing red at all.
+        /// Clear water: deep teal for little effort, fresh green for the most.
         case tide
+        /// Metal that warms up: dark bronze for little effort, white gold for the most.
+        case gold
+        /// Rose under the skin, as blood makes it. It is never the first choice, because red means pain everywhere else in the app.
+        case blood
+
+        public static let standard = Flush.gold
+
+        public var title: String {
+            switch self {
+            case .dawn: "Dawn"
+            case .tide: "Tide"
+            case .gold: "White gold"
+            case .blood: "Flush"
+            }
+        }
 
         /// From little effort to the most.
-        var steps: [RGB] {
+        public var steps: [RGB] {
             switch self {
             case .blood: [RGB(0x5A2630), RGB(0x9A323E), RGB(0xC8474A), RGB(0xE66A60)]
-            case .dawn: [RGB(0x434C98), RGB(0x844EA8), RGB(0xB6548E), RGB(0xE6748A)]
+            case .dawn: [RGB(0x3F479A), RGB(0x6F50B4), RGB(0xA862C0), RGB(0xF08AD6)]
+            case .gold: [RGB(0x7A5420), RGB(0xC4983C), RGB(0xF2D88C), RGB(0xFFF4D2)]
             case .tide: [RGB(0x195A5E), RGB(0x227F79), RGB(0x36AA93), RGB(0x70D9B2)]
             }
         }
@@ -36,6 +50,7 @@ public struct FigurePaint: Sendable {
             switch self {
             case .blood: 0.34
             case .dawn: 0.22
+            case .gold: 0.30
             case .tide: 0.20
             }
         }
@@ -48,7 +63,7 @@ public struct FigurePaint: Sendable {
         return steps[index] + (steps[index + 1] - steps[index]) * (place - Float(index))
     }
 
-    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .blood, in theme: Theme) -> Sheet {
+    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .standard, in theme: Theme) -> Sheet {
         let map = SkinMap.of(skin.build)
         let zones = Skin.Zone.allCases.map { skin.color($0, in: theme).linear }
         // For each muscle and each strength on the map: how much of the surface is flushed, with what, and the light that comes out.
