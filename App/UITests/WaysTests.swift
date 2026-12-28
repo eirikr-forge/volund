@@ -159,6 +159,7 @@ final class WaysTests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.35)))
             Thread.sleep(forTimeInterval: 0.7)
         }
+        if !button.exists { keep(app, as: "missing") }
         XCTAssertTrue(button.exists, "\(name) is missing")
         button.tap()
         taps += 1

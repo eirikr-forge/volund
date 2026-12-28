@@ -1,0 +1,28 @@
+# Answers one open question on a cloud Mac without disturbing the real build. Only a push to the branch "probe" starts it.
+name: Probe
+
+on:
+  push:
+    branches: [probe]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe
+  cancel-in-progress: true
+
+jobs:
+  intel:
+    name: Probe on Intel
+    uses: ./.github/workflows/app.yml
+    with:
+      part: probe
+      mac: macos-26-intel
+  next:
+    name: Probe on the next iOS
+    uses: ./.github/workflows/app.yml
+    with:
+      part: probe
+      mac: xcode-27
+      xcode: "27.2"

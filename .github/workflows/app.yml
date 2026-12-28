@@ -2,6 +2,7 @@
 #   dark:   makes the app file, then opens, audits and photographs every screen in dark
 #   light:  the same screens in light, and the rules
 #   figure: the screens with the 3D figure, and the walk through the whole app, on a Mac with an Apple chip
+#   probe:  a few tests that measure one open question. probe.yml calls it, on its own branch
 # Dark and light are shared between two Macs each. The app file and the rules belong to the first.
 name: App
 
@@ -13,7 +14,7 @@ on:
         required: true
         type: string
       part:
-        description: "dark, light or figure"
+        description: "dark, light, figure or probe"
         required: true
         type: string
       share:
@@ -41,7 +42,7 @@ jobs:
   app:
     name: ${{ inputs.part }} on ${{ inputs.mac }}
     runs-on: ${{ inputs.mac }}
-    timeout-minutes: 180
+    timeout-minutes: 240
     outputs:
       started: ${{ steps.start.outputs.started }}
     steps:
@@ -99,6 +100,8 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
       - name: Test the screens
+        # Less than the whole job has, so the pictures are kept and the rules are still tested when this runs out of time.
+        timeout-minutes: 170
         run: |
           set -o pipefail
           run() {
@@ -187,6 +190,16 @@ jobs:
               tests dark 9 $(printf '%s\n' $figure | without SetupTests FigureTests) ScreenTests/testInjurySheet ScreenTests/testLook
               restored
               released ;;
+            probe)
+              # How busy everything is, every ten seconds, while the tests run.
+              (while sleep 10; do echo "BUSY $(date -u +%T) $(ps -Ao pcpu,comm -r | sed -n 2,6p | sed -E 's#[^ ]*/##' | tr -s ' \n' ' ')"; done) > "$RUNNER_TEMP/busy.log" &
+              # An Intel Mac cannot draw the figure, so it stops where a session begins.
+              ways="WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises"
+              [ "${{ inputs.mac }}" != macos-26-intel ] || ways=""
+              tests light 1 $ways $(named ProbeTests) ScreenTests/testHome
+              kill %1 || true
+              grep -a -h -oE "PROBE .*" "$RUNNER_TEMP"/light-*.log | awk '!seen[$0]++' || true
+              cat "$RUNNER_TEMP/busy.log" ;;
           esac
           echo "Findings that were let through, with the reason:"
           grep -a -h -o -E "(NOT JUDGED|MEASURED) .*" "$RUNNER_TEMP"/dark-*.log "$RUNNER_TEMP"/light-*.log "$RUNNER_TEMP"/released.log 2>/dev/null | sort -u || true
