@@ -49,8 +49,28 @@ public enum SessionScript {
     /// Before the first exercise. It is not part of the planned time: the user is still putting the phone down.
     public static let getReadySeconds = 10.0
 
-    /// - Parameter start: where to begin. The first step is then the way into that exercise.
-    public static func steps(for session: Session, clock: SessionClock, from start: (place: ItemPlace, set: Int)? = nil) -> [SessionStep] {
+    /// One set of the session, or one bout of a round.
+    struct SetPlace: Hashable, Sendable {
+        var place: ItemPlace
+        var set: Int
+    }
+
+    public static func steps(for session: Session, clock: SessionClock) -> [SessionStep] {
+        steps(for: order(of: session), in: session, clock: clock, isUnderWay: false)
+    }
+
+    /// Every set in the order it is done.
+    static func order(of session: Session) -> [SetPlace] {
+        session.blocks.enumerated().flatMap { number, block in
+            block.interval != nil
+                ? block.items.indices.map { SetPlace(place: ItemPlace(block: number, item: $0), set: 0) }
+                : block.setOrder.map { SetPlace(place: ItemPlace(block: number, item: $0.item), set: $0.set) }
+        }
+    }
+
+    /// - Parameter isUnderWay: the session has begun already, and these are the sets that are left. The first step is then the way
+    ///   into the first of them.
+    static func steps(for order: [SetPlace], in session: Session, clock: SessionClock, isUnderWay: Bool) -> [SessionStep] {
         var steps: [SessionStep] = []
         /// Rests that follow each other are one rest for the user, and what comes next is all that matters.
         func rest(_ kind: SessionStep.Kind, _ place: ItemPlace, set: Int, seconds: Double) {
@@ -63,41 +83,38 @@ public enum SessionScript {
             steps.append(step)
         }
 
-        let places = session.blocks.indices.flatMap { block in
-            session.blocks[block].items.indices.map { ItemPlace(block: block, item: $0) }
-        }.filter { start == nil || $0 >= start!.place }
-
-        for (index, place) in places.enumerated() {
+        for (index, now) in order.enumerated() {
+            let place = now.place
             let block = session.blocks[place.block]
             let item = block.items[place.item]
-            let firstSet = place == start?.place ? start!.set : 0
-            let isFirst = index == 0
+            let last = index > 0 ? order[index - 1].place : nil
+            if last == nil {
+                rest(isUnderWay ? .transition : .getReady, place, set: now.set, seconds: isUnderWay ? clock.transitionSeconds : getReadySeconds)
+            }
 
             if let timing = block.interval {
-                if isFirst || (place.item == 0 && timing.round == 1) {
-                    rest(isFirst && start == nil ? .getReady : .transition, place, set: 0, seconds: isFirst && start == nil ? getReadySeconds : clock.transitionSeconds)
-                }
+                if last != nil, place.item == 0 && timing.round == 1 { rest(.transition, place, set: 0, seconds: clock.transitionSeconds) }
                 steps.append(SessionStep(kind: .work, place: place, seconds: Double(timing.workSeconds)))
                 // The rest belongs to whatever comes next. After the last station of all there is nothing to rest for.
-                guard index + 1 < places.count else { continue }
-                let next = places[index + 1]
-                let endsRound = next.block != place.block
-                rest(endsRound ? .roundRest : .rest, next, set: 0, seconds: Double(timing.restSeconds + (endsRound ? timing.restAfter : 0)))
+                guard index + 1 < order.count else { continue }
+                let next = order[index + 1]
+                let endsRound = next.place.block != place.block
+                rest(
+                    endsRound ? .roundRest : .rest, next.place, set: next.set,
+                    seconds: Double(timing.restSeconds + (endsRound ? timing.restAfter : 0)))
                 continue
             }
 
-            guard item.dose.sets > firstSet else { continue }
-            rest(isFirst && start == nil ? .getReady : .transition, place, set: firstSet, seconds: isFirst && start == nil ? getReadySeconds : clock.transitionSeconds)
-            let sides: [Side?] = item.sides == 2 ? [.left, .right] : [nil]
+            if let last {
+                let pause = clock.pause(into: place.item, after: last.block == place.block ? last.item : nil, in: block)
+                rest(pause.isRest ? .rest : .transition, place, set: now.set, seconds: pause.seconds)
+            }
             // A speed test lasts its 30 seconds. The longest run lasts until a miss, or until today's landings are used up.
             let oneSide = block.kind == .ropeTest && session.door == .ropeTest(kind: .speed)
                 ? RopeRun.speedSeconds : Double(item.dose.amount) * (item.dose.unit == .seconds ? 1 : item.tempo.secondsPerRep)
-            for set in firstSet..<item.dose.sets {
-                if set > firstSet { rest(.rest, place, set: set, seconds: item.restSeconds) }
-                for (number, side) in sides.enumerated() {
-                    if number > 0 { steps.append(SessionStep(kind: .sideSwitch, place: place, set: set, side: side, seconds: clock.sideSwitchSeconds)) }
-                    steps.append(SessionStep(kind: .work, place: place, set: set, side: side, seconds: oneSide))
-                }
+            for (number, side) in (item.sides == 2 ? [Side.left, .right] : [nil]).enumerated() {
+                if number > 0 { steps.append(SessionStep(kind: .sideSwitch, place: place, set: now.set, side: side, seconds: clock.sideSwitchSeconds)) }
+                steps.append(SessionStep(kind: .work, place: place, set: now.set, side: side, seconds: oneSide))
             }
         }
         return steps

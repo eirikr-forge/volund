@@ -54,6 +54,8 @@ public struct HomeToday: Hashable, Sendable {
     public let action: String
     /// Today is a training day whose session is still to be done. Only then is starting it the main thing on the screen.
     public let isOpen: Bool
+    /// No training is planned today, and none was done.
+    public var isRestDay: Bool { week[today] == .rest }
     /// This week, Monday to Sunday.
     public let week: [Weekday: BladeState]
     private let today: Weekday

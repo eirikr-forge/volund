@@ -21,6 +21,8 @@ struct PlayerFace: Hashable {
     var isUpright: Bool
     /// "Undo skip", for a few seconds after it.
     var undo: String?
+    /// "Push-Up: how was it?", in the rest after its last set.
+    var question: EffortQuestion?
 
     init(_ run: SessionRun, engine: Engine, isUpright: Bool, undo: Undo? = nil) {
         words = PlayerWords(run, engine: engine)
@@ -30,6 +32,7 @@ struct PlayerFace: Hashable {
         mayAddRest = run.mayAddRest
         self.isUpright = isUpright
         self.undo = undo?.words
+        question = EffortQuestion(run, engine: engine)
         if isRound { self.isUpright = false }
     }
 }
@@ -283,6 +286,12 @@ final class SessionPlayer: NSObject {
     func addRest() {
         HapticPlayer.shared.play(.tap)
         change { $0.addRest() }
+    }
+
+    /// How hard the exercise was that has just ended. It is asked once and may stay unanswered.
+    func tell(_ effort: Effort) {
+        HapticPlayer.shared.play(.tap)
+        change { $0.tell(effort) }
     }
 
     /// Back to the moment before the last skip or swap, with everything that was done.

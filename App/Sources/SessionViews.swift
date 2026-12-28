@@ -52,6 +52,7 @@ private struct SessionRow: View {
             Text([row.dose, row.tempo].filter { !$0.isEmpty }.joined(separator: " · "))
                 .role(.small, .actionText)
                 .accessibilityLabel([row.spokenDose, row.tempo].filter { !$0.isEmpty }.joined(separator: ", "))
+            if let partner = row.partner { Text(partner).role(.small, .textQuiet) }
             if let swap = row.swap { Text(swap).role(.small, .steel) }
             ForEach(row.reasons, id: \.self) { Text($0).role(.small, .textQuiet) }
             if showsLoads, !row.loads.isEmpty { Text("Loads: " + row.loads.joined(separator: ", ")).role(.small, .steel) }

@@ -59,6 +59,8 @@ private struct WaysList: View {
                     ForgedRow(symbol: "flag.checkered", title: "Programs", detail: ways.programs) { model.waysPage = .programs }
                     if let rope = ways.rope { ForgedRow(symbol: "stopwatch.fill", title: "Rope tests", detail: rope) { model.waysPage = .rope } }
                 }
+                heading("Quiet")
+                ForgedRow(symbol: "wind", title: "Calm", detail: "A verse, then slow breathing. 3 or 5 minutes") { model.openCalm() }
                 if !ways.waiting.isEmpty {
                     heading("Not today")
                     ChoiceList { ForEach(ways.waiting) { LockedTest(title: $0.title, reason: $0.reason) } }

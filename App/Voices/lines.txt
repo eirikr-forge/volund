@@ -1046,3 +1046,13 @@ next-wall-sit	Next: Wall Sit.
 back-flat-on-the-wall	Back flat on the wall.
 press-through-your-whole-foot	Press through your whole foot.
 keep-your-knees-in-line-with-your-toes	Keep your knees in line with your toes.
+verse-genesis-2-7	And the LORD God formed man of the dust of the ground, and breathed into his nostrils the breath of life; and man became a living soul.	And the Lord God formed man of the dust of the ground, and breathed into his nostrils the breath of life; and man became a living soul.
+verse-job-33-4	The Spirit of God hath made me, and the breath of the Almighty hath given me life.
+verse-psalm-23-2	He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul.
+verse-psalm-46-10	Be still, and know that I am God.
+verse-psalm-150-6	Let every thing that hath breath praise the LORD. Praise ye the LORD.	Let every thing that hath breath praise the Lord. Praise ye the Lord.
+verse-isaiah-26-3	Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee.
+verse-isaiah-40-31	But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.	But they that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.
+verse-matthew-11-28	Come unto me, all ye that labour and are heavy laden, and I will give you rest.
+verse-john-14-27	Peace I leave with you, my peace I give unto you.
+verse-philippians-4-7	And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus.

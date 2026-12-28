@@ -25,6 +25,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testWide() throws { try check("player-wide", isPlayer: true) }
     @MainActor func testNext() throws { try check("player-next", isPlayer: true) }
     @MainActor func testRest() throws { try check("player-rest", isPlayer: true) }
+    @MainActor func testEffort() throws { try check("player-effort", isPlayer: true) }
     @MainActor func testInterval() throws { try check("player-interval", isPlayer: true) }
     @MainActor func testHeld() throws { try check("player-held", isPlayer: true) }
     @MainActor func testSwap() throws { try check("player-held", sheet: true, isPlayer: true) }
@@ -34,6 +35,9 @@ final class ScreenTests: XCTestCase {
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
+    @MainActor func testCalm() throws { try check("calm") }
+    @MainActor func testCalmVerse() throws { try check("calm", isAlwaysDark: true, more: ["-calm", "8"]) }
+    @MainActor func testCalmBreath() throws { try check("calm", isAlwaysDark: true, more: ["-calm", "64"]) }
     @MainActor func testProgress() throws { try check("progress") }
     @MainActor func testProgressWithAnOpenGate() throws { try check("progress-open") }
     @MainActor func testLockedExercises() throws { try check("progress", more: ["-locks"], pages: 4) }

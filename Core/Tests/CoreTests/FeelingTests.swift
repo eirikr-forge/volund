@@ -12,10 +12,10 @@ import Testing
     ]
 
     /// `count` sessions, one each day, all done as asked. The answers go to the sessions from the first one on.
-    private func trained(_ regions: [InjuryRegion], _ count: Int, seed: UInt64) -> TrainingRecord {
+    private func trained(_ regions: [InjuryRegion], _ count: Int, seed: UInt64, every days: Int = 1) -> TrainingRecord {
         var record = Fixture.record(regions)
         for day in 0..<count {
-            let request = Fixture.request(.standard, day: Double(day), checkIn: Fixture.checkIn(regions, 0), seed: seed &* 97 &+ UInt64(day))
+            let request = Fixture.request(.standard, day: Double(day * days), checkIn: Fixture.checkIn(regions, 0), seed: seed &* 97 &+ UInt64(day))
             let made = engine.makeSession(for: record, request: request)
             record.plan = made.plan
             record.sessions.append(Fixture.done(made.session))
@@ -119,7 +119,8 @@ import Testing
 
     /// Over many sessions the rotating exercises of the good sessions do come up more often, and the others do not vanish.
     @Test func likedExercisesComeUpMoreOften() throws {
-        var record = trained([], 6, seed: 9)
+        // Every other day: with training every day, most muscles have had enough for the week.
+        var record = trained([], 6, seed: 9, every: 2)
         var liked = 0, disliked = 0, others = Set<String>()
         func rotated(_ range: Range<Int>) -> Set<String> { record.sessions[range].reduce(into: []) { $0.formUnion($1.accessoryIDs) } }
         // Those of the last three sessions rest, whatever anyone thinks of them.
@@ -128,7 +129,7 @@ import Testing
         func count(_ feeling: Feeling) -> Int {
             for index in 0..<3 { record.sessions[index].feeling = feeling }
             return (1...150).reduce(0) { sum, seed in
-                let made = next(record, day: 7, seed: UInt64(seed)).session.accessoryIDs
+                let made = next(record, day: 12, seed: UInt64(seed)).session.accessoryIDs
                 others.formUnion(made)
                 return sum + made.intersection(first).count
             }

@@ -445,6 +445,8 @@ public enum Haptic: CaseIterable, Sendable {
     case strike
     /// Not possible now.
     case blocked
+    /// The turns of a slow breath, told apart with closed eyes: one soft tap for in, two for out.
+    case breathIn, breathOut
 
     public struct Pulse: Hashable, Sendable {
         /// Seconds from the start.
@@ -460,6 +462,8 @@ public enum Haptic: CaseIterable, Sendable {
         // The hammer, and the ring of the anvil after it.
         case .strike: [Pulse(at: 0, strength: 1, sharpness: 0.35), Pulse(at: 0.12, strength: 0.5, sharpness: 0.9), Pulse(at: 0.2, strength: 0.25, sharpness: 1)]
         case .blocked: [Pulse(at: 0, strength: 0.6, sharpness: 0.1), Pulse(at: 0.1, strength: 0.6, sharpness: 0.1)]
+        case .breathIn: [Pulse(at: 0, strength: 0.5, sharpness: 0.2)]
+        case .breathOut: [Pulse(at: 0, strength: 0.4, sharpness: 0.1), Pulse(at: 0.18, strength: 0.3, sharpness: 0.1)]
         }
     }
 }

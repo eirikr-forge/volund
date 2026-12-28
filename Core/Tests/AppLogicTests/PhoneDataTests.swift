@@ -67,7 +67,8 @@ import Testing
         #expect(running == 3 && values > 3000)
     }
 
-    /// The same streak, the same locks and the same next session as that version gave.
+    /// The same streak and the same locks as that version gave. The next session is built by the rules of today, on the core and the
+    /// doses that person had earned.
     @Test func theAppGoesOnExactlyWhereItWas() throws {
         for (number, phone) in try Self.phones().enumerated() {
             let record = try #require(try Storage.load(phone.stored()).state?.record)
@@ -76,7 +77,13 @@ import Testing
             #expect([streak.current, streak.longest, streak.graceLeft] == phone.streak, "\(number)")
             #expect(Setup.engine.locks(for: record, now: now).map(\.exerciseID).sorted() == phone.locked.sorted(), "\(number)")
             let made = SessionStart(for: record).make(for: record, engine: Setup.engine, now: now, timeZone: Setup.utc)
-            #expect(made.session.items.map { "\($0.exerciseID) \($0.dose.sets)x\($0.dose.amount)" } == phone.next, "\(number)")
+            #expect(!made.session.items.isEmpty && !phone.next.isEmpty)
+            let plan = try #require(record.plan)
+            #expect(made.plan.startedOn == plan.startedOn, "\(number)")
+            for old in plan.slots {
+                let new = made.plan.slots.first { $0.slot == old.slot }
+                #expect(new?.exerciseID == old.exerciseID && (new?.dose.amount ?? 0) >= old.dose.amount && (new?.dose.sets ?? 0) >= old.dose.sets, "\(number) \(old.slot)")
+            }
         }
     }
 

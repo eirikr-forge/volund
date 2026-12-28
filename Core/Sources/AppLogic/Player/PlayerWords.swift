@@ -67,7 +67,9 @@ public struct PlayerWords: Hashable, Sendable {
             switch step.kind {
             case .getReady: (mode, label, line) = (.getReady, "Get ready", PlayerWords.join(dose, cue))
             case .transition: (mode, label, line, isNew) = (.rest, place, PlayerWords.join(dose, cue), run.changesExercise)
-            case .rest, .roundRest: (mode, label, line, isNew) = (.rest, place, cue, run.changesExercise)
+            case .rest, .roundRest:
+                // The other one of a pair begins in a rest, and its dose is news.
+                (mode, label, line, isNew) = (.rest, place, step.set == 0 && !isInterval ? PlayerWords.join(dose, cue) : cue, run.changesExercise)
             case .sideSwitch: (mode, label, line) = (.switchSides, "Switch sides", cue)
             case .work:
                 (mode, label, line) = (.work, place, cue)

@@ -92,7 +92,7 @@ extension SessionGenerator {
             wanted.slots.removeAll { slot in library[slot.exerciseID].map { !matching($0) } ?? true }
             var usualLeft = min(left, main - usual)
             let before = usualLeft
-            core = coreItems(plan: wanted, used: &used, secondsLeft: &usualLeft, notes: &notes)
+            coreItems(&core, plan: wanted, used: &used, secondsLeft: &usualLeft, notes: &notes)
             fillWithCoreSets(&core, plan: wanted, used: &used, secondsLeft: &usualLeft)
             if isLighterWeek {
                 var none: [WorkItem] = []
@@ -101,7 +101,7 @@ extension SessionGenerator {
             left -= before - usualLeft
         }
         let frame = frame(secondsLeft: left, used: used, random: &random)
-        return ([frame.warmUp] + rounds + [Block(kind: .core, items: core), frame.filler, frame.balance], notes)
+        return ([frame.warmUp] + rounds + [Block(kind: .core, items: pairs.arranged(core)), frame.filler, frame.balance], notes)
     }
 
     // MARK: Rounds

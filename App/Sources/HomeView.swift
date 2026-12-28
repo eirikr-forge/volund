@@ -36,6 +36,7 @@ struct HomeView: View {
                 } else {
                     if let question = question(state) { MainButton(title: question) { model.show(.checkIn) } }
                     QuietButton(title: home.action) { model.start(.today) }.accessibilityIdentifier("train")
+                    if home.isRestDay { QuietButton(title: "Calm") { model.openCalm() } }
                 }
             }
             .onChange(of: phase) { if phase == .active { now = .now } }

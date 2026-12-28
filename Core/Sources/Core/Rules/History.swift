@@ -89,12 +89,11 @@ extension Session {
     /// enough to count.
     func musclesWorked(library: ExerciseLibrary) -> [Muscle: Double] {
         items.reduce(into: [:]) { sets, item in
-            guard let exercise = library[item.exerciseID], exercise.track != .mobility, exercise.pattern != .balance else { return }
+            guard let exercise = library[item.exerciseID] else { return }
             let logged = item.performed.filter { $0.amount > 0 }.count
             let done = Double(completedFully && item.performed.isEmpty ? item.dose.sets : logged)
             guard done > 0 else { return }
-            for muscle in exercise.muscles.primary { sets[muscle, default: 0] += done }
-            for muscle in exercise.muscles.secondary { sets[muscle, default: 0] += done / 2 }
+            for (muscle, share) in exercise.shares { sets[muscle, default: 0] += share * done }
         }
     }
 }

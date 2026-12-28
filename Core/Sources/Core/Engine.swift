@@ -147,8 +147,11 @@ public struct Engine: Sendable {
             exerciseID: exercise.id, track: exercise.track, dose: dose, tempo: exercise.tempo, sides: exercise.sides,
             restSeconds: item.restSeconds, slot: item.slot, isFullDose: false,
             swap: Swap(from: item.exerciseID, to: exercise.id, reason: reason), reasons: [reason], performed: [],
-            contactsPerSet: exercise.hasLandings ? exercise.contacts(perSetOf: dose) : nil)
+            contactsPerSet: exercise.hasLandings ? exercise.contacts(perSetOf: dose) : nil, pairing: item.pairing)
     }
+
+    /// The rests of a block after an exercise in it was replaced.
+    public func settleRests(in block: inout Block) { CorePairs(library: library, clock: clock).settle(&block) }
 
     /// Exercises in a session that today's limits do not allow. Check a stored session with this before starting it:
     /// pain logged since it was made may have changed the limits, and other sessions may have used up the foot contacts.

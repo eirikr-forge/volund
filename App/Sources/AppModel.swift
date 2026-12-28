@@ -8,7 +8,7 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
     enum Screen: Hashable {
-        case onboarding, home, start, player, finish, checkIn, setup, progress, ways, history, restore, workshop, debugSession
+        case onboarding, home, start, player, finish, checkIn, setup, progress, ways, calm, history, restore, workshop, debugSession
         case failed(String)
 
         /// Where the figure is on the screen.
@@ -73,6 +73,16 @@ final class AppModel {
         #endif
         load()
     }
+
+    /// Where Calm was opened from, for the way back.
+    private var beforeCalm = Screen.home
+
+    func openCalm() {
+        beforeCalm = screen == .ways ? .ways : .home
+        show(.calm)
+    }
+
+    func leaveCalm() { show(beforeCalm) }
 
     func show(_ screen: Screen) {
         restored = nil
@@ -442,11 +452,12 @@ private enum FrameLogFile {
             case "ways-race", "player-rope", "count": openRopeForTests(name)
             case let name where name.hasPrefix("ways") || name.hasPrefix("history"): openWaysForTests(name)
             case "setup": screen = .setup
+            case "calm": openCalm()
             case "progress", "progress-open": grow(name, engine)
             case "restore": lay(engine)
             case "workshop": screen = .workshop
             case "debug": screen = .debugSession
-            case "player-work", "player-wide", "player-rest", "player-next", "player-interval", "player-held": stand(name, engine)
+            case "player-work", "player-wide", "player-rest", "player-next", "player-effort", "player-interval", "player-held": stand(name, engine)
             case "finish", "feeling", "morning", "home-done": end(name, engine)
             default: screen = .failed("There is no screen named \(name).")
             }
@@ -517,7 +528,8 @@ private enum FrameLogFile {
                 case "player-wide": run.step.kind == .work && run.elapsed > 3 && !director.isUpright(in: run)
                 // The rest before another exercise.
                 case "player-next": run.step.kind == .transition && run.elapsed > 2
-                case "player-rest": run.step.kind == .rest && run.elapsed > 14
+                case "player-rest": run.step.kind == .rest && run.askedAbout == nil && run.elapsed > 9
+                case "player-effort": run.askedAbout != nil && run.elapsed > 2
                 case "player-interval": run.step.kind == .work && run.session.blocks[run.step.place.block].interval != nil && run.elapsed > 12
                 default: run.step.kind == .work && run.item.dose.unit == .reps && run.step.set == 1 && run.doneNow == 4
                 }

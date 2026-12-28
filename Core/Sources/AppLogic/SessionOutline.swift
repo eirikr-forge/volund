@@ -12,6 +12,8 @@ public struct SessionOutline: Hashable, Sendable {
         public var spokenDose: String
         /// "3 s down, 1 s hold, 1 s up"
         public var tempo: String
+        /// "In turn with Push-Up". Nil when it is done by itself.
+        public var partner: String?
         /// What it replaces and why. Nil when nothing was swapped.
         public var swap: String?
         public var reasons: [String]
@@ -44,19 +46,22 @@ public struct SessionOutline: Hashable, Sendable {
         parts = session.blocks.enumerated().map { index, block in
             Part(
                 id: index, title: SessionOutline.title(of: block, engine.library), minutes: SessionOutline.clock(engine.clock.seconds(block)),
-                rows: block.items.map { item in
+                rows: block.items.indices.map { index in
                     number += 1
-                    return SessionOutline.row(number, item, engine: engine)
+                    let partner = block.items.indices.first { block.isPair(index, $0) }
+                    return SessionOutline.row(
+                        number, block.items[index], partner: partner.flatMap { engine.library[block.items[$0].exerciseID]?.name }, engine: engine)
                 })
         }
     }
 
-    private static func row(_ number: Int, _ item: WorkItem, engine: Engine) -> Row {
+    private static func row(_ number: Int, _ item: WorkItem, partner: String?, engine: Engine) -> Row {
         let exercise = engine.library[item.exerciseID]
         let dose = dose(of: item)
         return Row(
             id: number, name: exercise?.name ?? item.exerciseID, dose: dose.short, spokenDose: dose.spoken,
             tempo: item.dose.unit == .reps ? tempo(item.tempo) : "",
+            partner: partner.map { "In turn with \($0)" },
             swap: item.swap.map { "Instead of \(engine.library[$0.from]?.name ?? $0.from). \($0.reason.text)" },
             reasons: item.reasons.filter { $0 != item.swap?.reason }.map(\.text),
             loads: LoadKind.allCases.compactMap { kind in

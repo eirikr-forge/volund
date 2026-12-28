@@ -12,6 +12,7 @@ let usage = """
       fit-debug rope speed|longest    A rope test, or what still locks it.
       fit-debug program [kind] [...]  What each program offers. With a kind: start it and train --sessions days.
       fit-debug history [options]     Train --sessions sessions, then print days, records and muscles worked.
+      fit-debug dose [options]        Train --sessions sessions, then print the sets of every muscle in any 7 days.
       fit-debug export json|tests|sets [options]  The same, printed as a file.
       fit-debug validate              Check the bundled data and list what each phase allows.
       fit-debug locks [options]       Print every locked exercise and what unlocks it.
@@ -27,6 +28,7 @@ let usage = """
       --usual minutes (of skipping a week)                      --ready (readiness tests passed)
       --area whole|upper|lower|core    --style strength|intervals|bounce|rope|mobility    --quiet
       --intervals steady|even|sprints|ropeRounds                --every days (between sessions, default 2)
+      --days 0,2,4 (of every week, instead of --every)
     """
 
 func fail(_ message: String) -> Never {
@@ -54,6 +56,7 @@ struct Options {
     var choices = WorkoutChoices()
     var hasWarmUp = true
     var every = 2
+    var days: [Int]?
 
     init(_ arguments: [String]) {
         var rest = arguments[...]
@@ -87,6 +90,7 @@ struct Options {
             case "--pain": pain = parsed(Int(value).flatMap { (0...10).contains($0) ? $0 : nil })
             case "--usual": usual = parsed(Int(value).flatMap { (0...10_000).contains($0) ? $0 : nil })
             case "--every": every = parsed(Int(value).flatMap { (1...30).contains($0) ? $0 : nil })
+            case "--days": days = parsed(value.split(separator: ",").map { Int($0) }.reduce(into: Optional([Int]())) { all, day in day.map { all?.append($0) } })
             case "--area": choices.area = parsed(BodyArea(rawValue: value))
             case "--style": choices.style = parsed(WorkoutStyle(rawValue: value))
             case "--intervals": choices.intervals = parsed(IntervalFormat(rawValue: value))
@@ -175,7 +179,8 @@ if options.isReady {
 }
 
 @MainActor func request(_ number: Int) -> SessionRequest {
-    let date = start.addingTimeInterval(Double((number - 1) * options.every) * 86_400)
+    let offset = options.days.map { days in (number - 1) / days.count * 7 + days[(number - 1) % days.count] } ?? (number - 1) * options.every
+    let date = start.addingTimeInterval(Double(offset) * 86_400)
     let checkIn = CheckIn(painByRegion: Dictionary(uniqueKeysWithValues: injuries.map { ($0.joint, options.pain) }))
     return SessionRequest(
         length: options.minutes, style: options.style, date: date, timeZone: timeZone, preCheckIn: checkIn,
@@ -313,6 +318,30 @@ case "history":
     for (muscle, sets) in engine.musclesWorked(for: record, today: today).sorted(by: { ($1.value, $0.key.rawValue) < ($0.value, $1.key.rawValue) }) {
         print("  \(muscle.rawValue): \(sets)")
     }
+    exit(isSafe ? 0 : 1)
+
+case "dose":
+    let isSafe = train({ engine.makeSession(for: record, request: $0) }, show: false)
+    let muscles: [Muscle] = [.chest, .back, .quads, .hamstrings, .glutes, .calves, .shoulders, .shins, .abs]
+    // The fourth week of every block is planned to be lighter, so it is shown apart.
+    let first = record.sessions[0].day
+    var usual: [Muscle: [Double]] = [:]
+    var lighter: [Muscle: [Double]] = [:]
+    for offset in 6...(record.sessions.last!.day - first) {
+        let window = record.sessions.filter { (offset - 6...offset).contains($0.day - first) }
+        guard window.count >= 3 else { continue }
+        let sets = window.reduce(into: [Muscle: Double]()) { $0.merge(engine.musclesWorked(in: $1)) { $0 + $1 } }
+        let hasLighter = window.contains { ($0.day - first) % 28 >= 21 }
+        for muscle in muscles {
+            if hasLighter { lighter[muscle, default: []].append(sets[muscle] ?? 0) } else { usual[muscle, default: []].append(sets[muscle] ?? 0) }
+        }
+    }
+    func line(_ values: [Double]?) -> String {
+        guard let values = values?.sorted(), let least = values.first, let most = values.last else { return "-" }
+        return "\(least) / \(values[values.count / 2]) / \(most)"
+    }
+    print("Sets in any 7 days with 3 sessions or more: least / middle / most. Then the same for the lighter week.")
+    for muscle in muscles { print("  \(muscle.rawValue): \(line(usual[muscle]))   (\(line(lighter[muscle])))") }
     exit(isSafe ? 0 : 1)
 
 case "export":

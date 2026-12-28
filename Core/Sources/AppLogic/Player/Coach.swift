@@ -99,7 +99,10 @@ public struct Coach: Sendable {
             let station = stations > 1 && step.seconds >= 15 ? Phrase.station(step.place.item + 1, of: stations) : nil
             return [step.kind == .rest ? nil : Phrase.round(timing.round, of: timing.rounds), station, name].compactMap { $0 }
         }
-        guard step.set == 0 else { return [Phrase.set(step.set + 1, of: item.dose.sets)] }
+        guard step.set == 0 else {
+            // In a pair the other exercise was in between, so the name comes first.
+            return (item.pairing == nil ? [] : [name]) + [Phrase.set(step.set + 1, of: item.dose.sets)]
+        }
         if run.session.blocks[step.place.block].kind == .ropeTest {
             // The dose is only where the app would stop it. A speed test is told by its time.
             return [name] + (run.session.door == .ropeTest(kind: .speed) ? [Phrase.dose(Int(RopeRun.speedSeconds), .seconds)] : [])

@@ -19,8 +19,16 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 0) {
                     PlayerHead(face: face)
-                    stage.overlay(alignment: .bottomLeading) { if let undo = face.undo { UndoButton(title: undo) { player.takeBack() } } }
-                        .animated(.settle, value: face.undo)
+                    stage.overlay(alignment: .bottomLeading) {
+                        // One at a time: a skip or a swap is taken back within seconds, or not at all.
+                        if let undo = face.undo {
+                            UndoButton(title: undo) { player.takeBack() }
+                        } else if let question = face.question {
+                            EffortButtons(question: question) { player.tell($0) }
+                        }
+                    }
+                    .animated(.settle, value: face.undo)
+                    .animated(.settle, value: face.question)
                     PlayerWordsView(face: face, isVoiceOff: player.isVoiceOff) {
                         touchable
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { player.beside = $0 }
@@ -283,6 +291,44 @@ private struct UndoButton: View {
         .buttonStyle(PressedStyle())
         .padding(.horizontal, Spacing.regular)
         .transition(.opacity)
+    }
+}
+
+/// One question with three answers, over the floor of the figure, for as long as the rest lasts. No answer is fine as well.
+private struct EffortButtons: View {
+    let question: EffortQuestion
+    let tell: (Effort) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text(question.title).role(.bodyStrong).lineLimit(1).minimumScaleFactor(0.5)
+            HStack(spacing: Spacing.small) {
+                ForEach(Effort.allCases, id: \.self) { effort in
+                    let isChosen = effort == question.answer
+                    Button { tell(effort) } label: {
+                        Text(effort.title)
+                            .role(.action, isChosen ? .onAction : .actionText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(isChosen ? ColorToken.action.color : ColorToken.raised.color, in: .capsule)
+                            .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(PressedStyle())
+                    .accessibilityHint(effort.meaning)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+        }
+        .padding(Spacing.medium)
+        // The words must be readable over the figure.
+        .background(ColorToken.ground.color.opacity(0.92), in: .rect(cornerRadius: Radius.card))
+        .padding(.horizontal, Spacing.regular)
+        .transition(.opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(question.title)
+        .accessibilityIdentifier("effort")
     }
 }
 

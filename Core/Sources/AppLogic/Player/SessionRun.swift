@@ -291,9 +291,46 @@ public struct SessionRun: Codable, Hashable, Sendable {
         hasSkipped = hasSkipped || step.kind.isWork == false || steps[(index + 1)...].contains { $0.place == place && $0.kind.isWork }
         countIn = 0
         guard let next = steps.indices.first(where: { $0 > index && steps[$0].place != place }) else { return finish() }
+        // How long the other one of a pair has rested by now.
+        let partner = steps[next].place
+        let rested = steps[..<index].lastIndex { $0.kind.isWork && $0.place == partner }
+            .map { last in steps[(last + 1)..<index].reduce(elapsed) { $0 + $1.seconds } }
         index = next
         elapsed = 0
         addedRest = nil
+        // In a pair the other one goes on without it.
+        steps = steps.enumerated().filter { $0.offset < next || $0.element.place != place }.map(\.element)
+        if step.kind == .rest, let rested, let pairing = item.pairing {
+            steps[index].seconds = max(step.seconds, (pairing.restAlone - rested).rounded(.up))
+        }
+        stretchRests()
+    }
+
+    /// An exercise that lost its partner has nobody to rest behind, so it rests by itself between its sets.
+    private mutating func stretchRests() {
+        for number in steps.indices where number > index && steps[number].kind == .rest {
+            guard let last = steps[..<number].last(where: \.kind.isWork), last.place == steps[number].place,
+                let pairing = item(at: last.place).pairing
+            else { continue }
+            steps[number].seconds = max(steps[number].seconds, pairing.restAlone)
+        }
+    }
+
+    // MARK: How hard it was
+
+    /// The core exercise whose last set is just over. Until the next work starts, one tap can tell how hard it was.
+    public var askedAbout: ItemPlace? {
+        guard !isFinished, !step.kind.isWork, step.kind != .sideSwitch, let place = steps[..<index].last(where: \.kind.isWork)?.place,
+            session.blocks[place.block].interval == nil, item(at: place).slot != nil, !item(at: place).performed.isEmpty,
+            !steps[index...].contains(where: { $0.kind.isWork && $0.place == place })
+        else { return nil }
+        return place
+    }
+
+    /// Writes the answer down. Another tap changes it, as long as the question is there.
+    public mutating func tell(_ effort: Effort) {
+        guard let place = askedAbout else { return }
+        session.blocks[place.block].items[place.item].effort = effort
     }
 
     /// Ends the session here. Everything done so far is kept.
@@ -318,7 +355,13 @@ public struct SessionRun: Codable, Hashable, Sendable {
         let place = step.place
         let old = changed.item(at: place)
         let inIntervals = session.blocks[place.block].interval != nil
-        var start: (place: ItemPlace, set: Int) = (place, 0)
+        // The sets that are still to come. One in progress goes with the exercise it belongs to.
+        let ahead = steps[index...].filter(\.kind.isWork).reduce(into: [SessionScript.SetPlace]()) { sets, step in
+            let next = SessionScript.SetPlace(place: step.place, set: step.set)
+            if sets.last != next { sets.append(next) }
+        }
+        var others = ahead.filter { $0.place != place }
+        let order: [SessionScript.SetPlace]
 
         if inIntervals {
             // The same station in every round that is still to come.
@@ -329,25 +372,42 @@ public struct SessionRun: Codable, Hashable, Sendable {
                     changed.session.blocks[block].items[item] = engine.replacement(for: station, with: exercise, setsLeft: 1, inIntervals: true)
                 }
             }
-            if !old.performed.isEmpty {
-                guard let next = changed.steps[index...].first(where: { $0.place > place })?.place else { return false }
-                start = (next, 0)
-            }
-        } else if old.performed.isEmpty, old.countedContacts == nil {
-            changed.session.blocks[place.block].items[place.item] = engine.replacement(for: old, with: exercise, setsLeft: old.dose.sets, inIntervals: false)
+            order = old.performed.isEmpty ? ahead : others
         } else {
-            // What was done of the old one stands as it was done, and asks for nothing more.
-            let left = max(1, old.dose.sets - old.performed.count)
-            changed.session.blocks[place.block].items[place.item].dose.sets = max(1, old.performed.count)
-            changed.session.blocks[place.block].items[place.item].isFullDose = false
-            changed.session.blocks[place.block].items.insert(
-                engine.replacement(for: old, with: exercise, setsLeft: left, inIntervals: false), at: place.item + 1)
-            start = (ItemPlace(block: place.block, item: place.item + 1), 0)
+            var new = place
+            if old.performed.isEmpty, old.countedContacts == nil {
+                changed.session.blocks[place.block].items[place.item] = engine.replacement(for: old, with: exercise, setsLeft: old.dose.sets, inIntervals: false)
+            } else {
+                // What was done of the old one stands as it was done, and asks for nothing more. The new one takes its place in
+                // the pair, and stands behind both, so nothing that is done already moves.
+                let left = max(1, old.dose.sets - old.performed.count)
+                let items = session.blocks[place.block].items
+                new.item = (items.indices.last { $0 == place.item || session.blocks[place.block].isPair(place.item, $0) } ?? place.item) + 1
+                changed.session.blocks[place.block].items[place.item].dose.sets = max(1, old.performed.count)
+                changed.session.blocks[place.block].items[place.item].isFullDose = false
+                changed.session.blocks[place.block].items[place.item].pairing = nil
+                changed.session.blocks[place.block].items.insert(
+                    engine.replacement(for: old, with: exercise, setsLeft: left, inIntervals: false), at: new.item)
+                for index in others.indices where others[index].place.block == new.block && others[index].place.item >= new.item {
+                    others[index].place.item += 1
+                }
+            }
+            engine.settleRests(in: &changed.session.blocks[place.block])
+            // It is its turn now, and in a pair the other one follows.
+            let block = changed.session.blocks[new.block]
+            let partner = others.filter { $0.place.block == new.block && block.isPair(new.item, $0.place.item) }
+            var turns: [SessionScript.SetPlace] = []
+            for turn in 0..<max(block.items[new.item].dose.sets, partner.count) {
+                if turn < block.items[new.item].dose.sets { turns.append(SessionScript.SetPlace(place: new, set: turn)) }
+                if turn < partner.count { turns.append(partner[turn]) }
+            }
+            order = turns + others.filter { !partner.contains($0) }
         }
+        guard !order.isEmpty else { return false }
         // The last line of defence, as for every session.
         guard engine.violations(in: changed.session, for: record, today: session.preCheckIn, now: now).isEmpty else { return false }
 
-        changed.steps = Array(steps[..<index]) + SessionScript.steps(for: changed.session, clock: engine.clock, from: start)
+        changed.steps = Array(steps[..<index]) + SessionScript.steps(for: order, in: changed.session, clock: engine.clock, isUnderWay: true)
         guard changed.steps.indices.contains(index) else { return false }
         changed.elapsed = 0
         changed.countIn = 0
@@ -367,6 +427,7 @@ public struct SessionRun: Codable, Hashable, Sendable {
         guard !places.isEmpty else { return }
         hasSkipped = true
         steps = steps.enumerated().filter { $0.offset <= index || !places.contains($0.element.place) }.map(\.element)
+        stretchRests()
     }
 
     // MARK: Stops

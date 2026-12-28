@@ -13,6 +13,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var isSoundOff: Bool?
     /// Who coaches. Nil in data from before there was a choice: the first one.
     public var coach: CoachVoice?
+    /// Nil until Calm was opened once.
+    public var calm: CalmSettings?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder

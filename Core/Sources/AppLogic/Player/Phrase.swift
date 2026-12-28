@@ -115,6 +115,7 @@ public enum Phrase {
             for (one, next) in zip(steps, steps.dropFirst()) where next - one > 1 { lines += [dose(one + 1, unit), dose(next - 1, unit)] }
         }
         for exercise in library.exercises { lines += [first(exercise), next(exercise)] + exercise.cues }
+        lines += Verse.all.map(\.text)
         var known: Set<String> = []
         return lines.filter { known.insert($0).inserted }
     }
@@ -124,6 +125,8 @@ public enum Phrase {
     /// The name of a line's recording, without its ending. It follows from the words alone, so a line that is changed asks for a new
     /// recording and never plays an old one.
     public static func key(_ line: String) -> String {
+        // A verse is long and never changes, so it is called by its place.
+        if let verse = Verse.all.first(where: { $0.text == line }) { return "verse-\(verse.id)" }
         let plain = line.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? Character($0) : "-" }
         return String(plain).split(separator: "-").joined(separator: "-")
     }
@@ -139,6 +142,8 @@ public enum Phrase {
             }
         }
         text.removeLast()
+        // Capitals would be read letter by letter.
+        text = text.replacingOccurrences(of: "LORD", with: "Lord")
         if Int(line) != nil { text += "." }
         return text.prefix(1).uppercased() + text.dropFirst()
     }
