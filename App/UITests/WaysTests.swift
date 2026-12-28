@@ -55,7 +55,7 @@ final class WaysTests: XCTestCase {
         press("Change Before work", in: app)
         XCTAssertTrue(app.buttons["Save and start"].waitForExistence(timeout: 10))
         press("Delete this workout", in: app)
-        press("Delete", in: app)
+        confirm("Delete", in: app)
         XCTAssertTrue(app.staticTexts["More ways to train"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Change Before work"].exists)
     }
@@ -69,7 +69,7 @@ final class WaysTests: XCTestCase {
         press("Go on with it", in: app)
         XCTAssertTrue(app.buttons["Pause the program"].waitForExistence(timeout: 10))
         press("Leave the program", in: app)
-        press("Leave it", in: app)
+        confirm("Leave it", in: app)
         XCTAssertTrue(app.buttons["Start “Strong knees”"].waitForExistence(timeout: 10), "it cannot be started again")
     }
 
@@ -150,15 +150,25 @@ final class WaysTests: XCTestCase {
         XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
     }
 
-    /// Moves the page only when the button is not in sight.
+    /// Answers the iPhone's own question, which lies over the page.
+    @MainActor private func confirm(_ name: String, in app: XCUIApplication) {
+        let button = app.buttons[name].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(name) is missing")
+        button.tap()
+        taps += 1
+    }
+
+    /// Moves the page only when the button is not in sight. The iPhone's own word on that will not do:
+    /// iOS 27 also calls a row pressable that lies wholly behind the foot, where the touch lands on the foot.
     @MainActor private func press(_ name: String, in app: XCUIApplication) {
         let button = app.buttons[name].firstMatch
-        let foot = app.descendants(matching: .any)["foot"].firstMatch
+        let feet = app.descendants(matching: .any).matching(identifier: "foot")
         for _ in 0..<10 {
-            if button.waitForExistence(timeout: 3), !foot.exists || button.frame.midY < foot.frame.minY || foot.buttons[name].exists || button.isHittable { break }
+            if button.waitForExistence(timeout: 3), !feet.firstMatch.exists || button.frame.midY < feet.firstMatch.frame.minY || feet.buttons[name].exists { break }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.35)))
             Thread.sleep(forTimeInterval: 0.7)
         }
+        if !button.exists { keep(app, as: "missing") }
         XCTAssertTrue(button.exists, "\(name) is missing")
         button.tap()
         taps += 1
