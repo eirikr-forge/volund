@@ -77,6 +77,37 @@ final class ScreenTests: XCTestCase {
         }
     }
 
+    /// The figure in every skin, standing and lying, as pictures to look at.
+    @MainActor func testSkins() {
+        continueAfterFailure = true
+        for skin in ["man", "woman", "steel", "bronze", "obsidian", "carbon"] {
+            for screen in ["player-work", "player-wide"] {
+                let app = open(screen, sheet: false, topic: nil, more: ["-skin", skin], largeText: false)
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                Thread.sleep(forTimeInterval: 7)
+                keep(app.screenshot(), as: "skin-\(skin)-\(screen)-dark")
+            }
+        }
+        // The painted sheet the other way up. Should this one look right, the app has it wrong.
+        let app = open("player-work", sheet: false, topic: nil, more: ["-map-from-top", "1"], largeText: false)
+        XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 7)
+        keep(app.screenshot(), as: "skin-upside-down-dark")
+    }
+
+    /// Another figure is chosen by touching its picture, and it stays chosen.
+    @MainActor func testChoosingASkin() {
+        continueAfterFailure = false
+        let app = open("setup", sheet: false, topic: "look", more: [], largeText: false)
+        for name in ["Bronze", "Obsidian", "Woman"] {
+            let card = app.buttons[name].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 20), "\(name) is missing")
+            for _ in 0..<6 where !card.isHittable { app.swipeUp() }
+            card.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", name)).firstMatch.waitForExistence(timeout: 10), "\(name) is not chosen")
+        }
+    }
+
     @MainActor private func open(_ screen: String, sheet: Bool, topic: String?, more: [String], largeText: Bool) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-still", "-screen", screen] + (sheet ? ["-sheet"] : []) + (topic.map { ["-topic", $0] } ?? []) + more

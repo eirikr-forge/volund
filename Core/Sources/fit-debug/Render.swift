@@ -11,6 +11,8 @@ enum Render {
         let width: Int
         let height: Int
         var pixels: [SIMD3<Float>]
+        /// How much of each spot the figure covers. Only for a picture without a room.
+        var cover: [Float] = []
 
         init(_ width: Int, _ height: Int, _ color: SIMD3<Float>) { (self.width, self.height, pixels) = (width, height, Array(repeating: color, count: width * height)) }
 
@@ -26,28 +28,8 @@ enum Render {
         }
     }
 
-    nonisolated(unsafe) private static var meshes: [String: Mesh] = [:]
-    private static func mesh(_ part: Part, _ isFist: Bool) -> Mesh {
-        let key = "\(part)\(isFist)"
-        if let mesh = meshes[key] { return mesh }
-        let mesh = Armour.mesh(part, isFist: isFist)
-        meshes[key] = mesh
-        return mesh
-    }
-
-    static func color(_ zone: Zone, _ working: Set<Muscle>, _ helping: Set<Muscle>) -> SIMD3<Float> {
-        let plate = StageColor.plate.color(in: theme)
-        return switch zone {
-        case .plate: plate.linear
-        case .bearing: StageColor.bearing.color(in: theme).linear
-        case .seam: StageColor.seam.color(in: theme).linear
-        case .visor: StageColor.visor.color(in: theme).linear
-        case .muscle(let muscle): plate.mixed(with: StageColor.hot.color(in: theme), working.contains(muscle) ? 1 : helping.contains(muscle) ? 0.35 : 0).linear
-        }
-    }
-
     /// `angle` in degrees round the figure: 0 from the front, 90 from its left.
-    static func draw(_ pose: Pose, fists: Both<Bool>, size: Int, angle: Double, centre: Vec, reach: Double, working: Set<Muscle>, helping: Set<Muscle>) -> Picture {
+    static func draw(_ pose: Pose, fists: Both<Bool>, size: Int, angle: Double, centre: Vec, reach: Double, paint: Paint, isBare: Bool = false) -> Picture {
         let scale = 2
         let side = size * scale
         var colors = Array(repeating: ColorToken.ground.color(.dark, in: theme).linear, count: side * side)
@@ -62,15 +44,81 @@ enum Render {
             let far = -d.dot(toEye)
             return SIMD3(Float(Double(side) / 2 + d.dot(right) / far * zoom), Float(Double(side) / 2 - d.dot(above) / far * zoom), Float(far))
         }
-        let key = (above * 0.8 + right * 0.5 + toEye * 0.6).unit()
-        let rim = (above * 0.5 - right * 0.9 - toEye * 0.35).unit()
+        // The four lamps of the stage, which turn with the camera, and what the metal mirrors of the room.
+        let round = Rotation(angle, about: .up)
+        func lamp(_ color: StageColor, _ strength: Float, _ place: Vec) -> (way: Vec, light: SIMD3<Float>) { (round(place).unit(), color.color(in: theme).linear * strength) }
+        let lamps = [lamp(.roofLight, 2.6, Vec(1.0, 1.7, 1.4)), lamp(.fireLight, 2.2, Vec(-1.8, 1.1, -1.0)), lamp(.windowLight, 0.9, Vec(1.6, 0.5, -1.4)), lamp(.roofLight, 0.7, Vec(-0.5, 0.35, 2.0))]
+        let (roof, dark) = (StageColor.mirrorRoof.color(in: theme).linear, StageColor.mirrorFloor.color(in: theme).linear)
+        let (overhead, fire, window) = (round(Vec(0.3, 1, 0.55)).unit(), round(Vec(-1, 0.25, -0.2)).unit(), round(Vec(1, 0.3, -0.35)).unit())
 
-        func shade(_ base: SIMD3<Float>, _ normal: Vec, _ gloss: Float) -> SIMD3<Float> {
-            let light = Float(max(0, normal.dot(key))) * 0.95 + Float(max(0, normal.dot(rim))) * 0.55 + 0.16 + Float(normal.y) * 0.06
-            let shine = Float(pow(max(0, normal.dot((key + toEye).unit())), 28)) * gloss
-            return base * light + SIMD3(repeating: shine)
+        func mirrored(_ way: Vec) -> SIMD3<Float> {
+            var seen = dark + (roof - dark) * Float(0.5 + 0.5 * way.y)
+            func glow(_ place: Vec, _ width: Double, _ color: StageColor, _ strength: Float) { seen += color.color(in: theme).linear * (strength * Float(exp((way.dot(place) - 1) * width))) }
+            glow(overhead, 9, .mirrorLamp, 1.0)
+            glow(fire, 12, .mirrorFire, 0.8)
+            glow(window, 14, .mirrorWindow, 0.8)
+            return seen
         }
-        func triangle(_ a: Vec, _ b: Vec, _ c: Vec, _ na: Vec, _ nb: Vec, _ nc: Vec, _ base: SIMD3<Float>, gloss: Float, isGlass: Bool = false) {
+
+        // What the strongest lamp sees first; everything behind it lies in shadow.
+        let (grid, spread) = (520, reach * 1.5)
+        var lit = Array(repeating: -Double.infinity, count: grid * grid)
+        let sun = lamps[0].way
+        let sunRight = Vec.up.cross(sun).unit(), sunAbove = sun.cross(sunRight)
+        func onGrid(_ p: Vec) -> (x: Double, y: Double, z: Double) {
+            let d = p - centre
+            return ((d.dot(sunRight) / spread + 1) / 2 * Double(grid), (d.dot(sunAbove) / spread + 1) / 2 * Double(grid), d.dot(sun))
+        }
+        func cast(_ a: Vec, _ b: Vec, _ c: Vec) {
+            let (p, q, r) = (onGrid(a), onGrid(b), onGrid(c))
+            let area = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+            let (left, right) = (max(0, Int(min(p.x, q.x, r.x))), min(grid - 1, Int(max(p.x, q.x, r.x)) + 1))
+            let (top, bottom) = (max(0, Int(min(p.y, q.y, r.y))), min(grid - 1, Int(max(p.y, q.y, r.y)) + 1))
+            guard abs(area) > 1e-9, left <= right, top <= bottom else { return }
+            for y in top...bottom {
+                for x in left...right {
+                    let (fx, fy) = (Double(x) + 0.5, Double(y) + 0.5)
+                    let u = ((q.x - fx) * (r.y - fy) - (q.y - fy) * (r.x - fx)) / area, v = ((r.x - fx) * (p.y - fy) - (r.y - fy) * (p.x - fx)) / area
+                    guard u >= -0.01, v >= -0.01, u + v <= 1.01, y < grid, x < grid else { continue }
+                    lit[y * grid + x] = max(lit[y * grid + x], u * p.z + v * q.z + (1 - u - v) * r.z)
+                }
+            }
+        }
+        func sunny(_ p: Vec) -> Float {
+            let place = onGrid(p)
+            var open: Float = 0
+            for dy in -1...1 { for dx in -1...1 {
+                let (x, y) = (Int(place.x + Double(dx) * 1.3), Int(place.y + Double(dy) * 1.3))
+                if x < 0 || y < 0 || x >= grid || y >= grid || lit[y * grid + x] < place.z + 0.016 { open += 1.0 / 9 }
+            } }
+            return open
+        }
+
+        /// Light on a surface, the usual way: a dull share, a sheen for each lamp, and the room in the mirror.
+        func shade(_ base: SIMD3<Float>, _ normal: Vec, _ p: Vec, metal: Float, rough: Float, isFloor: Bool) -> SIMD3<Float> {
+            if isFloor { return base * (0.35 + 0.65 * sunny(p)) }
+            let toEye = (eye - p).unit()
+            let facing = max(0.02, normal.dot(toEye))
+            let mirror = SIMD3<Float>(repeating: 0.04 * (1 - metal)) + base * metal
+            var sum = SIMD3<Float>.zero
+            let a2 = Double(rough * rough * rough * rough)
+            for (index, lamp) in lamps.enumerated() {
+                let toLamp = normal.dot(lamp.way)
+                guard toLamp > 0 else { continue }
+                let half = (lamp.way + toEye).unit()
+                let bright = max(0, normal.dot(half))
+                let narrow = a2 / (.pi * pow(bright * bright * (a2 - 1) + 1, 2))
+                let k = Double(rough + 1) * Double(rough + 1) / 8
+                let hidden = 1 / ((toLamp * (1 - k) + k) * (facing * (1 - k) + k)) / 4
+                let edge = Float(pow(1 - max(0, half.dot(toEye)), 5))
+                let sheen = (mirror + (SIMD3(repeating: 1) - mirror) * edge) * Float(narrow * hidden * .pi)
+                sum += (base * (1 - metal) + sheen) * lamp.light * Float(toLamp / .pi) * (index == 0 ? 0.15 + 0.85 * sunny(p) : 1)
+            }
+            let edge = Float(pow(1 - facing, 5)) * (1 - rough)
+            sum += mirrored(normal * (2 * normal.dot(toEye)) - toEye) * (mirror + SIMD3(repeating: edge)) * 0.9 + mirrored(normal) * base * (1 - metal) * 0.45
+            return sum
+        }
+        func triangle(_ a: Vec, _ b: Vec, _ c: Vec, _ na: Vec, _ nb: Vec, _ nc: Vec, _ ca: SIMD3<Float>, _ cb: SIMD3<Float>, _ cc: SIMD3<Float>, metal: Float = 0.15, rough: Float = 0.6, spots: (SIMD2<Float>, SIMD2<Float>, SIMD2<Float>)? = nil, isFloor: Bool = false, isGlass: Bool = false) {
             let (p, q, r) = (project(a), project(b), project(c))
             let area = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
             guard abs(area) > 1e-6, p.z > 0.05, q.z > 0.05, r.z > 0.05 else { return }
@@ -89,34 +137,47 @@ enum Render {
                     guard z < depth[index] else { continue }
                     depth[index] = z
                     let normal = (na * Double(u) + nb * Double(v) + nc * Double(w)).unit()
-                    colors[index] = shade(base, normal, gloss)
+                    // Seen from the eye, near corners count for more than their share of the picture.
+                    let (ku, kv, kw) = (Double(u / p.z), Double(v / q.z), Double(w / r.z))
+                    let place = (a * ku + b * kv + c * kw) / (ku + kv + kw)
+                    if let spots {
+                        let all = Float(ku + kv + kw)
+                        let spot = (spots.0 * Float(ku) + spots.1 * Float(kv) + spots.2 * Float(kw)) / all
+                        colors[index] = shade(paint.surface(spot), normal, place, metal: Float(paint.skin.metal), rough: rough, isFloor: false) + paint.light(spot)
+                    } else {
+                        colors[index] = shade(ca * u + cb * v + cc * w, normal, place, metal: metal, rough: rough, isFloor: isFloor)
+                    }
                 }
             }
         }
-        func quad(_ a: Vec, _ b: Vec, _ c: Vec, _ d: Vec, _ base: SIMD3<Float>, gloss: Float = 0) {
+        func quad(_ a: Vec, _ b: Vec, _ c: Vec, _ d: Vec, _ base: SIMD3<Float>) {
             let normal = (b - a).cross(c - a).unit()
-            triangle(a, b, c, normal, normal, normal, base, gloss: gloss)
-            triangle(a, c, d, normal, normal, normal, base, gloss: gloss)
+            triangle(a, b, c, normal, normal, normal, base, base, base, isFloor: true)
+            triangle(a, c, d, normal, normal, normal, base, base, base, isFloor: true)
         }
 
+        // The shadow must be known before anything is drawn.
+        var body: [() -> Void] = []
+        for (part, shape) in zip(Part.all, Skin.shapes(of: paint.skin.build, in: pose, fists: fists)) {
+            let isFist = if case .hand(let side) = part { fists[side] } else { false }
+            let piece = Skin.piece(part, isFist ? .closed : .open, of: paint.skin.build)
+            let frame = pose[part]
+            let points = shape.points.map { frame(Vec($0)) }
+            let normals = shape.normals.map { frame.rotation(Vec($0)) }
+            for face in 0..<piece.corners.count / 3 {
+                let (a, b, c) = (Int(piece.corners[face * 3]), Int(piece.corners[face * 3 + 1]), Int(piece.corners[face * 3 + 2]))
+                body.append { triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], .zero, .zero, .zero, rough: Float(paint.skin.rough(piece.zones[a])), spots: (piece.spots[a], piece.spots[b], piece.spots[c])) }
+                cast(points[a], points[b], points[c])
+            }
+        }
+
+        for draw in body { draw() }
         // The floor in squares of 25 cm, so a sliding foot is easy to see.
-        for x in -8..<8 {
+        for x in -8..<8 where !isBare {
             for z in -8..<8 {
                 let (a, b) = (Double(x) * 0.25 + (centre.x * 4).rounded() / 4, Double(z) * 0.25 + (centre.z * 4).rounded() / 4)
                 let base: SIMD3<Float> = ((x + z + 100) % 2 == 0 ? theme.floorLine : theme.floor).linear
                 quad(Vec(a, 0, b), Vec(a, 0, b + 0.25), Vec(a + 0.25, 0, b + 0.25), Vec(a + 0.25, 0, b), base)
-            }
-        }
-        for part in Part.all {
-            let isFist = if case .hand(let side) = part { fists[side] } else { false }
-            let mesh = mesh(part, isFist)
-            let frame = pose[part]
-            let points = mesh.points.map { frame(Vec($0)) }
-            let normals = mesh.normals.map { frame.rotation(Vec($0)) }
-            for face in 0..<mesh.zones.count {
-                let (a, b, c) = (Int(mesh.corners[face * 3]), Int(mesh.corners[face * 3 + 1]), Int(mesh.corners[face * 3 + 2]))
-                let zone = Zone.all[Int(mesh.zones[face])]
-                triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], color(zone, working, helping), gloss: zone == .bearing || zone == .seam ? 0.1 : 0.35)
             }
         }
         for prop in pose.props {
@@ -126,7 +187,8 @@ enum Render {
                 let normals = mesh.normals.map { prop.frame.rotation(Vec($0)) }
                 for face in 0..<mesh.zones.count {
                     let (a, b, c) = (Int(mesh.corners[face * 3]), Int(mesh.corners[face * 3 + 1]), Int(mesh.corners[face * 3 + 2]))
-                    triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], prop.shape == .wall ? base * 3 : base, gloss: 0.1, isGlass: prop.shape == .wall)
+                    let color = prop.shape == .wall ? base * 3 : base
+                    triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], color, color, color, isGlass: prop.shape == .wall)
                 }
             }
         }
@@ -139,7 +201,59 @@ enum Render {
                 picture.pixels[y * size + x] = sum / Float(scale * scale)
             }
         }
+        if isBare {
+            picture.cover = Array(repeating: 0, count: size * size)
+            for y in 0..<side { for x in 0..<side where depth[y * side + x] < .infinity { picture.cover[y / scale * size + x / scale] += 1 / Float(scale * scale) } }
+        }
         return picture
+    }
+
+    /// film ids folder [pictures a second] [size] [angles]: one whole round of each motion, every picture under the last, one file for
+    /// each side. Still pictures do not show stiffness; these are put in motion again outside.
+    static func film(_ words: [String]) -> Never {
+        guard words.count >= 2, let library = try? Engine.bundled().library else { fail("Give the exercises and a folder.") }
+        let (rate, size) = (words.count > 2 ? Double(words[2]) ?? 20 : 20, words.count > 3 ? Int(words[3]) ?? 260 : 260)
+        for id in words[0].split(separator: ",").map(String.init) {
+            guard let exercise = library[id], let motion = Motions[id] else { fail("There is no exercise called \(id).") }
+            let angles = words.count > 4 ? words[4].split(separator: ",").compactMap { Double($0) } : [motion.view.angle, motion.view.other.angle]
+            let count = max(1, Int((Motions.loopSeconds(id, tempo: exercise.tempo) * rate).rounded()))
+            for angle in angles {
+                let framing = Framing(id, tempo: exercise.tempo, angle: angle)
+                let pictures = together(count) { index in
+                    let pose = Motions.stance(id, tempo: exercise.tempo, at: Double(index) / rate)!.solved()
+                    return draw(
+                        pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach, paint: Paint(exercise, done: 1))
+                }
+                var strip = Picture(size, size * count, .zero)
+                for (index, picture) in pictures.enumerated() { strip.paste(picture, x: 0, y: index * size) }
+                do { try strip.data.write(to: URL(fileURLWithPath: words[1] + "/\(id)-\(Int(angle)).ppm")) } catch { fail("\(error)") }
+            }
+        }
+        exit(0)
+    }
+
+    private final class Shelf: @unchecked Sendable {
+        var pictures: [Picture?]
+        let lock = NSLock()
+        init(_ count: Int) { pictures = Array(repeating: nil, count: count) }
+    }
+
+    /// Draws a few at a time, so the computer has room for other work.
+    private static func together(_ count: Int, _ make: @escaping @Sendable (Int) -> Picture) -> [Picture] {
+        _ = Skin.piece(.pelvis)
+        let shelf = Shelf(count)
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 5
+        for index in 0..<count {
+            queue.addOperation {
+                let picture = make(index)
+                shelf.lock.lock()
+                shelf.pictures[index] = picture
+                shelf.lock.unlock()
+            }
+        }
+        queue.waitUntilAllOperationsAreFinished()
+        return shelf.pictures.compactMap { $0 }
     }
 
     /// figure ids folder [moments] [size] [angles]
@@ -163,6 +277,112 @@ enum Render {
         exit(0)
     }
 
+    /// portraits folder: every skin as it stands, for the cards in the setup. Four numbers for each spot, the last one how solid it is.
+    static func portraits(_ words: [String]) -> Never {
+        guard let folder = words.first, let squat = try? Engine.bundled().library["squat"] else { fail("Give a folder.") }
+        let size = 560
+        var stance = Stance.standing
+        stance.breath = 0.4
+        let pose = stance.solved()
+        for skin in FigureSkin.allCases {
+            let picture = draw(pose, fists: Both(false), size: size, angle: 24, centre: Vec(0, 0.905, 0), reach: 0.95, paint: Paint(squat, done: 1, skin: skin), isBare: true)
+            var data = Data("P7\nWIDTH \(size)\nHEIGHT \(size)\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".utf8)
+            let ground = ColorToken.ground.color(.dark, in: theme).linear
+            for (pixel, cover) in zip(picture.pixels, picture.cover) {
+                // The dark of the room is taken out of the edge again.
+                let own = cover > 0 ? (pixel - ground * (1 - cover)) / cover : .zero
+                for value in [own.x, own.y, own.z] { data.append(UInt8(max(0, min(255, pow(max(0, value), 1 / 2.2) * 255)))) }
+                data.append(UInt8(cover * 255))
+            }
+            do { try data.write(to: URL(fileURLWithPath: folder + "/\(skin.rawValue).pam")) } catch { fail("\(error)") }
+        }
+        exit(0)
+    }
+
+    /// light: whether the app would find the body in a picture of its own screen, in every skin and every theme (see `FigureLook`).
+    static func light() -> Never {
+        guard let library = try? Engine.bundled().library else { fail("No library.") }
+        for skin in FigureSkin.allCases {
+            var worst = (share: 1.0, id: "")
+            for id in ["squat", "push-up", "glute-bridge", "band-row", "wall-sit", "single-leg-calf-raise", "prone-w-raise", "pull-up"] {
+                guard let exercise = library[id], let motion = Motions[id] else { continue }
+                let pose = Motions.stance(id, tempo: exercise.tempo, at: 0)!.onTheSpot.solved()
+                for view in [motion.view, motion.view.other] {
+                    let framing = Framing(id, tempo: exercise.tempo, angle: view.angle), size = 200
+                    let picture = draw(pose, fists: motion.fists, size: size, angle: view.angle, centre: framing.centre, reach: framing.reach, paint: Paint(exercise, done: 0, skin: skin))
+                    let lens = Lens(angle: view.angle)
+                    let look = Part.all.map { part -> Int in
+                        let seen = lens.see(pose[part](Body.middle(of: part)), centre: framing.centre, reach: framing.reach)
+                        let (x, y) = (Int((seen.x / framing.reach + 1) / 2 * Double(size)), Int((1 - seen.y / framing.reach) / 2 * Double(size)))
+                        var most = 0
+                        for row in max(0, y - 3)...max(0, min(size - 1, y + 3)) { for column in max(0, x - 3)...max(0, min(size - 1, x + 3)) {
+                            let pixel = picture.pixels[row * size + column]
+                            most = max(most, [pixel.x, pixel.y, pixel.z].reduce(0) { $0 + Int(max(0, min(255, pow(max(0, $1), 1 / 2.2) * 255))) })
+                        } }
+                        return most
+                    }
+                    let share = FigureLook(body: look, floor: [], ground: ColorToken.ground.color(.dark, in: theme).light, least: skin.leastLight(in: theme)).body
+                    if share < worst.share { worst = (share, "\(id) \(view)") }
+                }
+            }
+            print("\(skin): at least \(Int(worst.share * 100)) % of the body is found (\(worst.id))")
+        }
+        exit(0)
+    }
+
+    /// How long the work of one picture on the screen takes here, and one coat of paint.
+    static func speed() -> Never {
+        let library = try! Engine.bundled().library
+        guard let squat = library["squat"] else { exit(1) }
+        func time(_ name: String, _ rounds: Int, _ work: (Int) -> Void) {
+            work(0)
+            let start = ContinuousClock.now
+            for round in 0..<rounds { work(round) }
+            let each = (ContinuousClock.now - start) / rounds
+            print("\(name): \(Double(each.components.attoseconds) / 1e15 + Double(each.components.seconds) * 1_000) ms")
+        }
+        func pose(_ index: Int) -> Pose { Motions.stance("squat", tempo: squat.tempo, at: Double(index) * 0.016)!.solved() }
+        let still = pose(0)
+        time("one pose", 2_000) { _ = pose($0) }
+        for build in Skin.Build.allCases { time("the skin of the \(build)", 300) { _ in _ = Skin.shapes(of: build, in: still, fists: Both(false)) } }
+        time("the frame of the camera", 20) { _ in _ = Framing("squat", tempo: squat.tempo, angle: 40) }
+        time("one coat of paint", 20) { _ in _ = FigurePaint.sheet(.man, MuscleEffort(squat, done: 1), in: .midnight) }
+        exit(0)
+    }
+
+    /// The colours of one picture, exactly as the app makes them. `SKIN=bronze` and `FLUSH=dawn` choose, `ALL=1` lights every muscle, and
+    /// `DONE=0.3` stops the set there, `TRAINED=1` is a body used to it; without it the set goes on from picture to picture.
+    struct Paint {
+        private static let words = ProcessInfo.processInfo.environment
+        static let done = words["DONE"].flatMap(Double.init)
+
+        let skin: FigureSkin
+        private let sheet: FigurePaint.Sheet
+
+        init(_ exercise: Exercise, done: Double, skin: FigureSkin? = nil) {
+            self.skin = skin ?? FigureSkin(rawValue: Paint.words["SKIN"] ?? "") ?? .standard
+            let effort = Paint.words["ALL"] == nil ? MuscleEffort(exercise, done: Paint.done ?? done, trained: Paint.words["TRAINED"] == nil ? [:] : Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, 1) })) : MuscleEffort(levels: Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, Paint.done ?? 1) }))
+            sheet = FigurePaint.sheet(self.skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .blood, in: Render.theme)
+        }
+
+        private static let light = (0...255).map { Float(RGB.decoded(Double($0) / 255)) }
+
+        private func read(_ bytes: [UInt8], _ spot: SIMD2<Float>) -> SIMD3<Float> {
+            let place = spot * Float(sheet.size) - 0.5
+            let (x, y) = (Int(place.x.rounded(.down)), Int(place.y.rounded(.down)))
+            let (u, v) = (place.x - Float(x), place.y - Float(y))
+            var sum = SIMD3<Float>.zero
+            for (dx, dy, share) in [(0, 0, (1 - u) * (1 - v)), (1, 0, u * (1 - v)), (0, 1, (1 - u) * v), (1, 1, u * v)] {
+                let at = (min(sheet.size - 1, max(0, y + dy)) * sheet.size + min(sheet.size - 1, max(0, x + dx))) * 4
+                sum += SIMD3(Paint.light[Int(bytes[at])], Paint.light[Int(bytes[at + 1])], Paint.light[Int(bytes[at + 2])]) * share
+            }
+            return sum
+        }
+
+        func surface(_ spot: SIMD2<Float>) -> SIMD3<Float> { read(sheet.surface, spot) }
+        func light(_ spot: SIMD2<Float>) -> SIMD3<Float> { read(sheet.light, spot) }
+    }
+
     /// Moments of one rep side by side: the top row from the side, the bottom row from the front.
     static func sheet(_ exercise: Exercise, moments: Int, size: Int, at times: [Double]? = nil, angles: [Double] = [78, 8]) -> Picture? {
         guard let motion = Motions[exercise.id] else { return nil }
@@ -170,13 +390,14 @@ enum Render {
         let rep = Rhythm(exercise).seconds > 0 ? Rhythm(exercise).seconds : loop
         let times = times ?? (0..<moments).map { Double($0) / Double(moments) * rep }
         let poses = times.compactMap { Motions.stance(exercise.id, tempo: exercise.tempo, at: $0)?.solved() }
+        let paints = times.indices.map { Paint(exercise, done: times.count < 2 ? 1 : Double($0) / Double(times.count - 1)) }
         var sheet = Picture(size * times.count, size * angles.count, .zero)
         for (row, angle) in angles.enumerated() {
             let framing = Framing(exercise.id, tempo: exercise.tempo, angle: angle)
             for (column, pose) in poses.enumerated() {
                 let picture = draw(
                     pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach,
-                    working: Set(exercise.muscles.primary), helping: Set(exercise.muscles.secondary))
+                    paint: paints[column])
                 sheet.paste(picture, x: column * size, y: row * size)
             }
         }

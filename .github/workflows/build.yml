@@ -10,7 +10,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, stage-5]
     paths-ignore: ["**.md", "Brand/**"]
   workflow_dispatch:
 

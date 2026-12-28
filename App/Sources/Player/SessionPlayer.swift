@@ -83,7 +83,7 @@ final class SessionPlayer: NSObject {
     private(set) var isClosed = false
 
     init(
-        _ run: SessionRun, engine: Engine, isVoiceOff: Bool, isSoundOff: Bool, speed: Double = 1, keep: @escaping (SessionRun) -> Void,
+        _ run: SessionRun, engine: Engine, isVoiceOff: Bool, isSoundOff: Bool, trained: [Muscle: Double] = [:], speed: Double = 1, keep: @escaping (SessionRun) -> Void,
         done: @escaping (SessionRun, FrameLog.Entry) -> Void
     ) {
         self.run = run
@@ -93,7 +93,7 @@ final class SessionPlayer: NSObject {
         self.speed = speed
         self.keep = keep
         self.done = done
-        var director = FigureDirector(library: engine.library)
+        var director = FigureDirector(library: engine.library, trained: trained)
         conductor = Conductor(library: engine.library)
         face = PlayerFace(run, engine: engine, isUpright: director.isUpright(in: run))
         self.director = director

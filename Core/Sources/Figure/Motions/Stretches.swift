@@ -38,7 +38,7 @@ extension Motions {
     /// Sits with the feet wide and turns both knees to one side, then to the other.
     private static func hipSwitch(_ moment: Moment) -> Stance {
         let way = turnOf(moment).sign * moment.travel
-        var stance = Stance(hips: Vec(0, 0.118, 0), trunk: Trunk(pitch: -14, twist: 12 * way, look: 9, glance: 10 * way))
+        var stance = Stance(hips: Vec(0, 0.140, 0), trunk: Trunk(pitch: -14, yaw: 9 * way, roll: -7 * way, curl: 5, twist: 9 * way, bend: 8 * way, look: 6, glance: 12 * way))
         let drop = 50 * way
         for side in Side.allCases {
             // The knees meet again in the middle, upright over the feet.

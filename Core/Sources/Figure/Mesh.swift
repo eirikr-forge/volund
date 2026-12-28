@@ -1,23 +1,8 @@
 import Core
 import Foundation
 
-/// What a patch of the figure is made of.
-public enum Zone: Hashable, Sendable {
-    /// Forged steel.
-    case plate
-    /// The dark bearing between two pieces.
-    case bearing
-    /// The groove between two plates.
-    case seam
-    /// The line of light at the eyes, so it is always plain where the figure looks.
-    case visor
-    /// Steel that glows while this muscle works.
-    case muscle(Muscle)
-
-    /// Every zone the figure uses, always in the same order.
-    public static let all: [Zone] = [.plate, .bearing, .seam, .visor] + Muscle.allCases.map(Zone.muscle)
-    public var index: Int { Zone.all.firstIndex(of: self)! }
-}
+/// What a place on a tool is: its outside, its round ends, and the grooves between.
+public enum Zone: UInt32, CaseIterable, Sendable { case plate, bearing, seam }
 
 /// Triangles for one piece, in the piece's own frame.
 public struct Mesh: Sendable {
@@ -25,7 +10,7 @@ public struct Mesh: Sendable {
     public private(set) var normals: [SIMD3<Float>] = []
     /// Three for each triangle.
     public private(set) var corners: [UInt32] = []
-    /// One for each triangle, by `Zone.index`.
+    /// One for each triangle, by `Zone`.
     public private(set) var zones: [UInt32] = []
 
     /// Faces before they are smoothed. Points that lie in the same place are one.
@@ -83,7 +68,7 @@ public struct Mesh: Sendable {
                     corners.append(next)
                 }
             }
-            zones.append(UInt32(face.zone.index))
+            zones.append(face.zone.rawValue)
         }
     }
 }

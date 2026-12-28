@@ -1,0 +1,118 @@
+import Core
+import Figure
+
+/// Gives the map of the skin its colours: the look the user chose, and the working muscles in it.
+///
+/// A muscle at work is a flush in the skin first and a light only in the second place. Its colour goes from cool and dark to warm and
+/// light with the effort, and every step is lighter than the one before, so it reads without telling red from green.
+public struct FigurePaint: Sendable {
+    /// Four bytes for each spot, as a picture has them: the surface, and the light that comes out of it.
+    public struct Sheet: Sendable {
+        public let size: Int
+        public let surface: [UInt8]
+        public let light: [UInt8]
+    }
+
+    /// What a working muscle looks like. The first is the one the app uses.
+    public enum Flush: String, CaseIterable, Sendable {
+        /// Rose under the skin, as blood makes it.
+        case blood
+        /// Violet for little effort, rose for the most.
+        case dawn
+        /// Clear water: deep teal for little effort, fresh green for the most. Nothing red at all.
+        case tide
+
+        /// From little effort to the most.
+        var steps: [RGB] {
+            switch self {
+            case .blood: [RGB(0x5A2630), RGB(0x9A323E), RGB(0xC8474A), RGB(0xE66A60)]
+            case .dawn: [RGB(0x434C98), RGB(0x844EA8), RGB(0xB6548E), RGB(0xE6748A)]
+            case .tide: [RGB(0x195A5E), RGB(0x227F79), RGB(0x36AA93), RGB(0x70D9B2)]
+            }
+        }
+
+        /// How much of it is light.
+        var shine: Float {
+            switch self {
+            case .blood: 0.34
+            case .dawn: 0.22
+            case .tide: 0.20
+            }
+        }
+    }
+
+    public static func tint(_ effort: Double, _ flush: Flush) -> SIMD3<Float> {
+        let steps = flush.steps.map(\.linear)
+        let place = Float(min(1, max(0, effort))) * Float(steps.count - 1)
+        let index = min(steps.count - 2, Int(place))
+        return steps[index] + (steps[index + 1] - steps[index]) * (place - Float(index))
+    }
+
+    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .blood, in theme: Theme) -> Sheet {
+        let map = SkinMap.of(skin.build)
+        let zones = Skin.Zone.allCases.map { skin.color($0, in: theme).linear }
+        // For each muscle and each strength on the map: how much of the surface is flushed, with what, and the light that comes out.
+        let strengths = 256
+        var share = Array(repeating: Float.zero, count: Muscle.allCases.count * strengths)
+        var tints = Array(repeating: SIMD3<Float>.zero, count: share.count)
+        var lights = Array(repeating: SIMD4<UInt8>(0, 0, 0, 255), count: share.count)
+        let code = Code.shared
+        for (index, muscle) in Muscle.allCases.enumerated() {
+            let level = effort[muscle]
+            guard level > 0 else { continue }
+            for strength in 0..<strengths {
+                let shows = min(1.15, SkinMap.strength(UInt8(strength)))
+                guard shows > 0 else { continue }
+                let slot = index * strengths + strength
+                let tint = FigurePaint.tint(level * (0.10 + 0.90 * Double(shows)), flush)
+                share[slot] = min(1, shows) * (0.70 + 0.28 * Float(level))
+                tints[slot] = tint
+                lights[slot] = code.bytes(tint * (shows * flush.shine * skin.shine * (0.30 + 0.70 * Float(level))))
+            }
+        }
+        let count = map.size * map.size
+        var surface = Array(repeating: UInt8(255), count: count * 4)
+        var light = Array(repeating: UInt8(255), count: count * 4)
+        map.marks.withUnsafeBufferPointer { marks in map.shades.withUnsafeBufferPointer { shades in map.muscles.withUnsafeBufferPointer { muscles in
+            surface.withUnsafeMutableBufferPointer { surface in light.withUnsafeMutableBufferPointer { light in
+                for spot in 0..<count {
+                    let mark = marks[spot]
+                    let slot = Int(mark >> 4) * strengths + Int(muscles[spot])
+                    let shade = SkinMap.lightness(shades[spot])
+                    var color = zones[Int(mark & 15)]
+                    if share[slot] > 0 { color += (tints[slot] - color) * share[slot] }
+                    let (outside, inside) = (code.bytes(color * shade), lights[slot])
+                    for channel in 0..<3 {
+                        surface[spot * 4 + channel] = outside[channel]
+                        light[spot * 4 + channel] = inside[channel]
+                    }
+                }
+            } }
+        } } }
+        return Sheet(size: map.size, surface: surface, light: light)
+    }
+
+    /// How dull each spot of the skin is, one byte for each: skin shines a little, cloth does not, and an eye is wet.
+    public static func finish(_ skin: FigureSkin) -> [UInt8] {
+        let zones = Skin.Zone.allCases.map { UInt8((skin.rough($0) * 255).rounded()) }
+        return SkinMap.of(skin.build).marks.map { zones[Int($0 & 15)] }
+    }
+
+    /// From light to the numbers of a picture (sRGB), by a table.
+    private struct Code: Sendable {
+        static let shared = Code()
+        let table: [UInt8]
+
+        init() {
+            table = (0...4095).map { step in
+                let light = Double(step) / 4095
+                return UInt8((RGB.encoded(light) * 255).rounded())
+            }
+        }
+
+        func bytes(_ light: SIMD3<Float>) -> SIMD4<UInt8> {
+            func one(_ value: Float) -> UInt8 { table[Int(min(1, max(0, value)) * 4095 + 0.5)] }
+            return SIMD4(one(light.x), one(light.y), one(light.z), 255)
+        }
+    }
+}

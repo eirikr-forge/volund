@@ -111,7 +111,7 @@ jobs:
           }
           # Apple's 3D engine stops at its very start on an Intel Mac, so everything with the figure in it needs an Apple chip.
           figure="ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testNext ScreenTests/testInterval
-            ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug ScreenTests/testVoices SetupTests FigureTests"
+            ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testThemes ScreenTests/testDebug ScreenTests/testVoices ScreenTests/testSkins ScreenTests/testChoosingASkin SetupTests FigureTests"
           # The app as it is released, installed anew. Nothing in it listens to a test switch.
           released() {
             xcrun simctl uninstall "$SIMULATOR" dev.eirikr.volund || true

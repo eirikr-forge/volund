@@ -15,7 +15,7 @@ public struct FigureShot: Sendable {
     public var props: [ShownProp]
     /// How far the ground has moved under a figure that walks on the spot.
     public var ground: Vec
-    /// 0 is cold steel, 1 is glowing.
+    /// How strongly each muscle shows, 0 to 1. See `MuscleEffort`.
     public var heat: [Muscle: Double]
     /// Degrees round the figure: 0 from its front, 90 from its left.
     public var angle: Double
@@ -41,6 +41,7 @@ public struct FigureDirector: Sendable {
     }
 
     private let library: ExerciseLibrary
+    private let trained: [Muscle: Double]
     private var scene: Scene?
     private struct Look: Hashable {
         var exerciseID: String
@@ -63,7 +64,8 @@ public struct FigureDirector: Sendable {
     private var centre = (x: Glide(0), y: Glide(0.9), z: Glide(0))
     private var size = (width: Glide(1), height: Glide(1))
 
-    public init(library: ExerciseLibrary) { self.library = library }
+    /// - Parameter trained: how used to work each muscle is; see `MuscleEffort.habit`.
+    public init(library: ExerciseLibrary, trained: [Muscle: Double] = [:]) { (self.library, self.trained) = (library, trained) }
 
     /// The next picture.
     /// - Parameters:
@@ -191,18 +193,20 @@ public struct FigureDirector: Sendable {
 
     // MARK: How hot it is
 
-    /// Working muscles glow more with every set. In a rest they cool, and those that come next stay warm, to show where it will be felt.
+    /// Working muscles show more with every rep and every set. In a rest they calm down, and those that come next stay flushed, to show where
+    /// it will be felt.
     private mutating func warm(_ run: SessionRun, _ seconds: Double, _ isFirst: Bool) {
         var wanted: [Muscle: Double] = [:]
         if run.isFinished {
             wanted = worked(in: run.session)
-        } else if let muscles = library[run.item.exerciseID]?.muscles {
+        } else if let exercise = library[run.item.exerciseID] {
             let sets = Double(max(1, run.item.dose.sets))
-            let level = run.step.kind.isWork ? 0.45 + 0.55 * min(1, (Double(run.step.set) + run.elapsed / max(1, run.step.seconds)) / sets) : 0.3
-            for muscle in muscles.secondary { wanted[muscle] = level * 0.4 }
-            for muscle in muscles.primary { wanted[muscle] = level }
+            let isWork = run.step.kind.isWork
+            let done = isWork ? (Double(run.step.set) + run.elapsed / max(1, run.step.seconds)) / sets : 0
+            wanted = MuscleEffort(exercise, done: done, trained: trained).levels
+            if !isWork { wanted = wanted.mapValues { $0 * 0.7 } }
         }
-        // At the end the steel takes its time.
+        // At the end it takes its time.
         let share = isFirst ? 1 : 1 - exp(-seconds / (run.isFinished ? 1.4 : 0.7))
         for muscle in Muscle.allCases {
             let now = heat[muscle] ?? 0

@@ -44,6 +44,24 @@ public func eased(_ share: Double) -> Double {
     return t * t * t * (t * (t * 6 - 15) + 10)
 }
 
+/// Up against a weight: with effort, so slowly out of the hard position. That is the start of a push from the bottom, and the end of a
+/// pull or a raise, where the muscle is short.
+func lifted(_ share: Double, isHardAtTheTop: Bool) -> Double {
+    let t = share.limited(0...1)
+    return isHardAtTheTop ? eased(1 - pow(1 - t, 1.22)) : eased(pow(t, 1.22))
+}
+
+/// Down under control: soon at an even speed, held all the way, and braked before the end.
+func lowered(_ share: Double) -> Double {
+    let (t, ramp) = (share.limited(0...1), 0.34)
+    func start(_ t: Double) -> Double {
+        let x = t / ramp
+        return ramp * (x * x * x - x * x * x * x / 2)
+    }
+    let way = t < ramp ? start(t) : t > 1 - ramp ? 1 - ramp - start(1 - t) : ramp / 2 + t - ramp
+    return way / (1 - ramp)
+}
+
 /// The eased way through one stretch of a longer way: 0 until `from`, 1 after `to`.
 func stage(_ share: Double, _ from: Double, _ to: Double) -> Double { eased((share - from) / (to - from)) }
 

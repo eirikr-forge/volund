@@ -224,7 +224,8 @@ final class AppModel {
         guard let engine else { return }
         Voice.shared.choose(state?.settings.coach ?? .man)
         player = SessionPlayer(
-            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true, speed: speed ?? self.speed,
+            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true,
+            trained: MuscleEffort.trained(by: state?.record.sessions ?? [], library: engine.library, before: .now), speed: speed ?? self.speed,
             keep: { [weak self] run in self?.update { $0.keep(run) } },
             done: { [weak self] run, frames in self?.ended(run, frames) })
         screen = .player
@@ -248,6 +249,7 @@ final class AppModel {
     func setCoach(_ who: CoachVoice) { update { $0.settings.coach = who } }
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
     func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
+    func setSkin(_ skin: FigureSkin) { update { $0.settings.skin = skin } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
 
     /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little.
@@ -262,8 +264,10 @@ final class AppModel {
 
     private func dress() {
         let theme = state?.settings.theme ?? .midnight
-        guard theme != ThemeInUse.shared.theme else { return }
-        ThemeInUse.shared.theme = theme
+        let skin = state?.settings.skin ?? .standard
+        guard theme != ThemeInUse.shared.theme || skin != SkinInUse.skin else { return }
+        SkinInUse.skin = skin
+        if theme != ThemeInUse.shared.theme { ThemeInUse.shared.theme = theme }
         FigureStage.renew()
     }
 
@@ -351,6 +355,7 @@ private enum FrameLogFile {
             finishOnboarding()
             let words = ProcessInfo.processInfo.arguments
             if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
+            if let place = words.firstIndex(of: "-skin"), words.indices.contains(place + 1), let skin = FigureSkin(rawValue: words[place + 1]) { setSkin(skin) }
             switch name {
             case "home": screen = .home
             case "start": screen = .start

@@ -81,6 +81,15 @@ struct FigureDiaryTests {
         #expect(look(8, floor: drawn).finding == .figure)
         #expect(look(4, floor: drawn).finding == .onlyTheFloor && look(4, floor: bare).finding == .nothing)
         #expect(FigureLook(body: [], floor: [], ground: 70).finding == .nothing)
+        // A dark skin is found too, and still told from the lines of the floor.
+        for skin in FigureSkin.allCases {
+            for theme in Theme.allCases {
+                let least = skin.leastLight(in: theme)
+                #expect(least > theme.floorLine.light + 30 && least <= FigureLook.steel)
+                func see(_ body: Int) -> FigureLook { FigureLook(body: Array(repeating: body, count: 19), floor: Array(repeating: theme.floorLine.light, count: 15), ground: ColorToken.ground.color(.dark, in: theme).light, least: least) }
+                #expect(see(least + 1).finding == .figure && see(theme.floorLine.light).finding == .onlyTheFloor)
+            }
+        }
         #expect(Theme.allCases.allSatisfy { ColorToken.ground.color(.dark, in: $0).light < 100 } && RGB(0x0A1428).light == 70)
     }
 

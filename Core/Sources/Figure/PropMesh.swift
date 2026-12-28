@@ -13,6 +13,7 @@ public enum PropMesh {
         case .wall: [(Mesh(box(Vec(1.5, 2.2, 0.04)).moved { $0 - Vec(0, 0, 0.02) }), .stone)]
         case .dumbbell: [(Mesh(dumbbell), .iron)]
         case .bar(let length): [(Mesh(tube([Vec(-length / 2, 0, 0), Vec(length / 2, 0, 0)], radius: 0.014)), .iron)]
+        case .handle: [(Mesh(tube([Vec(0, 0, -0.07), Vec(0, 0, 0.07)], radius: 0.0125)), .iron)]
         case .band(let length): [(Mesh(tube([.zero, Vec(0, 0, length)], radius: 0.007)), .rubber)]
         case .rope(let width, let depth): [(Mesh(tube(rope(width: width, depth: depth), radius: 0.005)), .rubber)]
         }

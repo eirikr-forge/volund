@@ -24,6 +24,7 @@ struct LookPicker: View {
             }
         }
         Text("A session is always dark, so you can see the figure from across the room.").role(.small, .textQuiet)
+        SkinPicker(chosen: settings.skin ?? .standard)
     }
 
     private func symbol(_ appearance: Appearance) -> String {

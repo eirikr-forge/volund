@@ -103,7 +103,9 @@ extension Motions {
         let x = 0.09.mix(0.29, wide)
         let leg = 0.93.mix(0.895, wide)
         var stance = crouch(leg + hop.height, at: Vec(0, max(0, hop.height), 0), half: x, rise: 13 + (hop.isInAir ? 10 * sin(hop.share * .pi) : 0), isDown: !hop.isInAir)
-        for side in Side.allCases { stance.hang(side, raise: 2, out: 9.0.mix(164, moment.travel), bend: 12) }
+        stance.trunk = Trunk(pitch: 3 + 2 * max(0, -hop.height) / 0.014, curl: 3.0.mix(-3, moment.travel))
+        stance.gaze(at: Stance.ahead)
+        for side in Side.allCases { stance.hang(side, raise: 4 + 10 * sin(moment.travel * .pi), out: 9.0.mix(160, moment.travel), bend: 16 + 22 * sin(moment.travel * .pi)) }
         return stance
     }
 
@@ -299,7 +301,8 @@ extension Motions {
         }
         let deep = ((0.918 - y) / 0.2).limited(0...1.2)
         let stance = Stance.balanced(over: Vec(x, 0, midFoot), from: Vec(x, 0, -0.1 * deep)) { hips in
-            var stance = Stance(hips: Vec(hips.x, y, hips.z), trunk: Trunk(pitch: 3 + 27 * deep, look: -10 * deep))
+            var stance = Stance(hips: Vec(hips.x, y, hips.z), trunk: Trunk(pitch: 3 + 25 * deep, curl: 4 * deep))
+            stance.gaze(at: Vec(hips.x, 1.0, 4.5))
             let lift = max(0, y - 0.92)
             // The left foot: planted, then trailing behind the landing leg, then set down beside it.
             let trail = stage(t, takeOff, land + 0.2)
@@ -312,11 +315,14 @@ extension Motions {
                 stance.planted += t <= 1.04 ? Anchor.wholeFoot(.left) : Anchor.frontFoot(.left)
             } else {
                 var free = stance
-                free.swing(.left, raise: 18, out: 4, bend: 112, point: 10)
+                // It crosses a little behind the leg that lands, for balance.
+                free.swing(.left, raise: 2, out: -7, bend: 78, point: 16)
                 stance.legs.left.ankle.y += lift
                 stance.sweep(.left, to: free.legs.left, trail)
                 if setDown > 0 {
                     stance.sweep(.left, to: .flat(.left, Vec(far + 0.24, 0, 0), out: 5), setDown)
+                    // The toes clear the floor on the way.
+                    stance.legs.left.ankle.y += 0.06 * sin(setDown * .pi)
                     if setDown >= 1 { stance.planted += Anchor.wholeFoot(.left) }
                 }
             }
@@ -324,11 +330,11 @@ extension Motions {
             if t < land {
                 let off = stage(t, 0.35, 0.95)
                 var free = stance
-                free.swing(.right, raise: 18, out: 6, bend: 110, point: 10)
+                free.swing(.right, raise: 10, out: 9, bend: 84, point: 14)
                 stance.legs.right = .flat(.right, Vec(-0.10, 0, 0), out: 5)
                 if off <= 0 { stance.planted += Anchor.wholeFoot(.right) }
                 stance.sweep(.right, to: free.legs.right, off)
-                stance.legs.right.ankle.y += 0.03 * sin(off * .pi)
+                stance.legs.right.ankle.y += 0.06 * sin(off * .pi)
                 var landing = Leg.onBall(.right, Vec(far, lift, 0), out: 5, rise: 12)
                 landing.knee = .towards(ahead.mirrored)
                 stance.sweep(.right, to: landing, stage(t, 1.02, land))
@@ -349,25 +355,37 @@ extension Motions {
 
     // MARK: The rope
 
-    private static let ropeHands = Vec(0.37, 0.98, 0.13)
+    /// Where the hands turn it: elbows close to the ribs, hands ahead of the hips and a little out.
+    private static let ropeHands = Vec(0.355, 0.985, 0.20)
 
-    /// Turned from the wrists, elbows close. `turn` is 0 when the rope is under the feet.
-    /// The hands ride up with the jump by `up`; it is `pass` when the rope goes by under the feet.
+    /// Turned from the wrists. `turn` is 0 when the rope is under the feet.
+    /// The hands ride up with the jump by `up`, a moment later than the hips; it is `pass` when the rope goes by under the feet.
     private static func turnRope(_ stance: inout Stance, _ turn: Double, up: Double, pass: Double) {
-        let angle = turn * 360
-        let circle = Vec(0, cos(angle.radians), sin(angle.radians)) * -0.018 + Vec(0, max(0, up) * 0.8, 0)
+        let angle = (turn * 360).radians
+        // The fist draws a small circle and the tip of the handle a wide one. The fist runs ahead of the rope and pulls it round.
+        let pull = angle + 0.5
+        let circle = Vec(0, cos(pull), sin(pull)) * -0.024 + Vec(0, max(0, up) * 0.8, 0)
         for side in Side.allCases {
-            let grip = Vec(ropeHands.x * side.sign, ropeHands.y, ropeHands.z) + circle + Vec(stance.hips.x, 0, 0)
-            stance.hold(side, grip, along: Vec(side.sign, -0.05, 0.3), out: Vec(0.35 * side.sign, -0.35, 1), elbow: Vec(0.25 * side.sign, -0.3, -1))
+            let s = side.sign
+            let grip = Vec(ropeHands.x * s, ropeHands.y, ropeHands.z) + circle + Vec(stance.hips.x, 0, 0)
+            let handle = Vec(s, -0.16 * cos(pull), 0.22 - 0.24 * sin(pull)).unit()
+            stance.hold(side, grip, along: handle, out: Vec(0.55 * s, -0.42 - 0.14 * cos(pull), 0.85 - 0.14 * sin(pull)), elbow: Vec(0.35 * s, -0.55, -1))
+            stance.arms[side].girdle = Vec(0, 0.35 * up, -0.004)
+            stance.props.append(Prop(side == .left ? "handle-left" : "handle-right", .handle, grip + handle * 0.035, Rotation(y: Vec.up.square(to: handle), z: handle)))
         }
-        stance.props.append(Prop("rope", .rope(width: ropeHands.x * 2 + 0.10, depth: ropeHands.y + pass * 0.8 - 0.030), Vec(0, ropeHands.y, ropeHands.z - 0.02) + circle, Rotation(angle, about: .left)))
+        let (wide, y) = (ropeHands.x + 0.105, ropeHands.y)
+        stance.props.append(Prop("rope", .rope(width: wide * 2, depth: y + pass * 0.8 - 0.030 - 0.024 * cos(0.5)), Vec(stance.hips.x, y, ropeHands.z + 0.02) + circle, Rotation(turn * 360, about: .left)))
     }
 
     private static func bounce(_ moment: Moment, period: Double, flight: Double, centre: Double, turns: Double = 1) -> Stance {
         let time = (Double(moment.rep) + moment.phase) * period
         let hop = Hop(time, period: period, flight: flight, centre: centre, give: flight > 0.3 ? 0.07 : 0.022)
         let rise = 14 + (hop.isInAir ? 60 * flight * sin(hop.share * .pi) : hop.height * 150)
-        var stance = crouch((flight > 0.3 ? 0.945 : 0.935) + hop.height, at: Vec(0, max(0, hop.height), 0), half: 0.07, rise: rise, isDown: !hop.isInAir)
+        var stance = crouch((flight > 0.3 ? 0.945 : 0.935) + hop.height, at: Vec(0, max(0, hop.height), 0), half: 0.07, rise: rise, ahead: 0.012, isDown: !hop.isInAir)
+        // The trunk gives a little in every landing, and the head stays quiet over it.
+        let give = min(1, max(0, -hop.height) / (flight > 0.3 ? 0.07 : 0.022))
+        stance.trunk = Trunk(pitch: 5 + 3 * give, curl: 3 + 4 * give)
+        stance.gaze(at: Stance.ahead)
         // Two turns in one jump pass the feet the same time before and after its top.
         let pass = turns == 2 ? gravity / 2 * (flight * flight / 4 - period * period / 16) : gravity / 8 * flight * flight
         turnRope(&stance, (time - centre) / period * turns + (turns == 2 ? 0.5 : 0), up: hop.height, pass: pass)
@@ -398,8 +416,14 @@ extension Motions {
         case .boxer: (27, 42, -8)
         case .highKnees: (88, 98, 20)
         }
-        let sway = kind == .boxer ? 0.028 : 0.012
-        var stance = Stance(hips: Vec(sway * (up(.right) - up(.left)), y, 0.085), trunk: Trunk(pitch: 4, look: 1))
+        // The hips go over the foot that lands, sink on the free side and turn a little with the free knee; the chest answers.
+        let over = up(.right) - up(.left)
+        let (sway, sink, turn) = switch kind { case .step: (0.016, 2.5, 4.0); case .boxer: (0.030, 4.0, 5.0); case .highKnees: (0.014, -2.0, 6.0) }
+        let give = max(0, -hop.height) / 0.018
+        var stance = Stance(
+            hips: Vec(sway * over, y, 0.045),
+            trunk: Trunk(pitch: 5 + 2 * give, yaw: turn * over, roll: sink * over, curl: 3 + 3 * give, twist: -1.7 * turn * over, bend: -1.2 * sink * over))
+        stance.gaze(at: Stance.ahead)
         for side in Side.allCases {
             let share = up(side)
             let rise = 14 + (hop.isInAir ? 8 * sin(hop.share * .pi) : 0)

@@ -155,11 +155,12 @@ extension Motions {
     private static func stepJack(_ moment: Moment) -> Stance {
         let (side, out) = (turnOf(moment), moment.travel)
         let x = 0.09.mix(0.46, out)
-        var stance = Stance(hips: Vec(0.165 * side.sign * out, (Body.standing - 0.022).mix(Body.standing - 0.055, out), 0.03), trunk: Trunk(pitch: 2, look: 1))
+        var stance = Stance(hips: Vec(0.165 * side.sign * out, (Body.standing - 0.022).mix(Body.standing - 0.055, out), 0.03), trunk: Trunk(pitch: 3, roll: 2.5 * side.sign * sin(out * .pi), curl: 2.0.mix(-3, out), bend: -2.5 * side.sign * sin(out * .pi)))
+        stance.gaze(at: Stance.ahead)
         stance.plant(side.other, x: 0.09 * side.other.sign, out: 7)
         stance.legs[side] = .onBall(side, Vec(x * side.sign, 0.045 * sin(out * .pi), 0), out: 7, rise: 10 * sin(out * .pi))
         if out <= 0 || out >= 1 { stance.planted += Anchor.wholeFoot(side) }
-        for arm in Side.allCases { stance.hang(arm, raise: 2, out: 9.0.mix(166, out), bend: 12) }
+        for arm in Side.allCases { stance.hang(arm, raise: 4 + 12 * sin(out * .pi), out: 9.0.mix(160, out), bend: 16 + 26 * sin(out * .pi)) }
         return stance
     }
 

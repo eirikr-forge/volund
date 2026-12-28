@@ -13,6 +13,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var isSoundOff: Bool?
     /// Who coaches. Nil in data from before there was a choice: the first one.
     public var coach: CoachVoice?
+    /// What the figure looks like. Nil in data from before there was a choice: the first one.
+    public var skin: FigureSkin?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder
