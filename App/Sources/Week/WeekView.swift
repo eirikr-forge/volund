@@ -7,7 +7,8 @@ struct WeekAnswers: View {
     @Environment(AppModel.self) private var model
     let state: AppState
     let editor: SetupEditor
-    @State private var asks = false
+    /// The two questions are on the screen again, although there is a week.
+    @Binding var asks: Bool
     @State private var open: Opened?
 
     private enum Opened: Identifiable, Hashable {

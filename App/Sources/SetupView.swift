@@ -7,6 +7,8 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var topic: SetupEditor.Topic?
     @State private var showsBackup = false
+    /// The two questions about the week are on the screen again.
+    @State private var asksAboutWeek = false
     @State private var hasSimpleVoice = false
 
     var body: some View {
@@ -14,9 +16,16 @@ struct SetupView: View {
             ZStack {
                 if let topic {
                     StepScreen(label: "Setup", title: topic.title, detail: topic.detail) {
-                        TopicView(topic: topic, state: state, editor: editor)
+                        TopicView(topic: topic, state: state, editor: editor, asksAboutWeek: $asksAboutWeek)
                     } footer: {
-                        MainButton(title: "Done") { if model.directTopic == nil { self.topic = nil } else { model.closeTopic() } }
+                        // While the week is still being asked about, the strong button belongs to the question.
+                        if topic == .days, editor.week(in: state) == nil {
+                            QuietButton(title: "Not now", action: close)
+                        } else if topic == .days, asksAboutWeek {
+                            QuietButton(title: "Done", action: close)
+                        } else {
+                            MainButton(title: "Done", action: close)
+                        }
                     }
                     .id(topic)
                     .transition(.opacity)
@@ -38,6 +47,11 @@ struct SetupView: View {
                 }
             #endif
         }
+    }
+
+    private func close() {
+        asksAboutWeek = false
+        if model.directTopic == nil { topic = nil } else { model.closeTopic() }
     }
 
     private func list(_ state: AppState, _ editor: SetupEditor) -> some View {
@@ -104,6 +118,7 @@ private struct TopicView: View {
     let topic: SetupEditor.Topic
     let state: AppState
     let editor: SetupEditor
+    @Binding var asksAboutWeek: Bool
 
     var body: some View {
         let profile = state.record.profile
@@ -117,7 +132,7 @@ private struct TopicView: View {
                 }
             }
         case .goals: GoalList(chosen: profile.goals) { goal in model.edit { $0.toggle(goal, in: &$1) } }
-        case .days: WeekAnswers(state: state, editor: editor)
+        case .days: WeekAnswers(state: state, editor: editor, asks: $asksAboutWeek)
         case .reminder:
             if model.reminders.isBlocked {
                 NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")

@@ -51,8 +51,8 @@ struct StepScreen<Content: View, Footer: View>: View {
             .padding(.vertical, Spacing.large)
             .id(PageEnd.page)
         }
-        // A page that fits stands still.
-        .scrollBounceBehavior(.basedOnSize)
+        // Even a page that fits gives a little. So a swipe is a swipe, and never presses what lies under the finger.
+        .scrollBounceBehavior(.always)
         .safeAreaInset(edge: .top) {
             if let trail {
                 HStack(spacing: Spacing.small) {
