@@ -1,5 +1,5 @@
 # Checks Völund on free cloud Macs, in four parts at the same time. app.yml says what each part does.
-#   dark and light run on Intel Macs, which are free at once. They cover every screen, and dark makes the app file.
+#   dark and light run on Intel Macs, which are free at once, on two each. They cover every screen, and dark makes the app file.
 #   figure runs on an Apple chip, as in an iPhone: an Intel Mac cannot say whether the 3D figure is drawn well.
 #   next runs the same on the iOS after this one, for main only.
 # GitHub gives up when no free Mac comes within 15 minutes, so each part is asked for again. One that ran to its end is never
@@ -22,49 +22,105 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  dark1:
-    name: Dark, try 1
+  darkA1:
+    name: Dark 1, try 1
     uses: ./.github/workflows/app.yml
     with:
       part: dark
+      share: "1"
       mac: macos-26-intel
-  dark2:
-    name: Dark, try 2
-    needs: [dark1]
-    if: ${{ !cancelled() && needs.dark1.outputs.started != 'true' }}
+  darkA2:
+    name: Dark 1, try 2
+    needs: [darkA1]
+    if: ${{ !cancelled() && needs.darkA1.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: dark
+      share: "1"
       mac: macos-26-intel
-  dark3:
-    name: Dark, try 3
-    needs: [dark1, dark2]
-    if: ${{ !cancelled() && needs.dark1.outputs.started != 'true' && needs.dark2.outputs.started != 'true' }}
+  darkA3:
+    name: Dark 1, try 3
+    needs: [darkA1, darkA2]
+    if: ${{ !cancelled() && needs.darkA1.outputs.started != 'true' && needs.darkA2.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: dark
+      share: "1"
       mac: macos-26-intel
-  light1:
-    name: Light, try 1
+  darkB1:
+    name: Dark 2, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: dark
+      share: "2"
+      mac: macos-26-intel
+  darkB2:
+    name: Dark 2, try 2
+    needs: [darkB1]
+    if: ${{ !cancelled() && needs.darkB1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: dark
+      share: "2"
+      mac: macos-26-intel
+  darkB3:
+    name: Dark 2, try 3
+    needs: [darkB1, darkB2]
+    if: ${{ !cancelled() && needs.darkB1.outputs.started != 'true' && needs.darkB2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: dark
+      share: "2"
+      mac: macos-26-intel
+  lightA1:
+    name: Light 1, try 1
     uses: ./.github/workflows/app.yml
     with:
       part: light
+      share: "1"
       mac: macos-26-intel
-  light2:
-    name: Light, try 2
-    needs: [light1]
-    if: ${{ !cancelled() && needs.light1.outputs.started != 'true' }}
+  lightA2:
+    name: Light 1, try 2
+    needs: [lightA1]
+    if: ${{ !cancelled() && needs.lightA1.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: light
+      share: "1"
       mac: macos-26-intel
-  light3:
-    name: Light, try 3
-    needs: [light1, light2]
-    if: ${{ !cancelled() && needs.light1.outputs.started != 'true' && needs.light2.outputs.started != 'true' }}
+  lightA3:
+    name: Light 1, try 3
+    needs: [lightA1, lightA2]
+    if: ${{ !cancelled() && needs.lightA1.outputs.started != 'true' && needs.lightA2.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: light
+      share: "1"
+      mac: macos-26-intel
+  lightB1:
+    name: Light 2, try 1
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      share: "2"
+      mac: macos-26-intel
+  lightB2:
+    name: Light 2, try 2
+    needs: [lightB1]
+    if: ${{ !cancelled() && needs.lightB1.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      share: "2"
+      mac: macos-26-intel
+  lightB3:
+    name: Light 2, try 3
+    needs: [lightB1, lightB2]
+    if: ${{ !cancelled() && needs.lightB1.outputs.started != 'true' && needs.lightB2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: light
+      share: "2"
       mac: macos-26-intel
   figure1:
     name: Figure, try 1

@@ -139,9 +139,10 @@ final class ScreenTests: XCTestCase {
         // It may stand behind the foot of the page.
         app.swipeUp()
         move.tap()
-        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS 'free day' OR label CONTAINS 'spare day' OR label CONTAINS 'short session' OR label CONTAINS 'gentle day'"))
-        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10), "no day is offered")
-        days.firstMatch.tap()
+        // The spare day of the example week.
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 10), "no day is offered")
+        tomorrow.tap()
         XCTAssertTrue(app.staticTexts["Rest day"].firstMatch.waitForExistence(timeout: 10), "today still asks for the session")
         XCTAssertTrue(move.waitForNonExistence(timeout: 10))
     }
@@ -224,14 +225,17 @@ final class ScreenTests: XCTestCase {
         }
         XCTAssertTrue(found.contains("Chest"), "\(found)")
         XCTAssertGreaterThanOrEqual(found.count, 3, "\(found)")
+        // The colour comes a moment after the name on these Macs.
+        Thread.sleep(forTimeInterval: 3)
         keep(app.screenshot(), as: "ways-figure-touched-\(look)")
         let before = figure.value as? String
         app.buttons["Next muscle"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 2)
         XCTAssertNotEqual(figure.value as? String, before)
-        figure.swipeLeft()
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "ways-figure-turned-\(look)")
+        figure.swipeLeft()
+        Thread.sleep(forTimeInterval: 1)
         app.buttons["Read its card"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10), "the card does not open")
     }
@@ -298,7 +302,8 @@ final class ScreenTests: XCTestCase {
                             let large = app.descendants(matching: small.kind).matching(NSPredicate(format: "label == %@", label)).firstMatch
                             guard large.exists else { continue }
                             let height = small.isCard ? wordHeight(label, in: large.frame, of: picture) ?? 0 : large.frame.height
-                            if height > small.height * 1.2 { doubted[label] = nil }
+                            // Beside the large number a word stops growing where the screen ends.
+                            if height > small.height * (isPlayer ? 1.12 : 1.2) { doubted[label] = nil }
                         }
                     }
                 }
@@ -377,8 +382,8 @@ final class ScreenTests: XCTestCase {
                     return true
                 }
                 // The player's words are huge from the start and stop growing at the second accessibility size, to leave room for the
-                // figure. Whether they grow at all is still compared.
-                if issue.auditType == .dynamicType, name.hasPrefix("player"), name.hasSuffix("largest") {
+                // figure. So do those under the figure to touch. Whether they grow at all is still compared.
+                if issue.auditType == .dynamicType, name.hasPrefix("player") || name.hasPrefix("ways-figure"), name.hasSuffix("largest") {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | grown as far as they go") { _ in }
                     return true
                 }

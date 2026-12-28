@@ -277,6 +277,24 @@ enum Render {
         exit(0)
     }
 
+    /// muscles folder: every muscle lit alone on the standing figure, from the front and from behind, as "Know your body" shows it.
+    static func muscles(_ words: [String]) -> Never {
+        guard let folder = words.first else { fail("Give a folder.") }
+        let pose = Stance.standing.solved()
+        for skin in FigureSkin.allCases {
+            var sheet = Picture(300 * Muscle.allCases.count, 600, .zero)
+            for (column, muscle) in Muscle.allCases.enumerated() {
+                for (row, angle) in [20.0, 160].enumerated() {
+                    let picture = draw(pose, fists: Both(false), size: 300, angle: angle, centre: Vec(0, 0.935, 0), reach: 0.985, paint: Paint(MuscleEffort(levels: [muscle: 1]), skin: skin))
+                    sheet.paste(picture, x: column * 300, y: row * 300)
+                }
+            }
+            do { try sheet.data.write(to: URL(fileURLWithPath: folder + "/muscles-\(skin.rawValue).ppm")) } catch { fail("\(error)") }
+        }
+        print(Muscle.allCases.map(\.rawValue).joined(separator: " "))
+        exit(0)
+    }
+
     /// portraits folder: every skin as it stands, for the cards in the setup. Four numbers for each spot, the last one how solid it is.
     static func portraits(_ words: [String]) -> Never {
         guard let folder = words.first, let hold = try? Engine.bundled().library["suitcase-hold"] else { fail("Give a folder.") }
@@ -360,9 +378,14 @@ enum Render {
         private let sheet: FigurePaint.Sheet
 
         init(_ exercise: Exercise, done: Double, skin: FigureSkin? = nil) {
-            self.skin = skin ?? FigureSkin(rawValue: Paint.words["SKIN"] ?? "") ?? .standard
+            let skin = skin ?? FigureSkin(rawValue: Paint.words["SKIN"] ?? "") ?? .standard
             let effort = Paint.words["ALL"] == nil ? MuscleEffort(exercise, done: Paint.done ?? done, trained: Paint.words["TRAINED"] == nil ? [:] : Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, 1) })) : MuscleEffort(levels: Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, Paint.done ?? 1) }))
-            sheet = FigurePaint.sheet(self.skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: Render.theme)
+            self.init(effort, skin: skin)
+        }
+
+        init(_ effort: MuscleEffort, skin: FigureSkin) {
+            self.skin = skin
+            sheet = FigurePaint.sheet(skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: Render.theme)
         }
 
         private static let light = (0...255).map { Float(RGB.decoded(Double($0) / 255)) }

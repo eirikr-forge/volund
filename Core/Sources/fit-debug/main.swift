@@ -42,6 +42,7 @@ func fail(_ message: String) -> Never {
 }
 
 if CommandLine.arguments.dropFirst().first == "figure" { Render.run(Array(CommandLine.arguments.dropFirst(2))) }
+if CommandLine.arguments.dropFirst().first == "muscles" { Render.muscles(Array(CommandLine.arguments.dropFirst(2))) }
 if CommandLine.arguments.dropFirst().first == "portraits" { Render.portraits(Array(CommandLine.arguments.dropFirst(2))) }
 if CommandLine.arguments.dropFirst().first == "light" { Render.light() }
 if CommandLine.arguments.dropFirst().first == "speed" { Render.speed() }

@@ -16,7 +16,6 @@ public struct BodyTour: Sendable {
     /// Degrees round the figure. It keeps counting past a full turn, so it never spins back.
     private var angle = Glide(20)
     private var goal = 20.0
-    private var glow: [Muscle: Double] = [:]
     private var breath = 0.0
 
     /// A finger that crosses the figure's height once, turns it by about half.
@@ -68,17 +67,13 @@ public struct BodyTour: Sendable {
     public mutating func shot(after seconds: Double) -> FigureShot {
         breath += seconds
         angle.go(to: goal, seconds)
-        for one in Muscle.allCases {
-            let (now, end) = (glow[one] ?? 0, one == muscle ? 1.0 : 0)
-            let next = end + (now - end) * exp(-seconds / 0.16)
-            glow[one] = abs(next - end) < 0.01 ? end : next
-        }
         return shot
     }
 
+    /// The muscle is lit at once: every new colour on the skin takes the iPhone a moment, so a slow glow would trail behind the finger.
     private var shot: FigureShot {
         FigureShot(
-            pose: Stance.standing.breathing(sin(breath * 2 * .pi / 4.2)).solved(), fists: Both(false), props: [], ground: .zero, heat: glow.filter { $0.value > 0 },
+            pose: Stance.standing.breathing(sin(breath * 2 * .pi / 4.2)).solved(), fists: Both(false), props: [], ground: .zero, heat: muscle.map { [$0: 1] } ?? [:],
             angle: angle.value, centre: framing.centre, width: framing.width, height: framing.height)
     }
 

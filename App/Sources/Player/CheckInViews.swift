@@ -313,7 +313,7 @@ private struct Moment<Footer: View>: View {
                     if let home = model.home(now: .now) { WeekWingPicture(home: home, cooling: session.day.weekday) }
                     HStack(alignment: .top, spacing: Spacing.medium) {
                         VStack(alignment: .leading, spacing: Spacing.medium) {
-                            if let deed = summary.deed { Text(deed).role(.statement, .effort) }
+                            if let deed = summary.deed { Text(deed.replacing("-", with: "-\u{2060}")).role(.statement, .effort) }
                             Text(summary.size).role(.bodyStrong, .textQuiet)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
