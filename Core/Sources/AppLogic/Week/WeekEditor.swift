@@ -119,6 +119,13 @@ extension Session {
 }
 
 extension AppState {
+    /// The stretches that were done, with the session they followed. On a gentle day there is none.
+    public mutating func keepStretches(_ exerciseIDs: [String], after session: Session.ID?) {
+        guard !exerciseIDs.isEmpty else { return }
+        record.lastStretches = exerciseIDs
+        if let index = record.sessions.firstIndex(where: { $0.id == session }) { record.sessions[index].stretched = exerciseIDs }
+    }
+
     /// A gentle day that was used. It never counts as training.
     public mutating func keepGentle(_ day: LocalDay) { record.gentleDays = (record.gentleDays ?? []).union([day]) }
 }

@@ -35,6 +35,7 @@ public enum Phrase {
     static let spokenNames = [
         "hip-switches": "Ninety-Ninety Hip Switches",
         "dumbbell-rdl": "Dumbbell Hinge",
+        "dumbbells-rdl": "Two-Dumbbell Hinge",
         "single-leg-rdl": "Single-Leg Hinge, Bodyweight",
     ]
 

@@ -17,7 +17,7 @@ public struct MuscleTraining: Equatable, Sendable {
     public init(_ muscle: Muscle, record: TrainingRecord, today: LocalDay, engine: Engine) {
         let row = MusclesWorked(engine.musclesWorked(for: record, today: today)).rows.first { $0.muscle == muscle }
         week = (row?.words ?? "No sets") + " in the last 7 days"
-        let owned = record.profile.equipment.union([.none, .wall])
+        let owned = Equipment.atHand(record.profile.equipment)
         exercises = engine.library.exercises
             .filter { $0.muscles.primary.contains(muscle) }
             .map { ($0, Set($0.equipment).isSubset(of: owned)) }

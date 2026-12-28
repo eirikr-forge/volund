@@ -202,14 +202,15 @@ public struct Pose: Sendable {
 
     // MARK: What can be read from it
 
-    /// The middle of the body's weight, with the dumbbell it holds.
+    /// The middle of the body's weight, with what it holds in one hand or in both.
     public var balance: Vec {
         let body = Part.all.reduce(Vec.zero) { sum, part in
             let (share, middle) = Body.mass(part)
             return sum + self[part](middle) * share
         }
         guard let load else { return body }
-        return (body + load * Body.dumbbell) / (1 + Body.dumbbell)
+        let weight = Body.dumbbell * Double(max(1, props.count { $0.shape == .dumbbell }))
+        return (body + load * weight) / (1 + weight)
     }
 
     /// How high the lowest point of the body is. Below 0 is under the floor.

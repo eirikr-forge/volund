@@ -20,7 +20,7 @@ import Testing
             push-up pike-push-up inverted-row pull-up hip-thrust single-leg-glute-bridge squat
             """.split(whereSeparator: \.isWhitespace).map(String.init)
         #expect(seeds.filter { Fixture.library[$0] == nil } == [])
-        #expect((90...110).contains(Fixture.library.exercises.count))
+        #expect((110...125).contains(Fixture.library.exercises.count))
     }
 
     @Test func cuesAreShortEnoughToSpeakDuringASet() {

@@ -219,7 +219,7 @@ final class FigureTests: XCTestCase {
         press("Continue", in: app)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { allow.tap() }
-        for name in ["Dumbbell", "Continue", "Later", "Begin training"] { press(name, in: app) }
+        for name in ["Two dumbbells", "Continue", "Later", "Begin training"] { press(name, in: app) }
         XCTAssertTrue(app.buttons["train"].waitForExistence(timeout: 20), "the setup does not end")
     }
 

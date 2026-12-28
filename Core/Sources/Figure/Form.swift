@@ -30,6 +30,7 @@ public enum Form {
         case "jefferson-curl": limits.spineFlexion = -5...95
         case "cat-cow": limits.spineFlexion = -40...50
         case "sun-salutation": (limits.spineFlexion, limits.hipFlexion) = (-40...52, -25...150)
+        case "childs-pose", "childs-pose-toes-tucked": (limits.spineFlexion, limits.hipFlexion) = (-20...52, -25...145)
         case "hip-switches": (limits.hipFlexion, limits.hipAbduction, limits.hipTurn) = (-25...135, -35...55, -50...60)
         case "split-squat-full": (limits.ankle, limits.hipFlexion) = (-58...40, -32...130)
         default: break

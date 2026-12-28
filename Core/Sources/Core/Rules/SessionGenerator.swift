@@ -518,7 +518,7 @@ struct SessionGenerator {
     }
 
     func isAccessory(_ exercise: Exercise) -> Bool {
-        !isWarmUp(exercise) && exercise.pattern != .balance
+        !isWarmUp(exercise) && !exercise.isStretch && exercise.pattern != .balance
     }
 
     func recentAccessories() -> Set<String> {
@@ -573,7 +573,7 @@ struct SessionGenerator {
     // MARK: Warm-up, balance and filler
 
     private func isWarmUp(_ exercise: Exercise) -> Bool {
-        exercise.track == .mobility && exercise.level <= config.rotation.warmUpMaximumLevel
+        exercise.track == .mobility && !exercise.isStretch && exercise.level <= config.rotation.warmUpMaximumLevel
     }
 
     /// Ankle mobility first, then the rest in a new order each day.

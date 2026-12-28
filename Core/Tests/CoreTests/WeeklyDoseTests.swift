@@ -6,7 +6,7 @@ import Testing
 /// What a week owes every muscle, with the numbers typed in by hand.
 @Suite struct WeeklyDoseTests {
     static let floors: [Muscle: Double] = [.chest: 6, .back: 6, .quads: 6, .hamstrings: 6, .glutes: 6, .calves: 6, .shoulders: 5]
-    static let ownerTools: Set<Equipment> = [.dumbbell, .band, .rope]
+    static let ownerTools: Set<Equipment> = [.dumbbells, .pushUpBoard, .band, .rope]
 
     /// Trains on these days of twelve weeks, exactly as asked.
     static func train(

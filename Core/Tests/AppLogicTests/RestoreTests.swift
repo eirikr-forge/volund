@@ -30,7 +30,10 @@ import Testing
         var settings = AppSettings(reminder: ReminderTime(hour: 7, minute: 5), noticeReadOn: Setup.now, isVoiceOff: true)
         (settings.theme, settings.coach, settings.isSoundOff) = (.allCases.last, .woman, false)
         (settings.skin, settings.flush, settings.calm, settings.cue) = (.woman, .tide, CalmSettings(), .homeFirst)
-        return AppState(settings: settings, record: record)
+        settings.calm?.stretchesFirst = true
+        var state = AppState(settings: settings, record: record)
+        state.keepStretches(["calf-stretch-wall", "childs-pose"], after: record.sessions[1].id)
+        return state
     }
 
     /// What the iPhone's store would hold, written and read again.

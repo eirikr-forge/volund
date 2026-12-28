@@ -1,3 +1,4 @@
+import Core
 import Foundation
 import Testing
 
@@ -49,6 +50,43 @@ import Testing
         let run = CalmRun(verse: nil, minutes: 5)
         #expect(run.verseSeconds == 0 && run.seconds == 300)
         #expect(run.moment(at: 0) == .breathing(.breathIn, fullness: 0))
+    }
+
+    /// The minute after the stretches: six breaths, no verse. What was chosen before the switch existed still opens.
+    @Test func theLastMinuteOfTheStretches() throws {
+        let run = CalmRun(verse: nil, minutes: 1)
+        #expect(run.verseSeconds == 0 && run.seconds == 60)
+        let old = try JSONDecoder().decode(CalmSettings.self, from: Data(#"{"minutes":2,"hasVerse":true,"read":[]}"#.utf8))
+        #expect(old.stretchesFirst == nil)
+    }
+
+    /// They run in the player like any session: every one is held on both sides, and the voice never asks how hard it was.
+    @Test func theStretchesRunToTheirEnd() throws {
+        let record = Runs.record()
+        let made = try #require(Setup.engine.stretches(for: record, after: nil, day: LocalDay(Setup.now, in: Setup.utc), now: Setup.now))
+        var run = try #require(SessionRun(made, clock: Setup.engine.clock, at: Setup.now))
+        var seconds = 0
+        while !run.isFinished, seconds < 600 {
+            run.advance(by: 1)
+            seconds += 1
+            #expect(run.askedAbout == nil)
+        }
+        #expect(run.isFinished && (200...300).contains(seconds), "\(seconds) s")
+        #expect(run.session.items.allSatisfy { !$0.performed.isEmpty })
+    }
+
+    @Test func theStretchesAreKeptWithTheirSession() {
+        var record = Runs.record()
+        let session = Setup.engine.makeSession(for: record, request: Runs.request(record)).session
+        record.sessions = [session]
+        var state = AppState(settings: AppSettings(noticeReadOn: Setup.now), record: record)
+        state.keepStretches([], after: session.id)
+        #expect(state.record == record)
+        state.keepStretches(["childs-pose"], after: session.id)
+        #expect(state.record.sessions[0].stretched == ["childs-pose"] && state.record.lastStretches == ["childs-pose"])
+        // On a gentle day there is no session to keep them with.
+        state.keepStretches(["cat-cow"], after: nil)
+        #expect(state.record.sessions[0].stretched == ["childs-pose"] && state.record.lastStretches == ["cat-cow"])
     }
 
     @Test func theBreathingHasItsFullTimeAfterTheVerse() {

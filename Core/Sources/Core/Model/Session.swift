@@ -213,6 +213,8 @@ public struct Session: Codable, Hashable, Identifiable, Sendable {
     public var program: ProgramTag?
     /// Nil when it was not asked or not answered, and in every session from before the question.
     public var feeling: Feeling? = nil
+    /// The stretches done after it, in their order. Nil when there were none. They are no sets and move nothing.
+    public var stretched: [String]? = nil
     /// Made without anything that lands: late in the evening, or where there is no room. A swap keeps to it. Nil in older sessions.
     public var isQuiet: Bool? = nil
 

@@ -120,6 +120,8 @@ public struct TrainingRecord: Codable, Hashable, Sendable {
     public var programs: [ProgramRun]
     /// The days without training on which a Calm or something like it was done to its end. Nil in older data.
     public var gentleDays: Set<LocalDay>?
+    /// The stretches done last, whatever day that was, so the same set never comes twice in a row. Nil before the first ones.
+    public var lastStretches: [String]?
 
     public init(
         profile: UserProfile, sessions: [Session] = [], tests: [TestResult] = [], plan: CorePlan? = nil,

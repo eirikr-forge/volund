@@ -66,6 +66,7 @@ public struct Framing: Hashable, Sendable {
             let box: (low: Vec, high: Vec)
             switch prop.shape {
             case .box(let size), .cushion(let size): box = (Vec(-size.x / 2, 0, -size.z / 2), Vec(size.x / 2, size.y, size.z / 2))
+            case .pushUpBoard: box = (Vec(-0.41, 0, -0.125), Vec(0.41, Motions.handle, 0.125))
             case .dumbbell: box = (Vec(-0.15, -0.06, -0.06), Vec(0.15, 0.06, 0.06))
             default: continue
             }

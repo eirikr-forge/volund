@@ -100,7 +100,9 @@ extension Equipment {
         case .slantBoard: "Slant board"
         case .band: "Resistance band"
         case .rope: "Skipping rope"
-        case .dumbbell: "Dumbbell"
+        case .dumbbell: "One dumbbell"
+        case .dumbbells: "Two dumbbells"
+        case .pushUpBoard: "Push-up board"
         case .pullUpBar: "Pull-up bar"
         }
     }

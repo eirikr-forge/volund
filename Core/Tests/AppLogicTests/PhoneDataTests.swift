@@ -75,7 +75,12 @@ import Testing
             let now = Date(timeIntervalSinceReferenceDate: phone.now)
             let streak = Setup.engine.streak(for: record, today: LocalDay(now, in: Setup.utc))
             #expect([streak.current, streak.longest, streak.graceLeft] == phone.streak, "\(number)")
-            #expect(Setup.engine.locks(for: record, now: now).map(\.exerciseID).sorted() == phone.locked.sorted(), "\(number)")
+            // What came into the library later was not on that iPhone. Everything it knew is locked or open as before.
+            let locked = Setup.engine.locks(for: record, now: now).map(\.exerciseID).filter { id in
+                let exercise = Setup.engine.library[id]!
+                return !exercise.isStretch && !exercise.equipment.contains(.dumbbells) && !exercise.equipment.contains(.pushUpBoard)
+            }
+            #expect(locked.sorted() == phone.locked.sorted(), "\(number)")
             let made = SessionStart(for: record).make(for: record, engine: Setup.engine, now: now, timeZone: Setup.utc)
             #expect(!made.session.items.isEmpty && !phone.next.isEmpty)
             let plan = try #require(record.plan)

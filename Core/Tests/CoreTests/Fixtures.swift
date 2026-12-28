@@ -88,11 +88,13 @@ enum Fixture {
             nextMorningCheckIn: morning.map { CheckIn(painByRegion: [joint: $0]) }, completedFully: true)
     }
 
-    /// Every combination of the equipment that some exercise needs.
+    /// Every combination of the equipment that some exercise needs. One dumbbell and two are one answer, so two of them, with the
+    /// push-up board, stand once in the place of one; and the board stands alone.
     static let equipmentSets: [Set<Equipment>] = {
-        let used = Set(library.exercises.flatMap(\.equipment)).subtracting(Equipment.alwaysAvailable)
+        let used = Set(library.exercises.flatMap(\.equipment)).subtracting(Equipment.alwaysAvailable).subtracting([.dumbbells, .pushUpBoard])
             .sorted { $0.rawValue < $1.rawValue }
-        return (0..<(1 << used.count)).map { mask in Set(used.indices.filter { mask >> $0 & 1 == 1 }.map { used[$0] }) }
+        let all = (0..<(1 << used.count)).map { mask in Set(used.indices.filter { mask >> $0 & 1 == 1 }.map { used[$0] }) }
+        return all + all.filter { $0.contains(.dumbbell) }.map { $0.subtracting([.dumbbell]).union([.dumbbells, .pushUpBoard]) } + [[.pushUpBoard]]
     }()
 
     /// No injury, every joint in every phase, every pair of joints in protect, and everything injured at once.

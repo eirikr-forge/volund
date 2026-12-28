@@ -55,7 +55,7 @@ final class SetupTests: XCTestCase {
         press("Continue", in: app)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { allow.tap() }
-        press("Dumbbell", in: app)
+        press("Two dumbbells", in: app)
         press("Continue", in: app)
         XCTAssertTrue(app.staticTexts["Where are you starting from?"].waitForExistence(timeout: 10), "a hurt ankle skips the rope question")
         press("Later", in: app)

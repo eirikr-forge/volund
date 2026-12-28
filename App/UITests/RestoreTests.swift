@@ -21,7 +21,7 @@ final class RestoreTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["Remind me"].firstMatch.waitForExistence(timeout: 10))
         press("Continue", in: app)
         allowReminders()
-        for name in ["Dumbbell", "Continue", "Later", "Begin training"] { press(name, in: app) }
+        for name in ["Two dumbbells", "Continue", "Later", "Begin training"] { press(name, in: app) }
 
         press("train", in: app)
         answerNoPain(in: app)

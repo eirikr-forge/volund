@@ -49,7 +49,7 @@ public enum Pattern: String, CaseIterable, Codable, Sendable {
 }
 
 public enum Equipment: String, CaseIterable, Codable, Sendable {
-    case none, wall, step, slantBoard, band, rope, dumbbell, pullUpBar
+    case none, wall, step, slantBoard, band, rope, dumbbell, dumbbells, pushUpBoard, pullUpBar
 
     /// Every home has a floor and a wall, so these never need to be owned.
     public static let alwaysAvailable: Set<Equipment> = [.none, .wall]
@@ -63,8 +63,25 @@ public enum Equipment: String, CaseIterable, Codable, Sendable {
         case .band: "a band"
         case .rope: "a rope"
         case .dumbbell: "a dumbbell"
+        case .dumbbells: "two dumbbells"
+        case .pushUpBoard: "a push-up board"
         case .pullUpBar: "a pull-up bar"
         }
+    }
+
+    /// Everything that can be used by someone who owns these. Two dumbbells are also one.
+    public static func atHand(_ owned: Set<Equipment>) -> Set<Equipment> {
+        owned.union(alwaysAvailable).union(owned.contains(.dumbbells) ? [.dumbbell] : [])
+    }
+}
+
+extension Set<Equipment> {
+    /// Takes a tool in or out. One dumbbell and two are one answer to one question, so the last one given counts.
+    public mutating func toggle(_ tool: Equipment) {
+        guard remove(tool) == nil else { return }
+        if tool == .dumbbell { remove(.dumbbells) }
+        if tool == .dumbbells { remove(.dumbbell) }
+        insert(tool)
     }
 }
 

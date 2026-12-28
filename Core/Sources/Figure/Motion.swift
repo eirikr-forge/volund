@@ -95,7 +95,7 @@ public struct Motion: Sendable {
 
 /// Every motion the figure knows.
 public enum Motions {
-    static let all: [String: Motion] = [squats, lunges, hinges, ankles, floor, stretches, pulls, quick, jumps].reduce(into: [:]) { $0.merge($1) { first, _ in first } }
+    static let all: [String: Motion] = [squats, lunges, hinges, ankles, floor, stretches, held, pulls, tools, quick, jumps].reduce(into: [:]) { $0.merge($1) { first, _ in first } }
 
     public static func knows(_ exerciseID: String) -> Bool { all[exerciseID] != nil }
     public static subscript(exerciseID: String) -> Motion? { all[exerciseID] }

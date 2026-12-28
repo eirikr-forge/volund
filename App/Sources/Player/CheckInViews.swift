@@ -237,6 +237,8 @@ struct FinishView: View {
     @State private var isAsking = false
     /// The session that ended here. By the time this screen is gone, the next one may have begun.
     @State private var player: SessionPlayer?
+    /// Offered once, and only until it was done.
+    @State private var stretches: Session?
 
     var body: some View {
         if let engine = model.engine {
@@ -245,7 +247,10 @@ struct FinishView: View {
                     question.background(ForgeGround()).transition(.opacity)
                 } else {
                     Moment(summary: SessionSummary(session, history: model.state?.record.sessions ?? [], engine: engine), session: session) {
-                        MainButton(title: "Continue") { isAsking = true }
+                        VStack(spacing: Spacing.small) {
+                            MainButton(title: "Continue") { isAsking = true }
+                            if stretches != nil { QuietButton(title: "Stretch and finish · 5 min") { model.stretch(after: session) } }
+                        }
                     }
                     .transition(.opacity)
                 }
@@ -253,7 +258,10 @@ struct FinishView: View {
             .animated(.settle, value: isAsking)
             .onAppear {
                 player = model.player
-                player?.afterglow()
+                if model.isAskingNow { isAsking = true } else {
+                    player?.afterglow()
+                    stretches = model.stretches(after: session)
+                }
                 if form == nil, let record = model.state?.record { form = CheckInForm(for: record, after: [session.id]) }
                 #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("count") { isAsking = true }

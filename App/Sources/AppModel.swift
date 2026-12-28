@@ -74,6 +74,52 @@ final class AppModel {
         load()
     }
 
+    /// What the quiet minutes belong to that run now: the session they follow, or a gentle day. Nil at any other time.
+    enum Quiet: Equatable {
+        case after(Session.ID)
+        case gentleDay
+    }
+    private(set) var quiet: Quiet?
+
+    /// The stretches for what has just worked, or for a gentle day. Nil when today's limits leave too little.
+    func stretches(after session: Session?) -> Session? {
+        guard let engine, let record = state?.record else { return nil }
+        return engine.stretches(for: record, after: session, day: LocalDay(.now, in: .current), now: .now)
+    }
+
+    /// They run like any session, with the figure and the voice, but they are never kept as one.
+    func stretch(after session: Session?) {
+        guard let engine, let made = stretches(after: session), let run = SessionRun(made, clock: engine.clock, at: .now) else { return }
+        player?.close()
+        quiet = session.map { .after($0.id) } ?? .gentleDay
+        play(run, isKept: false)
+    }
+
+    private func stretched(_ run: SessionRun) {
+        let done = run.session.items.filter { !$0.performed.isEmpty }.map(\.exerciseID)
+        var session: Session.ID?
+        if case .after(let id) = quiet { session = id }
+        update { $0.keepStretches(done, after: session) }
+        // Whoever left before the first one wants to go on, not to breathe.
+        if done.isEmpty { endQuiet() } else { screen = .calm }
+    }
+
+    /// Back to what the quiet minutes belonged to.
+    func endQuiet() {
+        let was = quiet
+        quiet = nil
+        player?.close()
+        if case .after = was, finished != nil {
+            isAskingNow = true
+            screen = .finish
+        } else {
+            leaveCalm()
+        }
+    }
+
+    /// The last screen of a session goes straight to its question once the stretches are done.
+    private(set) var isAskingNow = false
+
     /// Where Calm was opened from, for the way back.
     private var beforeCalm = Screen.home
 
@@ -257,14 +303,14 @@ final class AppModel {
         if let run { play(run) }
     }
 
-    func play(_ run: SessionRun, speed: Double? = nil) {
+    func play(_ run: SessionRun, speed: Double? = nil, isKept: Bool = true) {
         guard let engine else { return }
         Voice.shared.choose(state?.settings.coach ?? .man)
         player = SessionPlayer(
             run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true,
             trained: MuscleEffort.trained(by: state?.record.sessions ?? [], library: engine.library, before: .now), speed: speed ?? self.speed,
-            keep: { [weak self] run in self?.update { $0.keep(run) } },
-            done: { [weak self] run, frames in self?.ended(run, frames) })
+            keep: { [weak self] run in if isKept { self?.update { $0.keep(run) } } },
+            done: { [weak self] run, frames in if isKept { self?.ended(run, frames) } else { self?.stretched(run) } })
         screen = .player
     }
 
@@ -279,6 +325,7 @@ final class AppModel {
             return
         }
         finished = run.session
+        isAskingNow = false
         screen = .finish
         settleProgram()
         // Today's reminder is no longer needed.
@@ -464,7 +511,7 @@ private enum FrameLogFile {
             store = try? Store(inMemory: true)
             draft.goals = [.bounce, .strength]
             draft.noticeReadOn = .now
-            for tool in [Equipment.dumbbell, .rope] { draft.toggle(tool) }
+            for tool in [Equipment.dumbbells, .rope] { draft.toggle(tool) }
             // The page about progress needs a phase that has been going on for some time.
             let began = ["progress", "restore", "ways", "history"].contains(where: name.hasPrefix) ? Date.now.addingTimeInterval(-86_400 * 200) : .now
             draft.ropeMinutes = 10
@@ -493,6 +540,10 @@ private enum FrameLogFile {
             case "workshop": screen = .workshop
             case "debug": screen = .debugSession
             case "player-work", "player-wide", "player-rest", "player-next", "player-effort", "player-interval", "player-held": stand(name, engine)
+            case "player-stretch":
+                guard let made = stretches(after: nil), var run = SessionRun(made, clock: engine.clock, at: .now) else { return }
+                while !run.step.kind.isWork || run.elapsed < 9 { run.advance(by: 0.1) }
+                play(run, speed: 0, isKept: false)
             case "finish", "feeling", "morning", "home-done": end(name, engine)
             default: screen = .failed("There is no screen named \(name).")
             }

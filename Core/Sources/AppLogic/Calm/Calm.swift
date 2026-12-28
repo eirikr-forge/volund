@@ -6,6 +6,8 @@ public struct CalmSettings: Codable, Hashable, Sendable {
 
     public var minutes = 3
     public var hasVerse = true
+    /// Four gentle stretches before the breathing. Nil until it was chosen.
+    public var stretchesFirst: Bool?
     /// The verses read so far, the oldest first, each as often as it was read. Only the last full round is kept.
     public private(set) var read: [String] = []
 

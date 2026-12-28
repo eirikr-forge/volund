@@ -89,7 +89,7 @@ public struct SetupEditor: Sendable {
 
     public func toggle(_ tool: Equipment, in state: inout AppState) {
         guard OnboardingDraft.equipmentChoices.contains(tool) else { return }
-        if state.record.profile.equipment.remove(tool) == nil { state.record.profile.equipment.insert(tool) }
+        state.record.profile.equipment.toggle(tool)
     }
 
     /// False when it would leave no training day.

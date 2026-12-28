@@ -179,7 +179,7 @@ public struct Engine: Sendable {
     // MARK: What every door is built from
 
     /// Everything that is decided before any exercise is picked.
-    private struct State {
+    struct State {
         var adaptation: Adaptation
         var standing: Limits
         var today: Limits
@@ -188,7 +188,7 @@ public struct Engine: Sendable {
         var easing: Easing?
     }
 
-    private func state(for record: TrainingRecord, today: CheckIn?, day: LocalDay, now: Date) -> State {
+    func state(for record: TrainingRecord, today: CheckIn?, day: LocalDay, now: Date) -> State {
         let adaptation = adaptation(for: record, today: today)
         let isReady = gates.readiness(tests: record.tests, now: now).isOpen
         let feelings = Feelings(sessions: record.sessions, config: config.feeling)
@@ -204,7 +204,7 @@ public struct Engine: Sendable {
         CorePlanner.isLighterWeek(plan, day: day, config: config) ? .week : feelings.easesNext ? .feeling : nil
     }
 
-    private func availability(
+    func availability(
         _ state: State, record: TrainingRecord, equipment: Set<Equipment>? = nil, isQuiet: Bool = false, inIntervals: Bool = false
     ) -> Availability {
         Availability(

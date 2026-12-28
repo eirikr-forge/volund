@@ -1060,6 +1060,7 @@ extension Prop {
         case .box(let size), .cushion(let size): (.zero, size.x * 0.62, size.z * 0.62)
         case .wedge(let width, let depth, _): (Vec(0, 0, -depth / 2), width * 0.62, depth * 0.62)
         case .dumbbell: (.zero, 0.17, 0.09)
+        case .pushUpBoard: (.zero, 0.46, 0.155)
         case .wall, .bar, .band, .rope, .handle: nil
         }
     }

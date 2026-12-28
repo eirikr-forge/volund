@@ -119,7 +119,7 @@ private struct PlayerHead: View {
                 }
                 .lineLimit(1)
                 // "Step-Up" stays on one line.
-                Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(2).minimumScaleFactor(0.6)
+                Text(face.words.title.replacing("-", with: "-\u{2060}")).role(.farTitle).lineLimit(typeSize.isAccessibilitySize ? 3 : 2).minimumScaleFactor(0.6)
                     // The words come first and the figure takes what is left, or a long name is cut at the largest text.
                     .fixedSize(horizontal: false, vertical: true)
                     .id(face.words.title)

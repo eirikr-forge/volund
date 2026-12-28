@@ -9,7 +9,7 @@ extension Motions {
     // MARK: On the back
 
     /// On the back, head towards -z. `pitch` below -90 lifts the hips over the shoulders.
-    private static func onBack(_ pitch: Double = -90, y: Double = 0.119, curl: Double = 0, look: Double = -8) -> Stance {
+    static func onBack(_ pitch: Double = -90, y: Double = 0.119, curl: Double = 0, look: Double = -8) -> Stance {
         Stance(hips: Vec(0, y, 0), trunk: Trunk(pitch: pitch, curl: curl, look: look))
     }
 

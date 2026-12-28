@@ -96,7 +96,7 @@ public struct Rhythm: Hashable, Sendable {
     static let liftFirst: Set<String> = [
         "tibialis-raise-wall", "double-leg-calf-raise", "single-leg-calf-raise", "single-leg-calf-raise-slow", "banded-eversion",
         "banded-inversion", "glute-bridge", "hip-thrust", "single-leg-glute-bridge", "prone-w-raise", "band-row", "inverted-row", "pull-up",
-        "dumbbell-row", "band-pull-apart", "pallof-press", "dumbbell-overhead-press", "dumbbell-floor-press", "step-up-low",
+        "dumbbell-row", "band-pull-apart", "dumbbells-row", "dumbbells-overhead-press", "dumbbells-floor-press", "pallof-press", "dumbbell-overhead-press", "dumbbell-floor-press", "step-up-low",
         "heel-elevated-step-up", "fast-step-up", "knee-drive-wall", "marching-high-knees", "rope-high-knees", "rope-alternate-step",
     ]
 
@@ -122,6 +122,15 @@ public struct Rhythm: Hashable, Sendable {
         "pallof-press": Words("Return", "Press"),
         "dumbbell-overhead-press": Words("Lower", "Press"),
         "dumbbell-floor-press": Words("Lower", "Press", bottom: "Rest"),
+        "dumbbells-rdl": Words("Hips back", "Stand"),
+        "dumbbells-row": Words("Lower", "Pull", top: "Pause"),
+        "dumbbells-overhead-press": Words("Lower", "Press"),
+        "dumbbells-floor-press": Words("Lower", "Press", bottom: "Rest"),
+        "push-up-board": Words("Lower", "Push"),
+        "push-up-board-wide": Words("Lower", "Push"),
+        "push-up-board-narrow": Words("Lower", "Push"),
+        "push-up-board-slow": Words("Lower", "Push", bottom: "Hold"),
+        "push-up-board-feet-raised": Words("Lower", "Push"),
         "wall-push-up": Words("Lower", "Push"),
         "incline-push-up": Words("Lower", "Push"),
         "push-up": Words("Lower", "Push"),

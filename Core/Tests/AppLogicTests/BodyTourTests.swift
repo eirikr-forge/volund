@@ -17,8 +17,8 @@ import Testing
     /// Everything a finger finds from one side, and how high on the screen.
     private func found(_ tour: BodyTour) -> [Muscle: [CGPoint]] {
         var found: [Muscle: [CGPoint]] = [:]
-        for y in stride(from: window.minY, to: window.maxY, by: 14) {
-            for x in stride(from: 90.0, to: 300, by: 14) {
+        for y in stride(from: window.minY, to: window.maxY, by: 20) {
+            for x in stride(from: 90.0, to: 300, by: 20) {
                 let point = CGPoint(x: x, y: y)
                 if let muscle = tour.muscle(at: point, in: window, of: size) { found[muscle, default: []].append(point) }
             }

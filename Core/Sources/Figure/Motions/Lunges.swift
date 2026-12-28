@@ -37,7 +37,7 @@ extension Motions {
         stance.props.append(Prop("wall", .wall, Vec(wall, 0, z), Rotation(-90 * side.sign, about: .up)))
     }
 
-    private static func reverseLunge(_ moment: Moment) -> Stance {
+    static func reverseLunge(_ moment: Moment) -> Stance {
         let down = moment.travel
         // The foot is on its way for the first part, then it stands and the hips go on down.
         let step = (down / 0.62).limited(0...1)

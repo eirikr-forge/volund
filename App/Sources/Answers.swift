@@ -193,7 +193,9 @@ extension Equipment {
         case .slantBoard: "angle"
         case .band: "infinity"
         case .rope: "figure.jumprope"
-        case .dumbbell: "dumbbell.fill"
+        case .dumbbell: "dumbbell"
+        case .dumbbells: "dumbbell.fill"
+        case .pushUpBoard: "rectangle.split.3x1.fill"
         case .pullUpBar: PullUpMark.name
         }
     }

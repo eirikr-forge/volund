@@ -17,15 +17,22 @@ struct CalmView: View {
         }
         .animated(.glow, value: clock == nil)
         .onDisappear { clock?.close() }
-        #if DEBUG
-            .onAppear { if let time = CalmClock.testTime { begin(at: time) } }
-        #endif
+        .onAppear {
+            // After the stretches it goes on by itself.
+            if model.quiet != nil { begin() }
+            #if DEBUG
+                if let time = CalmClock.testTime { begin(at: time) }
+            #endif
+        }
     }
+
+    /// The minute of slow breathing after a session has no verse: it is its last minute, and not a time of its own.
+    private var isLastMinute: Bool { if case .after = model.quiet { true } else { false } }
 
     private func begin(at time: Double? = nil) {
         let settings = model.state?.settings.calm ?? CalmSettings()
-        let verse = settings.next
-        let clock = CalmClock(CalmRun(verse: verse, minutes: settings.minutes, spoken: verse.map { Coach.seconds(toSay: $0.text) }), stoppedAt: time)
+        let verse = isLastMinute ? nil : settings.next
+        let clock = CalmClock(CalmRun(verse: verse, minutes: isLastMinute ? 1 : settings.minutes, spoken: verse.map { Coach.seconds(toSay: $0.text) }), stoppedAt: time)
         if let verse, time == nil { model.update { $0.settings.calm = settings.having(read: verse) } }
         clock.open(speaks: model.state?.settings.isVoiceOff != true)
         self.clock = clock
@@ -33,9 +40,9 @@ struct CalmView: View {
 
     private func end(_ clock: CalmClock) {
         // Ended before its time it was still good, but only a whole one marks the day.
-        if clock.isComplete { model.update { $0.keepGentle(LocalDay(.now, in: .current)) } }
+        if clock.isComplete, !isLastMinute { model.update { $0.keepGentle(LocalDay(.now, in: .current)) } }
         clock.close()
-        model.leaveCalm()
+        if model.quiet == nil { model.leaveCalm() } else { model.endQuiet() }
     }
 }
 
@@ -51,6 +58,7 @@ extension CalmSettings {
 private struct CalmDoor: View {
     @Environment(AppModel.self) private var model
     let begin: () -> Void
+    @State private var stretches: Session?
 
     var body: some View {
         let settings = model.state?.settings.calm ?? CalmSettings()
@@ -64,13 +72,19 @@ private struct CalmDoor: View {
                 SwitchRow(symbol: "book.closed.fill", title: "Open with a verse", detail: "From the King James Version, read once", isOn: settings.hasVerse) { isOn in
                     set { $0.hasVerse = isOn }
                 }
+                if stretches != nil {
+                    SwitchRow(symbol: "figure.flexibility", title: "Stretch first", detail: "A few gentle stretches, about four minutes", isOn: settings.stretchesFirst == true) { isOn in
+                        set { $0.stretchesFirst = isOn }
+                    }
+                }
             }
             Text("Sit or lie down. The iPhone taps softly at each turn of the breath, so you can close your eyes. If you feel dizzy, breathe normally again.")
                 .role(.small, .textQuiet)
         } footer: {
-            MainButton(title: "Begin", action: begin)
+            MainButton(title: "Begin") { if settings.stretchesFirst == true, stretches != nil { model.stretch(after: nil) } else { begin() } }
             QuietButton(title: "Back") { model.leaveCalm() }
         }
+        .onAppear { stretches = model.stretches(after: nil) }
     }
 
     private func set(_ change: (inout CalmSettings) -> Void) {

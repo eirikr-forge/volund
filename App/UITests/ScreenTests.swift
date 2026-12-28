@@ -30,6 +30,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testHeld() throws { try check("player-held", isPlayer: true) }
     @MainActor func testSwap() throws { try check("player-held", sheet: true, isPlayer: true) }
     @MainActor func testFinish() throws { try check("finish", isAlwaysDark: true) }
+    @MainActor func testStretch() throws { try check("player-stretch", isPlayer: true) }
     @MainActor func testMorning() throws { try check("morning") }
     @MainActor func testSetup() throws { try check("setup") }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
@@ -83,6 +84,27 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(button.waitForNonExistence(timeout: 10), "the next phase opens without its tests")
         Thread.sleep(forTimeInterval: 1.5)
         try keep(app.screenshot(), as: "progress-moved-up-\(XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"]))")
+    }
+
+    /// From the last screen of a session into its stretches and out again: the question about how it feels comes either way.
+    @MainActor func testStretchAndFinish() {
+        continueAfterFailure = false
+        let app = open("finish", sheet: false, topic: nil, more: [], largeText: false)
+        func press(_ name: String) {
+            let button = app.buttons[name].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 20), "\(name) is missing")
+            button.tap()
+        }
+        press("Stretch and finish · 5 min")
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 20), "the stretches do not begin")
+        Thread.sleep(forTimeInterval: 8)
+        press("Pause")
+        press("Finish here")
+        press("Finish the session")
+        // Whoever has held one of them still gets the minute of breathing.
+        if app.buttons["End"].firstMatch.waitForExistence(timeout: 5) { app.buttons["End"].firstMatch.tap() }
+        XCTAssertTrue(app.staticTexts["How do you feel now?"].firstMatch.waitForExistence(timeout: 10), "the question is lost")
+        XCTAssertFalse(app.buttons["Stretch and finish · 5 min"].exists)
     }
 
     /// Two questions, and the week is laid out. The way back leads home, where the invitation is gone.

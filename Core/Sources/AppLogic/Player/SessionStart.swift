@@ -137,7 +137,9 @@ public struct SessionStart: Hashable, Sendable {
 
     /// What to put within reach. The floor and a wall are always there.
     public static func tools(for session: Session, library: ExerciseLibrary) -> [Equipment] {
-        let used = Set(session.items.flatMap { library[$0.exerciseID]?.equipment ?? [] })
+        var used = Set(session.items.flatMap { library[$0.exerciseID]?.equipment ?? [] })
+        // Whoever has put out two dumbbells has one as well.
+        if used.contains(.dumbbells) { used.remove(.dumbbell) }
         return OnboardingDraft.equipmentChoices.filter(used.contains)
     }
 }
