@@ -5,6 +5,8 @@ import SwiftUI
 /// Which days to train: the wing of the app icon, one blade for each day. A chosen blade glows.
 struct DayPicker: View {
     let days: Set<Weekday>
+    /// Days that were settled before. They stay lit and cannot be changed here.
+    var closed: Set<Weekday> = []
     let toggle: (Weekday) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     private let wing = WeekWing()
@@ -13,17 +15,21 @@ struct DayPicker: View {
         // Names under large text need more room than the wing has, so the days become a list.
         if typeSize > .large {
             ChoiceList {
-                ForEach(Weekday.allCases, id: \.self) { day in ForgedRow(title: day.title, isOn: days.contains(day)) { toggle(day) } }
+                ForEach(Weekday.allCases.filter { !closed.contains($0) }, id: \.self) { day in ForgedRow(title: day.title, isOn: days.contains(day)) { toggle(day) } }
             }
         } else {
             ZStack {
                 ForEach(wing.blades, id: \.day) { entry in
-                    BladeButton(blade: entry.blade, label: entry.label, day: entry.day, isOn: days.contains(entry.day)) {
-                        HapticPlayer.shared.play(.tap)
-                        toggle(entry.day)
+                    if closed.contains(entry.day) {
+                        BladeView(blade: entry.blade, label: entry.label, day: entry.day, metal: .blazing, metalOpacity: 0.5).accessibilityHidden(true)
+                    } else {
+                        BladeButton(blade: entry.blade, label: entry.label, day: entry.day, isOn: days.contains(entry.day)) {
+                            HapticPlayer.shared.play(.tap)
+                            toggle(entry.day)
+                        }
                     }
                 }
-                WingHub(count: days.count)
+                WingHub(count: count)
             }
             .aspectRatio(WeekWing.size.width / WeekWing.size.height, contentMode: .fit)
             .animated(.strike, value: days)
@@ -32,8 +38,10 @@ struct DayPicker: View {
         Text(summary).role(.body, .textQuiet).frame(maxWidth: .infinity, alignment: typeSize > .large ? .leading : .center)
     }
 
+    private var count: Int { days.union(closed).count }
+
     private var summary: String {
-        switch days.count {
+        switch count {
         case 0: "No days chosen yet"
         case 1: "1 day a week"
         case 7: "Every day. Easy days still count: seven minutes is enough."
@@ -68,6 +76,8 @@ struct BladeView: View {
     let metal: Metal
     var metalOpacity = 1.0
     var showsName = true
+    /// A small sign on plain steel.
+    var mark: String?
     /// Nil for the theme in use.
     var theme: Theme?
     @Environment(\.colorScheme) private var scheme
@@ -89,6 +99,10 @@ struct BladeView: View {
                     Path(blade.outline, closed: true, from: WeekWing.size, in: rect).stroke(ColorToken.ground.color(.dark, in: theme).color, lineWidth: 1.5)
                     Path(blade.rib, closed: false, from: WeekWing.size, in: rect).stroke(Metal.groove.color.opacity(0.28), lineWidth: 1.5)
                     Path(blade.edge, closed: false, from: WeekWing.size, in: rect).stroke(Metal.shine.color.opacity(glows ? 0.95 : 0.5), lineWidth: 1.5)
+                    if let mark {
+                        Image(systemName: mark).font(.system(size: 15, weight: .bold)).foregroundStyle(ColorToken.text.darkColor)
+                            .position(x: blade.middle.x * scale, y: blade.middle.y * scale)
+                    }
                     // A finished day also has a mark, so nobody has to tell two colours apart.
                     if metal == .finished {
                         Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(ColorToken.onEffort.color)

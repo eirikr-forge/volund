@@ -35,16 +35,25 @@ public struct ReminderTime: Codable, Hashable, Sendable {
 public struct Reminder: Hashable, Identifiable, Sendable {
     public var day: LocalDay
     public var time: ReminderTime
+    /// What the day is for, once the week is laid out.
+    public var plan: DayPlan?
+    public var cue: DayCue?
 
     public var id: String { "\(Reminder.idPrefix)\(day)" }
     /// The versions before this one named theirs the same way, so what they left waiting is found and taken away.
     public static let idPrefix = "training-day-"
 
     public static let title = "Völund"
-    public var body: String { Reminder.bodies[day.serial % Reminder.bodies.count] }
+    public var body: String {
+        if plan?.kind == .gentle { return Reminder.gentle }
+        guard let cue else { return Reminder.bodies[day.serial % Reminder.bodies.count] }
+        return cue.title + ": " + (plan?.length.map { "your \($0.minutes) minutes are ready." } ?? "your session is ready.")
+    }
 
     /// This far ahead. Opening the app adds the weeks after it. An iPhone keeps 64 notifications of an app at most.
     public static let daysAhead = 56
+
+    static let gentle = "A gentle day. A few quiet breaths, if you like."
 
     /// They invite, and never count, compare or speak of a day that was missed. Eleven, so the same weekday hears every one before
     /// the first comes again.
@@ -62,16 +71,24 @@ public struct Reminder: Hashable, Identifiable, Sendable {
         "Your body grows from what you do often. Today is a training day.",
     ]
 
-    /// One for each training day ahead and nothing else. Nothing for today when its time has passed or its work is done.
-    public static func plan(for record: TrainingRecord, at time: ReminderTime?, engine: Engine, now: Date, timeZone: TimeZone) -> [Reminder] {
+    /// One for each training day ahead and nothing else, at the day's own time if it has one. A gentle day is only spoken of
+    /// when the user gave it a time. Nothing for today when its time has passed or its work is done.
+    public static func plan(for record: TrainingRecord, at time: ReminderTime?, cue: DayCue? = nil, engine: Engine, now: Date, timeZone: TimeZone) -> [Reminder] {
         guard let time else { return [] }
         let today = LocalDay(now, in: timeZone)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let clock = calendar.dateComponents([.hour, .minute], from: now)
-        let hasPassed = (clock.hour ?? 0, clock.minute ?? 0) >= (time.hour, time.minute)
-        let isDone = record.sessions.contains { $0.day == today && engine.countsTowardStreak($0) }
-        return ((hasPassed || isDone ? 1 : 0)..<daysAhead).map { today + $0 }.filter(record.profile.schedule.isTrainingDay).map { Reminder(day: $0, time: time) }
+        let minute = (clock.hour ?? 0) * 60 + (clock.minute ?? 0)
+        let isDone = record.sessions.contains { $0.day == today && engine.countsTowardStreak($0) } || record.gentleDays?.contains(today) == true
+        let schedule = record.profile.schedule
+        return (0..<daysAhead).compactMap { ahead in
+            let day = today + ahead, plan = schedule.plan(on: day)
+            guard schedule.isTrainingDay(day) || plan?.kind == .gentle && plan?.minuteOfDay != nil else { return nil }
+            let own = plan?.minuteOfDay.map(ReminderTime.init(minuteOfDay:)) ?? time
+            if ahead == 0, isDone || minute >= own.minuteOfDay { return nil }
+            return Reminder(day: day, time: own, plan: plan, cue: cue)
+        }
     }
 }
 

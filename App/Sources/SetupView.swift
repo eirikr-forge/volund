@@ -16,7 +16,7 @@ struct SetupView: View {
                     StepScreen(label: "Setup", title: topic.title, detail: topic.detail) {
                         TopicView(topic: topic, state: state, editor: editor)
                     } footer: {
-                        MainButton(title: "Done") { self.topic = nil }
+                        MainButton(title: "Done") { if model.directTopic == nil { self.topic = nil } else { model.closeTopic() } }
                     }
                     .id(topic)
                     .transition(.opacity)
@@ -29,6 +29,7 @@ struct SetupView: View {
             .animated(.settle, value: topic)
             .animated(.settle, value: showsBackup)
             .task { hasSimpleVoice = await Voice.isSimple() }
+            .onAppear { if let direct = model.directTopic { topic = direct } }
             #if DEBUG
                 .onAppear {
                     let words = ProcessInfo.processInfo.arguments
@@ -116,12 +117,26 @@ private struct TopicView: View {
                 }
             }
         case .goals: GoalList(chosen: profile.goals) { goal in model.edit { $0.toggle(goal, in: &$1) } }
-        case .days: DayPicker(days: SetupEditor.days(of: profile)) { day in model.edit { $0.toggle(day, in: &$1) } }
+        case .days: WeekAnswers(state: state, editor: editor)
         case .reminder:
             if model.reminders.isBlocked {
                 NoteCard(symbol: "bell.slash.fill", title: "Reminders are off", text: "Turn on notifications for Völund in the iPhone’s Settings.")
             }
             ReminderPicker(time: state.settings.reminder) { model.setReminder($0) }
+            if state.settings.reminder != nil {
+                Text("What comes just before it?").role(.heading).accessibilityAddTraits(.isHeader)
+                Text("A plan that hangs on something you do anyway is easier to keep.").role(.small, .textQuiet)
+                ChoiceList {
+                    ForEach(DayCue.allCases, id: \.self) { cue in
+                        ForgedRow(title: cue.title, isOn: state.settings.cue == cue) {
+                            model.edit { editor, state in
+                                editor.toggle(cue, in: &state)
+                                return true
+                            }
+                        }
+                    }
+                }
+            }
         case .rope:
             RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
         case .look: LookPicker(settings: state.settings)

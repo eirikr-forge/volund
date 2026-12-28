@@ -13,8 +13,11 @@ struct WeeklyDose {
 
     /// - Parameter lighter: set in the lighter week. Its sessions count as if they had been usual ones, so nothing in them is caught
     ///   up, and today is planned like a usual day before it loses its third.
+    /// - Parameter next: the next training day of a week that is laid out. Nil without such a week.
+    /// - Parameter isShort: a short day of a week that is laid out. It only makes up what the week would otherwise lack.
     init(
-        record: TrainingRecord, before now: Date, day: LocalDay, plan: CorePlan, lighter: EngineConfig.LighterWeek?, library: ExerciseLibrary,
+        record: TrainingRecord, before now: Date, day: LocalDay, plan: CorePlan, lighter: EngineConfig.LighterWeek?, next: LocalDay? = nil,
+        isShort: Bool = false, library: ExerciseLibrary,
         config: EngineConfig.WeeklyDose
     ) {
         self.library = library
@@ -30,24 +33,39 @@ struct WeeklyDose {
             }
             return total
         }
-        recent = sum(week)
+        let known = sum(week)
+        recent = known
 
         // Any three sessions in a row have to add up. Those of the lighter week before this block, and rounds of intervals, were
         // never meant to.
         let counted = week.filter {
             $0.length.rawValue >= SessionLength.standard.rawValue && $0.style == .full && $0.intervalFormat == nil && $0.day >= plan.startedOn
         }.suffix(config.sessions - 1)
-        asksForCalfRaise = counted.filter { session in session.items.contains { $0.slot == .calf && !$0.performed.isEmpty } }.count < config.sessions - 1
+        asksForCalfRaise = !isShort && counted.filter { session in session.items.contains { $0.slot == .calf && !$0.performed.isEmpty } }.count < config.sessions - 1
         let most = Double(config.mostSetsToCatchUp)
         let isWhole = counted.count == config.sessions - 1
         let done = sum(Array(counted.first.map { first in week.filter { $0.date >= first.date } } ?? []))
         let last = sum(Array(counted.suffix(1)))
+        // A week that is laid out has every one of its days in any seven, the short ones too. Whatever they lack comes today, and
+        // so does what the next day could not catch up alone, once the oldest sessions have left its seven days.
+        let staying = next.map { next in sum(week.filter { next - $0.day < config.days }) } ?? [:]
+        func lack(_ muscle: Muscle, _ floor: Double) -> Double {
+            next == nil ? 0 : max(floor - known[muscle, default: 0], floor - most - staying[muscle, default: 0])
+        }
         var needs: [Muscle: Double] = [:]
+        if isShort {
+            // In the very first week there is nothing to compare with yet.
+            let hasWholeWeek = record.sessions.contains { day - $0.day >= config.days }
+            if hasWholeWeek { for (muscle, floor) in config.floors { needs[muscle] = min(max(0, lack(muscle, floor)), most) } }
+            self.needs = needs
+            return
+        }
         for (muscle, floor) in config.floors {
             // Without two sessions to build on, an even share. With them, what is missing.
             var need = isWhole ? floor - done[muscle, default: 0] : floor / Double(config.sessions)
             // A muscle that rested last time works today, or the next session would have more to catch up than it can.
             if !counted.isEmpty { need = max(need, floor - most - last[muscle, default: 0]) }
+            need = max(need, lack(muscle, floor))
             // After a gap it comes back a little at a time, never all at once.
             needs[muscle] = min(max(0, need), most)
         }

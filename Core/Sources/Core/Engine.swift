@@ -43,8 +43,11 @@ public struct Engine: Sendable {
         let state = state(for: record, today: request.preCheckIn, day: request.day, now: request.date)
         let program = ProgramRules(engine: self, record: record, now: request.date, day: request.day).shape()
         let (plan, reasons) = planner(state, record: record, request: request, program: program).update(random: &random)
-        var generator = generator(state, record: record, request: request, plan: plan)
+        // Only this door follows the hour. What the user chooses to do late in the evening is theirs to choose.
+        let moment = Moment(record: record, request: request, library: library)
+        var generator = generator(state, record: record, request: request, plan: plan, isQuiet: moment.isLate)
         generator.program = program
+        generator.moment = moment
         return generator.today(plan: plan, planReasons: reasons, random: &random)
     }
 
@@ -120,8 +123,8 @@ public struct Engine: Sendable {
         let state = state(for: record, today: session.preCheckIn, day: session.day, now: now)
         let inIntervals = session.blocks.contains { $0.interval != nil && $0.items.contains { $0.exerciseID == exerciseID } }
         let availability = availability(
-            state, record: record, equipment: session.door.choices?.equipment, isQuiet: session.door.choices?.isQuiet ?? false,
-            inIntervals: inIntervals)
+            state, record: record, equipment: record.profile.schedule.journey(on: session.day).map { session.door.choices?.equipment?.intersection($0.equipment) ?? $0.equipment } ?? session.door.choices?.equipment,
+            isQuiet: session.isQuiet ?? session.door.choices?.isQuiet ?? false, inIntervals: inIntervals)
         let others = session.items.filter { $0.exerciseID != exerciseID }.reduce(0) { $0 + $1.plannedContacts }
         let replaced = session.items.filter { $0.exerciseID == exerciseID }
         // Sets already done of the exercise that goes out have used up their landings.
@@ -223,6 +226,10 @@ public struct Engine: Sendable {
         _ state: State, record: TrainingRecord, request: SessionRequest, plan: CorePlan, equipment: Set<Equipment>? = nil,
         isQuiet: Bool = false
     ) -> SessionGenerator {
+        let journey = record.profile.schedule.journey(on: request.day)
+        // Away from home there is what came along, whatever was asked for.
+        let equipment = journey.map { equipment?.intersection($0.equipment) ?? $0.equipment } ?? equipment
+        let isQuiet = isQuiet || journey?.hasRoomToJump == false
         let easing = easing(plan, day: request.day, state.feelings)
         return SessionGenerator(
             library: library, config: config, clock: clock, limits: state.today,

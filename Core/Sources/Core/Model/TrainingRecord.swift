@@ -80,6 +80,8 @@ public struct UserProfile: Codable, Hashable, Sendable {
     public var schedule: TrainingSchedule
     /// Asked once at the start. Nil when the user does not skip.
     public var usualRopeWeek: UsualRopeWeek?
+    /// Nil until the user gave a time.
+    public var rhythm: DayRhythm?
 
     public init(
         goals: Set<Track>, equipment: Set<Equipment>, startingLevel: Int = 2, injuries: InjuryProfile = InjuryProfile(),
@@ -116,6 +118,8 @@ public struct TrainingRecord: Codable, Hashable, Sendable {
     public var ownWorkouts: [OwnWorkout]
     /// Every program ever started, the current one included.
     public var programs: [ProgramRun]
+    /// The days without training on which a Calm or something like it was done to its end. Nil in older data.
+    public var gentleDays: Set<LocalDay>?
 
     public init(
         profile: UserProfile, sessions: [Session] = [], tests: [TestResult] = [], plan: CorePlan? = nil,

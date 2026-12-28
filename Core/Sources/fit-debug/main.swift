@@ -29,6 +29,7 @@ let usage = """
       --area whole|upper|lower|core    --style strength|intervals|bounce|rope|mobility    --quiet
       --intervals steady|even|sprints|ropeRounds                --every days (between sessions, default 2)
       --days 0,2,4 (of every week, instead of --every)
+      --week (short on Monday and Thursday, 40 minutes on Tuesday and Saturday, Friday spare; each day has its own length)
     """
 
 func fail(_ message: String) -> Never {
@@ -53,6 +54,7 @@ struct Options {
     var subject: String?
     var usual: Int?
     var isReady = false
+    var followsWeek = false
     var choices = WorkoutChoices()
     var hasWarmUp = true
     var every = 2
@@ -70,6 +72,7 @@ struct Options {
             if name == "--mobility" { style = .mobilityOnly; continue }
             if name == "--quiet" { choices.isQuiet = true; continue }
             if name == "--light" { Art.look = .light; continue }
+            if name == "--week" { followsWeek = true; continue }
             if name == "--ready" { isReady = true; continue }
             if name == "--no-warmup" { hasWarmUp = false; continue }
             guard let value = rest.popFirst() else { fail("\(name) needs a value") }
@@ -132,7 +135,13 @@ if let joint = options.joint {
 var record = TrainingRecord(
     profile: UserProfile(
         goals: options.goals, equipment: options.equipment, startingLevel: options.level, injuries: InjuryProfile(regions: injuries),
-        schedule: TrainingSchedule(from: LocalDay(start, in: timeZone), days: Set(Weekday.allCases)),
+        schedule: options.followsWeek
+            ? TrainingSchedule(from: LocalDay(start, in: timeZone), week: WeekPlan(
+                [
+                    .monday: DayPlan(.short, at: 19 * 60), .tuesday: DayPlan(.full, .long), .thursday: DayPlan(.short, at: 19 * 60),
+                    .saturday: DayPlan(.full, .long), .sunday: DayPlan(.gentle),
+                ], spare: .friday))
+            : TrainingSchedule(from: LocalDay(start, in: timeZone), days: Set(Weekday.allCases)),
         usualRopeWeek: options.usual.map { UsualRopeWeek(minutes: $0, enteredOn: LocalDay(start, in: timeZone)) }))
 if options.isReady {
     record.tests = Side.allCases.flatMap { side in
@@ -179,11 +188,13 @@ if options.isReady {
 }
 
 @MainActor func request(_ number: Int) -> SessionRequest {
-    let offset = options.days.map { days in (number - 1) / days.count * 7 + days[(number - 1) % days.count] } ?? (number - 1) * options.every
+    let first = LocalDay(start, in: timeZone)
+    let planned = options.followsWeek ? (0..<4_000).lazy.filter { record.profile.schedule.isTrainingDay(first + $0) }.dropFirst(number - 1).first : nil
+    let offset = planned ?? options.days.map { days in (number - 1) / days.count * 7 + days[(number - 1) % days.count] } ?? (number - 1) * options.every
     let date = start.addingTimeInterval(Double(offset) * 86_400)
     let checkIn = CheckIn(painByRegion: Dictionary(uniqueKeysWithValues: injuries.map { ($0.joint, options.pain) }))
     return SessionRequest(
-        length: options.minutes, style: options.style, date: date, timeZone: timeZone, preCheckIn: checkIn,
+        length: record.profile.schedule.plan(on: first + offset)?.length ?? options.minutes, style: options.style, date: date, timeZone: timeZone, preCheckIn: checkIn,
         seed: options.seed &+ UInt64(number - 1))
 }
 

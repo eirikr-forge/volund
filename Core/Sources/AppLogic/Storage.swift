@@ -15,6 +15,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var coach: CoachVoice?
     /// Nil until Calm was opened once.
     public var calm: CalmSettings?
+    /// What the reminder hangs on. Nil when the hour is enough.
+    public var cue: DayCue?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder

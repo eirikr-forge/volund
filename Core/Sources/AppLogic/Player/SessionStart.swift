@@ -58,9 +58,10 @@ public struct SessionStart: Hashable, Sendable {
         length = record.sessions.max { $0.date < $1.date }?.length ?? .standard
     }
 
-    /// The same, and after a gap the shortest session, as an easy way back.
+    /// As long as the day was laid out for. After a gap it is the shortest session, as an easy way back.
     public init(for record: TrainingRecord, on day: LocalDay, engine: Engine) {
         self.init(for: record)
+        if let plan = record.profile.schedule.plan(on: day) { length = plan.length ?? .short }
         if engine.isWayBack(for: record, on: day) { length = .minimum }
     }
 

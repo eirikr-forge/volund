@@ -84,6 +84,19 @@ final class AppModel {
 
     func leaveCalm() { show(beforeCalm) }
 
+    /// The page of the setup that was opened from the home screen, and leads back there.
+    private(set) var directTopic: SetupEditor.Topic?
+
+    func openWeek() {
+        directTopic = .days
+        show(.setup)
+    }
+
+    func closeTopic() {
+        directTopic = nil
+        show(.home)
+    }
+
     func show(_ screen: Screen) {
         restored = nil
         if self.screen == .home { programNews = nil }
@@ -200,7 +213,7 @@ final class AppModel {
     func syncReminders() {
         guard let state else { return }
         guard let engine else { return }
-        let plan = Reminder.plan(for: state.record, at: state.settings.reminder, engine: engine, now: .now, timeZone: .current)
+        let plan = Reminder.plan(for: state.record, at: state.settings.reminder, cue: state.settings.cue, engine: engine, now: .now, timeZone: .current)
         // The time changes many times while the user looks for the right one. Only the last one counts.
         reminderTask?.cancel()
         reminderTask = Task {
@@ -422,6 +435,16 @@ private enum FrameLogFile {
 
 #if DEBUG
     extension AppModel {
+        /// A week round today, so the pictures do not depend on the date: today is a long day, and one was missed three days ago.
+        private func layOutForTests() {
+            let today = LocalDay(.now, in: .current)
+            let plans: [Int: DayPlan] = [0: DayPlan(.full, .long), 2: DayPlan(.short), 4: DayPlan(.full, .long, at: 9 * 60), 6: DayPlan(.gentle)]
+            var week = WeekPlan(Dictionary(uniqueKeysWithValues: plans.map { ((today + $0).weekday, $1) }))
+            week.setSpare((today + 1).weekday)
+            // Laid out some time ago: a new week never speaks of days before it.
+            update { $0.record.profile.schedule = TrainingSchedule(from: today + -14, week: week) }
+        }
+
         /// Lets the screen tests open one screen directly, with example answers and nothing on disk: `-screen days`.
         private func openForTests(_ name: String) {
             guard let engine else { return }
@@ -446,6 +469,7 @@ private enum FrameLogFile {
             finishOnboarding()
             let words = ProcessInfo.processInfo.arguments
             if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
+            if words.contains("-week") { layOutForTests() }
             switch name {
             case "home": screen = .home
             case "start": screen = .start

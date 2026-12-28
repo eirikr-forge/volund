@@ -32,6 +32,8 @@ struct CalmView: View {
     }
 
     private func end(_ clock: CalmClock) {
+        // Ended before its time it was still good, but only a whole one marks the day.
+        if clock.isComplete { model.update { $0.keepGentle(LocalDay(.now, in: .current)) } }
         clock.close()
         model.leaveCalm()
     }
@@ -166,6 +168,8 @@ private struct Ember: View {
 final class CalmClock {
     let run: CalmRun
     private(set) var isOver = false
+    /// It went on to its end.
+    private(set) var isComplete = false
     private(set) var isHeld = false
     @ObservationIgnored private var began: Date?
     @ObservationIgnored private var before = 0.0
@@ -204,7 +208,7 @@ final class CalmClock {
                 for turn in run.turns(from: told, to: now) { HapticPlayer.shared.play(turn == .breathIn ? .breathIn : .breathOut) }
                 if speaks, now >= run.verseSeconds { quiet() }
                 told = now
-                if now >= run.seconds { isOver = true }
+                if now >= run.seconds { (isOver, isComplete) = (true, true) }
             }
             try? await Task.sleep(for: .milliseconds(30))
         }

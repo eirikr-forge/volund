@@ -6,6 +6,8 @@ public struct SessionRequest: Sendable {
     public var date: Date
     /// The user's own calendar day.
     public var day: LocalDay
+    /// The time on the user's own clock, in minutes after midnight.
+    public var minuteOfDay: Int
     public var preCheckIn: CheckIn
     /// The same seed and record always give the same session.
     public var seed: UInt64
@@ -19,6 +21,8 @@ public struct SessionRequest: Sendable {
         self.style = style
         self.date = date
         day = LocalDay(date, in: timeZone)
+        let local = Int((date.timeIntervalSince1970 / 60).rounded(.down)) + timeZone.secondsFromGMT(for: date) / 60
+        minuteOfDay = local - day.serial * 1_440
         self.preCheckIn = preCheckIn
         self.seed = seed ?? UInt64(bitPattern: Int64(day.serial))
         self.id = id
@@ -60,6 +64,7 @@ struct SessionGenerator {
     var easing: Easing?
     var feelings: Feelings?
     var program: ProgramShape?
+    var moment = Moment()
 
     var substitution: Substitution { Substitution(library: library, availability: availability) }
     var pairs: CorePairs { CorePairs(library: library, clock: clock) }
@@ -67,7 +72,12 @@ struct SessionGenerator {
     var goals: Set<Track> { program?.tracks ?? record.profile.goals }
     /// Fewer sets and nothing harder, whatever the cause.
     var isLighterWeek: Bool { easing != nil }
-    var shape: EngineConfig.Shape { config.shapes[request.length] }
+    var shape: EngineConfig.Shape {
+        var shape = config.shapes[request.length]
+        // A stiff body gets the longest warm-up there is.
+        if moment.isEarly { shape.warmUp = .init(low: shape.warmUp.aim, aim: shape.warmUp.high, high: shape.warmUp.high + 30) }
+        return shape
+    }
     /// Balance work closes the session.
     var needsBalance: Bool {
         request.length == .minimum || record.profile.injuries.hasAnkleBelowReturnToSport || program?.needsBalance == true
@@ -76,13 +86,14 @@ struct SessionGenerator {
     // MARK: Today's session
 
     func today(plan: CorePlan, planReasons: [Reason], random: inout SeededRandom) -> GeneratedSession {
-        var notes = planReasons + (program?.notes ?? [])
+        var notes = planReasons + (program?.notes ?? []) + moment.notes
         if request.style == .mobilityOnly {
             // Easy movement has no sets to leave out.
             notes.removeAll { $0.kind == .feeling }
             return finish(mobilityBlocks(from: warmUpExercises(random: &random)), door: .today, plan: plan, notes: notes)
         }
-        if let format = plannedIntervals() {
+        // Hard rounds late in the evening would keep the user awake, and the evening before the long day they would tire the legs.
+        if !moment.isLate, !moment.restsLegs, let format = plannedIntervals() {
             var trial = random
             if let made = intervalBlocks(format, plan: plan, matching: { _ in true }, random: &trial) {
                 notes.append(Reason(.intervals, "\(format.title) today: conditioning is one of your goals"))
@@ -120,10 +131,11 @@ struct SessionGenerator {
         let planned = clock.seconds(blocks)
         var length = request.length
         if case .own = door { length = SessionLength.allCases.last { $0.seconds <= planned } ?? .minimum }
-        let session = Session(
+        var session = Session(
             id: request.id, date: request.date, day: request.day, length: length, style: style ?? request.style, blocks: blocks,
             preCheckIn: request.preCheckIn, door: door, plannedSeconds: planned, limits: limits,
             program: door == .today ? program?.tag : nil)
+        session.isQuiet = availability.isQuiet ? true : nil
         return GeneratedSession(session: session, plan: plan, notes: notes, advice: adaptation.advice)
     }
 
@@ -135,6 +147,14 @@ struct SessionGenerator {
         var rotating: [WorkItem] = []
         let coreIDs = coreLadder(plan)
         var pool = accessoryPool(coreIDs: coreIDs)
+        var plan = plan
+        if moment.restsLegs {
+            // A program's own places stay: it knows what it builds on.
+            plan.slots.removeAll { [.squat, .hinge, .kneeLunge].contains($0.slot) && program?.focus.contains($0.slot) != true }
+            pool.removeAll { $0.tiresLegs }
+        }
+        // The back does not like to be rounded under load before it has woken up.
+        if moment.isEarly { pool.removeAll { $0.loads[.spinalFlexionLoad] >= 2 } }
         // After an unpleasant session nothing among the rotating exercises lands, so this one can never come out harder.
         if easing == .feeling { pool.removeAll(where: \.hasLandings) }
         let recent = recentAccessories()
@@ -164,12 +184,17 @@ struct SessionGenerator {
 
         // The week comes first: every muscle that needs sets today gets them before the time goes to anything else.
         // A lighter week is built the same way, and then loses a third.
-        let dose = request.length.rawValue < SessionLength.standard.rawValue ? nil : WeeklyDose(
-            record: record, before: request.date, day: request.day, plan: plan, lighter: easing == .week ? config.lighterWeek : nil, library: library, config: config.weeklyDose)
+        // A short session has no time for a dose of its own. In a week that is laid out it makes up what the week would lack.
+        let schedule = record.profile.schedule
+        let next = schedule.week.flatMap { _ in (1...7).map { request.day + $0 }.first(where: schedule.isTrainingDay) }
+        let isShort = request.length.rawValue < SessionLength.standard.rawValue
+        let dose = isShort && !(next != nil && request.length == .short) ? nil : WeeklyDose(
+            record: record, before: request.date, day: request.day, plan: plan, lighter: easing == .week ? config.lighterWeek : nil,
+            next: next, isShort: isShort, library: library, config: config.weeklyDose)
         var core: [WorkItem] = []
         if let dose {
             core = doseItems(plan: plan, dose: dose, used: &used, secondsLeft: &left, notes: &notes)
-            pool.removeAll { !$0.isSpring && dose.isFull($0, with: core) }
+            if !isShort { pool.removeAll { !$0.isSpring && dose.isFull($0, with: core) } }
             let behind = dose.missing(with: core + main)
             var helping = pool.filter { exercise in exercise.muscles.primary.contains { behind[$0] != nil } }
             if !helping.isEmpty { addAccessories(from: &helping, upTo: 1, share: 1) }
@@ -181,10 +206,11 @@ struct SessionGenerator {
             addAccessories(from: &featured, upTo: min(program.featuredCount, shape.accessories), share: 0.45)
         }
         addAccessories(from: &pool, upTo: shape.accessories, share: 0.45)
-        coreItems(&core, plan: plan, dose: dose, used: &used, secondsLeft: &left, notes: &notes)
+        // The rest of a short session goes through the core in turns, as it always did.
+        coreItems(&core, plan: plan, dose: isShort ? nil : dose, used: &used, secondsLeft: &left, notes: &notes)
         addAccessories(from: &pool, upTo: shape.maximumAccessories, share: 1)
-        fillWithCoreSets(&core, plan: plan, dose: dose, used: &used, secondsLeft: &left)
-        if let dose, !isLighterWeek { notes += shortfalls(of: dose, items: main + rotating + core) }
+        fillWithCoreSets(&core, plan: plan, dose: isShort ? nil : dose, used: &used, secondsLeft: &left)
+        if let dose, !isLighterWeek, !isShort { notes += shortfalls(of: dose, items: main + rotating + core) }
         if isLighterWeek { lighten(&core, &rotating, secondsLeft: &left) }
 
         let frame = frame(secondsLeft: left, used: used, random: &random)
@@ -334,7 +360,10 @@ struct SessionGenerator {
 
     /// Why a muscle stays below its week's work, in the words of whatever holds it back.
     private func shortfalls(of dose: WeeklyDose, items: [WorkItem]) -> [Reason] {
-        dose.missing(with: items).keys.sorted { $0.rawValue < $1.rawValue }.map { muscle in
+        dose.missing(with: items).keys.sorted { $0.rawValue < $1.rawValue }
+            // Why the legs rest has been said already.
+            .filter { !moment.restsLegs || ![.quads, .hamstrings, .glutes].contains($0) }
+            .map { muscle in
             let exercises = library.exercises.filter { $0.shares[muscle] == 1 && $0.track != .conditioning && !$0.hasLandings }
                 .sorted { ($0.level, $0.id) < ($1.level, $1.id) }
             let why: String
@@ -549,7 +578,13 @@ struct SessionGenerator {
 
     /// Ankle mobility first, then the rest in a new order each day.
     func warmUpExercises(random: inout SeededRandom) -> [Exercise] {
-        let allowed = random.shuffled(library.exercises.filter { isWarmUp($0) && availability.allows($0) })
+        var allowed = random.shuffled(library.exercises.filter { isWarmUp($0) && availability.allows($0) })
+        if moment.isEarly {
+            // Gentler too: the easy ones, as long as there are enough of them.
+            allowed.removeAll { $0.loads[.spinalFlexionLoad] >= 2 }
+            let easy = allowed.filter { $0.level <= 1 }
+            if easy.count >= 4 { allowed = easy }
+        }
         let ankle = allowed.filter { $0.pattern == .isolation && $0.loads[.ankleDorsiflexionDepth] > 0 }.max { $0.level < $1.level }
         let ordered = (ankle.map { [$0] } ?? []) + allowed.filter { $0.id != ankle?.id }
         // Two rungs of the same ladder in one warm-up would be the same movement twice, so the easier one goes last.

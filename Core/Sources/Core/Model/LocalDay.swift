@@ -85,26 +85,3 @@ extension LocalDay: Codable {
 public enum Weekday: Int, CaseIterable, Codable, Sendable {
     case monday = 1, tuesday, wednesday, thursday, friday, saturday, sunday
 }
-
-/// The user's training days. A change applies from its day onward, so it never rewrites past streaks.
-public struct TrainingSchedule: Codable, Hashable, Sendable {
-    public struct Entry: Codable, Hashable, Sendable {
-        public var from: LocalDay
-        public var days: Set<Weekday>
-    }
-
-    public private(set) var entries: [Entry]
-
-    public init(from day: LocalDay, days: Set<Weekday>) {
-        entries = [Entry(from: day, days: days)]
-    }
-
-    public mutating func change(to days: Set<Weekday>, from day: LocalDay) {
-        entries.removeAll { $0.from >= day }
-        entries.append(Entry(from: day, days: days))
-    }
-
-    public func isTrainingDay(_ day: LocalDay) -> Bool {
-        entries.last { $0.from <= day }?.days.contains(day.weekday) ?? false
-    }
-}

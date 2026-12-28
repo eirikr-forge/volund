@@ -4,8 +4,9 @@ import Foundation
 /// What the home screen says today, worked out from the record alone.
 public struct HomeToday: Hashable, Sendable {
     /// How a day's blade looks: rest and planned days are cold steel, today is in the fire, a finished day keeps its heat.
+    /// A gentle day is no work: planned it is cold like a rest day, and used it is plain steel with a leaf.
     public enum BladeState: Hashable, Sendable {
-        case rest, planned, today, done
+        case rest, gentle, eased, planned, today, done
     }
 
     /// A session as it would be on a day without pain, made by the same rules that make it when it starts.
@@ -55,7 +56,13 @@ public struct HomeToday: Hashable, Sendable {
     /// Today is a training day whose session is still to be done. Only then is starting it the main thing on the screen.
     public let isOpen: Bool
     /// No training is planned today, and none was done.
-    public var isRestDay: Bool { week[today] == .rest }
+    public var isRestDay: Bool { [.rest, .gentle, .eased].contains(week[today]) }
+    /// Calm has its place on a day without training, and after the work when bedtime is near.
+    public let offersCalm: Bool
+    /// A quiet time is planned today and still to come.
+    public var isGentleDay: Bool { week[today] == .gentle }
+    /// While the user is away: "Until Friday 8 January: the band, no jumps".
+    public let journey: String?
     /// This week, Monday to Sunday.
     public let week: [Weekday: BladeState]
     private let today: Weekday
@@ -70,10 +77,14 @@ public struct HomeToday: Hashable, Sendable {
         week = Dictionary(uniqueKeysWithValues: Weekday.allCases.map { weekday in
             let day = monday + (weekday.rawValue - 1)
             let state: BladeState =
-                trained.contains(day) ? .done : !schedule.isTrainingDay(day) ? .rest : day == today ? .today : .planned
+                trained.contains(day) ? .done
+                : schedule.isTrainingDay(day) ? (day == today ? .today : .planned)
+                : record.gentleDays?.contains(day) == true ? .eased
+                : schedule.plan(on: day)?.kind == .gentle ? .gentle : .rest
             return (weekday, state)
         })
         self.today = today.weekday
+        journey = schedule.journey(on: today)?.words()
         isOpen = week[today.weekday] == .today
         let wait = isOpen ? 0 : (1...7).first { schedule.isTrainingDay(today + $0) }
         var calendar = Calendar(identifier: .gregorian)
@@ -81,6 +92,9 @@ public struct HomeToday: Hashable, Sendable {
         preview = wait.flatMap { calendar.date(byAdding: .day, value: $0, to: now) }.map {
             Preview(SessionStart(for: record, on: LocalDay($0, in: timeZone), engine: engine).make(for: record, engine: engine, now: $0, timeZone: timeZone), engine: engine)
         }
+        let clock = calendar.dateComponents([.hour, .minute], from: now)
+        let isLate = record.profile.rhythm?.isLate((clock.hour ?? 0) * 60 + (clock.minute ?? 0)) == true
+        offersCalm = [.rest, .gentle, .eased].contains(week[today.weekday]) || week[today.weekday] == .done && isLate
         previewLabel = isOpen ? nil : wait.map { $0 == 1 ? "Next, tomorrow" : "Next, on \((today + $0).weekday.title)" }
         switch week[today.weekday] {
         case .done:
@@ -91,6 +105,14 @@ public struct HomeToday: Hashable, Sendable {
             headline = preview?.title ?? "Training day"
             detail = HomeToday.wayBack(engine.streak(for: record, today: today), today: today) ?? "Short on time? Seven minutes already count."
             action = "Start today’s session"
+        case .gentle:
+            headline = "Gentle day"
+            detail = "There is nothing you have to do. A few quiet minutes are enough."
+            action = "Train today anyway"
+        case .eased:
+            headline = "A quiet day, well used"
+            detail = "Rest is part of the training."
+            action = "Train today anyway"
         default:
             headline = "Rest day"
             detail = "Muscles and tendons get stronger on days like this."
@@ -127,9 +149,10 @@ public struct HomeToday: Hashable, Sendable {
         func days(_ states: Set<BladeState>) -> String {
             Weekday.allCases.filter { states.contains(week[$0] ?? .rest) }.map { $0[keyPath: name] }.joined(separator: ", ")
         }
-        let (done, planned) = (days([.done]), days([.planned, .today]))
-        let parts = [done.isEmpty ? "" : "Trained: \(done).", planned.isEmpty ? "" : "Training days: \(planned)."].filter { !$0.isEmpty }
-        return parts.isEmpty ? "No training days this week." : parts.joined(separator: " ")
+        let (done, planned, gentle) = (days([.done]), days([.planned, .today]), days([.gentle, .eased]))
+        var parts = [done.isEmpty ? "" : "Trained: \(done).", planned.isEmpty ? "" : "Training days: \(planned)."].filter { !$0.isEmpty }
+        if parts.isEmpty { parts = ["No training days this week."] }
+        return (parts + (gentle.isEmpty ? [] : ["Gentle: \(gentle)."])).joined(separator: " ")
     }
 }
 

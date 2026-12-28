@@ -112,8 +112,8 @@ extension AppState {
 }
 
 extension LocalDay {
-    /// Noon at Greenwich, for writing the day out. Its weekday and date are the same everywhere then.
-    private var noon: Date { Date(timeIntervalSince1970: Double(serial) * 86_400 + 43_200) }
+    /// Noon at Greenwich, for writing the day out and for a control that chooses a date. Its weekday and date are the same everywhere then.
+    public var noon: Date { Date(timeIntervalSince1970: Double(serial) * 86_400 + 43_200) }
 
     /// "Wednesday 23 December"
     public func words(in locale: Locale = .current, withYear: Bool = false) -> String {

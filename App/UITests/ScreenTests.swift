@@ -34,6 +34,11 @@ final class ScreenTests: XCTestCase {
     @MainActor func testSetup() throws { try check("setup") }
     @MainActor func testKnownInjury() throws { try check("setup", sheet: true, topic: "injuries") }
     @MainActor func testLook() throws { try check("setup", topic: "look") }
+    @MainActor func testWeekQuestions() throws { try check("setup", topic: "days") }
+    @MainActor func testWeek() throws { try check("setup", topic: "days", more: ["-week"]) }
+    @MainActor func testOneDayOfTheWeek() throws { try check("setup", sheet: true, topic: "days", more: ["-week"]) }
+    @MainActor func testAwayFromHome() throws { try check("setup", sheet: true, topic: "days", more: ["-week", "-journey"]) }
+    @MainActor func testHomeWithAWeek() throws { try check("home", more: ["-week"]) }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
     @MainActor func testCalm() throws { try check("calm") }
     @MainActor func testCalmVerse() throws { try check("calm", more: ["-calm", "8"], isAlwaysDark: true) }
@@ -74,6 +79,45 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(button.waitForNonExistence(timeout: 10), "the next phase opens without its tests")
         Thread.sleep(forTimeInterval: 1.5)
         try keep(app.screenshot(), as: "progress-moved-up-\(XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"]))")
+    }
+
+    /// Two questions, and the week is laid out. The way back leads home, where the invitation is gone.
+    @MainActor func testLayingOutTheWeek() {
+        continueAfterFailure = false
+        let app = open("home", sheet: false, topic: nil, more: [], largeText: false)
+        let invitation = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lay out your week'")).firstMatch
+        XCTAssertTrue(invitation.waitForExistence(timeout: 20))
+        invitation.tap()
+        for name in ["Tuesday", "Saturday", "Next"] {
+            XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 10), "\(name) is missing")
+            app.buttons[name].firstMatch.tap()
+        }
+        // The days from before are chosen already, so the ones that stay free are taken away.
+        for name in ["Wednesday", "Friday", "Sunday", "Lay out the week"] {
+            XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 10), "\(name) is missing")
+            app.buttons[name].firstMatch.tap()
+        }
+        let summary = app.staticTexts["4 training days, 110 minutes in all"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 10), "the week is not the one that fits these answers")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["train"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(invitation.exists)
+    }
+
+    /// Today's session goes to another day, and today asks for nothing any more.
+    @MainActor func testMovingASession() {
+        continueAfterFailure = false
+        let app = open("home", sheet: false, topic: nil, more: ["-week"], largeText: false)
+        let move = app.buttons["move"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 20))
+        // It may stand behind the foot of the page.
+        app.swipeUp()
+        move.tap()
+        let days = app.buttons.matching(NSPredicate(format: "label CONTAINS 'free day' OR label CONTAINS 'spare day' OR label CONTAINS 'short session' OR label CONTAINS 'gentle day'"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10), "no day is offered")
+        days.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Rest day"].firstMatch.waitForExistence(timeout: 10), "today still asks for the session")
+        XCTAssertTrue(move.waitForNonExistence(timeout: 10))
     }
 
     /// The coach has two voices: each can be heard and chosen, and this iPhone can open every line of both.
