@@ -6,6 +6,7 @@ import SwiftUI
 /// exercise.
 struct BuilderPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isPicking = false
     @State private var isDeleting = false
     /// The exercise whose dose is open.
@@ -38,15 +39,19 @@ struct BuilderPage: View {
                         isOn: draft.hasWarmUp || check.needsWarmUp) { isOn in set { $0.hasWarmUp = isOn } }
                         .disabled(check.needsWarmUp)
                 }
+                // At the largest text the foot has room for two buttons, or nothing is left to scroll.
+                if typeSize.isAccessibilitySize, !draft.entries.isEmpty { saveButton(draft, check) }
                 if !draft.isNew { QuietButton(title: "Delete this workout") { isDeleting = true } }
             } footer: {
                 if draft.entries.isEmpty {
                     MainButton(title: "Choose exercises") { isPicking = true }
                 } else {
                     MainButton(title: "Save and start") { model.save(draft, starts: true) }.disabled(check.problem != nil)
-                    QuietButton(title: "Save") { model.save(draft, starts: false) }.disabled(check.problem != nil)
                 }
-                QuietButton(title: draft.isNew ? "Leave without saving" : "Back without saving") { model.waysPage = .all }
+                HStack(spacing: Spacing.small) {
+                    QuietButton(title: draft.entries.isEmpty ? "Back" : "Don’t save") { model.waysPage = .all }
+                    if !typeSize.isAccessibilitySize, !draft.entries.isEmpty { saveButton(draft, check) }
+                }
             }
             .sheet(isPresented: $isPicking) { ExercisePicker() }
             .confirmationDialog("Delete “\(draft.name)”?", isPresented: $isDeleting, titleVisibility: .visible) {
@@ -57,6 +62,10 @@ struct BuilderPage: View {
             }
             .onAppear { if draft.isNew, draft.entries.isEmpty { isPicking = true } }
         }
+    }
+
+    private func saveButton(_ draft: WorkoutDraft, _ check: WorkoutCheck) -> some View {
+        QuietButton(title: "Save for later") { model.save(draft, starts: false) }.disabled(check.problem != nil)
     }
 
     private func detail(_ draft: WorkoutDraft, _ check: WorkoutCheck) -> String {

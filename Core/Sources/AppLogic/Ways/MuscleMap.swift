@@ -82,7 +82,7 @@ public struct MuscleMap: Sendable {
 public struct MusclesWorked: Hashable, Sendable {
     public struct Row: Hashable, Identifiable, Sendable {
         public let muscle: Muscle
-        /// "6 sets", "2.5 sets"
+        /// "6 sets". A muscle that only helps counts half a set, and halves are rounded up
         public let words: String
         public var id: Muscle { muscle }
     }
@@ -98,8 +98,8 @@ public struct MusclesWorked: Hashable, Sendable {
         heat = MuscleMap.heat(sets)
         let order = Muscle.allCases
         rows = sets.filter { $0.value > 0 }.sorted { ($1.value, order.firstIndex(of: $0.key)!) < ($0.value, order.firstIndex(of: $1.key)!) }.map {
-            let number = $0.value == $0.value.rounded() ? "\(Int($0.value))" : "\(($0.value * 10).rounded() / 10)"
-            return Row(muscle: $0.key, words: number == "1" ? "1 set" : "\(number) sets")
+            let number = max(1, Int($0.value.rounded()))
+            return Row(muscle: $0.key, words: number == 1 ? "1 set" : "\(number) sets")
         }
         let missing = order.filter { (sets[$0] ?? 0) <= 0 }.map { $0.title.lowercased() }
         rest = !namesRest || rows.isEmpty || missing.isEmpty ? nil : "Not yet: " + (missing.count == 1 ? missing[0] : missing.dropLast().joined(separator: ", ") + " and " + missing[missing.count - 1])

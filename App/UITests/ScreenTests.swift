@@ -42,10 +42,10 @@ final class ScreenTests: XCTestCase {
     @MainActor func testRestore() throws { try check("restore") }
     @MainActor func testWays() throws { try check("ways") }
     @MainActor func testChoosing() throws { try check("ways-choose", pages: 5) }
-    @MainActor func testChoosingIntervals() throws { try check("ways-intervals", pages: 6) }
+    @MainActor func testChoosingIntervals() throws { try check("ways-intervals", pages: 10) }
     @MainActor func testStartOfAChosenWorkout() throws { try check("ways-start") }
     @MainActor func testBuilding() throws { try check("ways-build", pages: 6) }
-    @MainActor func testPickingExercises() throws { try check("ways-new", pages: 3) }
+    @MainActor func testPickingExercises() throws { try check("ways-new", pages: 16) }
     @MainActor func testPrograms() throws { try check("ways-programs") }
     @MainActor func testAProgram() throws { try check("ways-program") }
     @MainActor func testRopeTests() throws { try check("ways-rope") }
@@ -97,6 +97,8 @@ final class ScreenTests: XCTestCase {
     @MainActor private static var unanswered = 0
     /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size.
     @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat)] = [:]
+    /// How high all words of the page are at the standard size.
+    @MainActor private var heights: [String: CGFloat] = [:]
 
     /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
     @MainActor func testThemes() throws {
@@ -131,6 +133,7 @@ final class ScreenTests: XCTestCase {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
+        heights = [:]
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
@@ -151,6 +154,7 @@ final class ScreenTests: XCTestCase {
                     (last, idleSwipes, page) = (pixels, 0, page + 1)
                     keep(picture, as: "\(name)-\(page)")
                     if page == 1 { XCTAssertEqual(try brightness(picture) < 0.5, look == "dark" || isPlayer || isAlwaysDark, "\(name) has the wrong ground") }
+                    if !largeText, let whole = try? app.snapshot() { measure(whole) }
                     if page <= 2 { try audit(app, name, hasWheel: hasWheel) }
                     if largeText {
                         for (label, small) in doubted {
@@ -171,6 +175,11 @@ final class ScreenTests: XCTestCase {
             }
         }
         XCTAssertTrue(doubted.isEmpty, "\(screen): these words do not grow: \(doubted.keys.sorted())")
+    }
+
+    @MainActor private func measure(_ element: any XCUIElementSnapshot) {
+        if !element.label.isEmpty, element.elementType == .staticText { heights[element.label] = max(heights[element.label] ?? 0, element.frame.height) }
+        for child in element.children { measure(child) }
     }
 
     /// How bright the ground is, from 0 to 1, at the left edge just above the end of the screen.
@@ -220,6 +229,11 @@ final class ScreenTests: XCTestCase {
                         self.doubted[element.label] = (element.elementType, element.frame.height)
                     }
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | compared at the two sizes") { _ in }
+                    return true
+                }
+                // At the largest size it says so of words whose tile stands elsewhere at another size. What counts is how high they are.
+                if issue.auditType == .dynamicType, name.hasSuffix("largest"), let element = issue.element, let small = self.heights[element.label], element.frame.height > small * 1.5 {
+                    XCTContext.runActivity(named: "MEASURED \(finding) | \(small) high at the standard size") { _ in }
                     return true
                 }
                 // Letters in the picture that Xcode has no element for: words that fade out under the foot of a page that scrolls.

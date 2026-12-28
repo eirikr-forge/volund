@@ -22,15 +22,17 @@ struct MuscleMapView: View {
         let (plates, patches) = (Self.plates, MuscleMap.patches(face).map { (heat[$0.muscle] ?? 0, $0.outline) })
         return Canvas { @Sendable context, size in
             let rect = CGRect(origin: .zero, size: size)
+            // As small as on a tile, every line that says nothing is left out.
+            let isSmall = size.height < 140
             for plate in plates {
                 let outline = Path(plate.outline, closed: true, from: BodyFigure.size, in: rect)
                 context.fill(outline, with: .color(metal))
-                context.stroke(outline, with: .color(edge), lineWidth: 0.75)
+                context.stroke(outline, with: .color(edge), lineWidth: isSmall ? 0.4 : 0.75)
             }
             for (warmth, points) in patches {
                 let patch = Path(points, closed: true, from: BodyFigure.size, in: rect)
                 if warmth > 0 { context.fill(patch, with: .color(amber.opacity(0.35 + 0.65 * warmth))) }
-                context.stroke(patch, with: .color(warmth > 0 ? edge : ground), lineWidth: 0.75)
+                if !isSmall { context.stroke(patch, with: .color(warmth > 0 ? edge : ground), lineWidth: 0.75) }
             }
         }
         .aspectRatio(BodyFigure.size.width / BodyFigure.size.height, contentMode: .fit)

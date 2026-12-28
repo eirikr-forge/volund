@@ -45,9 +45,7 @@ private struct WaysList: View {
     var body: some View {
         if let ways = model.ways(now: .now), let record = model.state?.record {
             StepScreen(label: "Völund", title: "More ways to train", detail: "Each one follows the same rules as today’s session, and counts just as much.") {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Spacing.small) {
-                    ForEach(ways.ready) { ready in Tile(ready: ready) { model.start(.chosen(choices: ready.workout.choices)) } }
-                }
+                EvenGrid(items: ways.ready, columns: typeSize.isAccessibilitySize ? 1 : 2) { ready in Tile(ready: ready) { model.start(.chosen(choices: ready.workout.choices)) } }
                 ForgedRow(symbol: "slider.horizontal.3", title: "Put one together", detail: "Body area, style, time and tools") {
                     model.waysPage = .choose(record.lastChoices ?? WorkoutChoices(length: .standard))
                 }
@@ -100,7 +98,7 @@ private struct Tile: View {
                 }
             }
             .padding(Spacing.medium)
-            .frame(maxWidth: .infinity, minHeight: 108)
+            .frame(maxWidth: .infinity, minHeight: 108, maxHeight: .infinity)
             .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
             .contentShape(.rect)
         }
@@ -211,29 +209,52 @@ struct Chips<Item: Hashable>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : typeSize > .large ? 140 : 100), spacing: Spacing.small)], spacing: Spacing.small) {
-            ForEach(all, id: \.self) { item in
-                let isOn = item == chosen
-                Button {
-                    HapticPlayer.shared.play(.tap)
-                    choose(item)
-                } label: {
-                    HStack(spacing: Spacing.tight) {
-                        // Never only another colour.
-                        if isOn { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(ColorToken.onAction.color) }
-                        Text(title(item)).role(.body, isOn ? .onAction : .text).multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, Spacing.small)
-                    .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget)
-                    .background((isOn ? ColorToken.action : .surface).color, in: .rect(cornerRadius: Radius.control))
-                    .contentShape(.rect)
+        // Four stand two by two, so none is left alone in a line.
+        EvenGrid(items: all.map(Named.init), columns: typeSize.isAccessibilitySize ? 1 : typeSize > .large || all.count == 4 ? 2 : 3) { named in
+            let item = named.id
+            let isOn = item == chosen
+            Button {
+                HapticPlayer.shared.play(.tap)
+                choose(item)
+            } label: {
+                HStack(spacing: Spacing.tight) {
+                    // Never only another colour.
+                    if isOn { Image(systemName: "checkmark").font(TypeRole.small.font).foregroundStyle(ColorToken.onAction.color) }
+                    Text(title(item)).role(.body, isOn ? .onAction : .text).multilineTextAlignment(.center)
                 }
-                .buttonStyle(PressedStyle())
-                .accessibilityLabel(title(item))
-                .accessibilityAddTraits(isOn ? .isSelected : [])
+                .padding(.horizontal, Spacing.tight)
+                .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget, maxHeight: .infinity)
+                .background((isOn ? ColorToken.action : .surface).color, in: .rect(cornerRadius: Radius.control))
+                .contentShape(.rect)
             }
+            .buttonStyle(PressedStyle())
+            .accessibilityLabel(title(item))
+            .accessibilityAddTraits(isOn ? .isSelected : [])
         }
         .animated(.strike, value: chosen)
+    }
+
+    private struct Named: Identifiable { let id: Item }
+}
+
+/// Tiles side by side, all of one line equally high.
+struct EvenGrid<Item: Identifiable, Tile: View>: View {
+    let items: [Item]
+    let columns: Int
+    @ViewBuilder let tile: (Item) -> Tile
+
+    var body: some View {
+        VStack(spacing: Spacing.small) {
+            ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { first in
+                let row = items[first..<min(first + columns, items.count)]
+                HStack(spacing: Spacing.small) {
+                    ForEach(row) { tile($0) }
+                    // Keeps the last ones as wide as those above.
+                    ForEach(row.count..<max(columns, row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

@@ -109,9 +109,19 @@ final class WaysTests: XCTestCase {
         continueAfterFailure = false
         let app = open(["-screen", "history"])
         press("Export to Files", in: app)
-        Thread.sleep(forTimeInterval: 6)
+        // The page belongs to the iPhone, and a busy Mac takes its time with it.
+        let save = app.buttons["Save"].firstMatch
+        let isThere = save.waitForExistence(timeout: 90)
+        Thread.sleep(forTimeInterval: 3)
         keep(app, as: "files-page")
-        XCTAssertFalse(app.buttons["Export to Files"].isHittable, "nothing has opened over the page")
+        XCTAssertTrue(isThere, "the page for choosing a place has not opened")
+        guard save.isEnabled else { return }
+        save.tap()
+        // A place that holds the files of an earlier try asks first.
+        let replace = app.buttons["Replace"].firstMatch
+        if replace.waitForExistence(timeout: 5) { replace.tap() }
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Exported'")).firstMatch.waitForExistence(timeout: 30))
+        keep(app, as: "files-saved")
     }
 
     /// A run ends with one tap, the number is asked for, and the next page says what it means.

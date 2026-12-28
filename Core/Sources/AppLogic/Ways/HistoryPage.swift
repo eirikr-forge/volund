@@ -26,8 +26,10 @@ public struct HistoryPage: Hashable, Sendable {
         public var id: String { title }
         /// "9 sessions"
         public var words: String {
-            let count = days.reduce(0) { $0 + $1.sessions.count }
-            return count == 1 ? "1 session" : "\(count) sessions"
+            let (sessions, tests) = days.reduce((0, 0)) { ($0.0 + $1.sessions.count, $0.1 + $1.tests.count) }
+            // Before the first session there may be tests.
+            if sessions == 0 { return tests == 1 ? "1 test" : "\(tests) tests" }
+            return sessions == 1 ? "1 session" : "\(sessions) sessions"
         }
     }
 
@@ -36,6 +38,7 @@ public struct HistoryPage: Hashable, Sendable {
         public let title: String
         /// "12 reps"
         public let value: String
+        /// "4 Dec", and for a harder exercise what it grew from: "4 Dec · from Wall Push-Up"
         public let day: String
         /// Today's limits allow it, and nothing speaks against trying.
         public let isOpenToday: Bool
@@ -59,11 +62,13 @@ public struct HistoryPage: Hashable, Sendable {
 
         let request = SessionRequest(length: .standard, date: now, timeZone: timeZone, preCheckIn: CheckIn(painByRegion: [:]))
         let open = Set(engine.recordsToBeat(for: record, request: request, timeZone: timeZone).map(\.kind))
-        bests = engine.personalRecords(for: record, timeZone: timeZone).compactMap { best in
-            HistoryPage.words(for: best, engine: engine).map {
-                Best(id: "\(best.kind)", title: $0.title, value: $0.value, day: best.day == today ? "Today" : best.day.short(in: locale), isOpenToday: open.contains(best.kind))
+        bests = engine.personalRecords(for: record, timeZone: timeZone).sorted { $0.day > $1.day }.compactMap { best in
+            HistoryPage.words(for: best, engine: engine).map { words in
+                let day = best.day == today ? "Today" : best.day.short(in: locale)
+                let row = Best(id: "\(best.kind)", title: words.title, value: words.value, day: words.from.map { "\(day) · from \($0)" } ?? day, isOpenToday: open.contains(best.kind))
+                return (rank: HistoryPage.rank(best, engine: engine) + (row.isOpenToday ? 0 : 1), row: row)
             }
-        }.sorted { ($0.isOpenToday ? 0 : 1, $0.title) < ($1.isOpenToday ? 0 : 1, $1.title) }
+        }.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element.row)
         week = MusclesWorked(engine.musclesWorked(for: record, today: today))
     }
 
@@ -73,20 +78,30 @@ public struct HistoryPage: Hashable, Sendable {
         return "\(test.kind.title)\(side): \(value)"
     }
 
-    private static func words(for best: PersonalRecord, engine: Engine) -> (title: String, value: String)? {
+    /// The great numbers first, then harder exercises, then strength, and the small warm-ups last. Within each, those that can be
+    /// beaten today come first, and then the newest.
+    private static func rank(_ best: PersonalRecord, engine: Engine) -> Int {
+        switch best.kind {
+        case .highestJump, .rope: 0
+        case .hardestVersion: 2
+        default: engine.library[best.exerciseID]?.track == .mobility ? 6 : 4
+        }
+    }
+
+    private static func words(for best: PersonalRecord, engine: Engine) -> (title: String, value: String, from: String?)? {
         let name = engine.library[best.exerciseID]?.name ?? best.exerciseID
         let side = engine.library[best.exerciseID]?.unilateral == true ? " each side" : ""
         let number = best.value == best.value.rounded() ? "\(Int(best.value))" : "\((best.value * 10).rounded() / 10)"
         switch best.kind {
-        case .mostReps: return (name, (number == "1" ? "1 rep" : "\(number) reps") + side)
-        case .longestHold: return (name, "\(number) s" + side)
-        case .mostContacts: return (name, "\(number) landings")
-        case .highestJump: return ("Highest jump", "\(number) cm")
-        case .rope(let kind): return (RopeWords.title(kind), "\(number) jumps")
+        case .mostReps: return (name, (number == "1" ? "1 rep" : "\(number) reps") + side, nil)
+        case .longestHold: return (name, "\(number) s" + side, nil)
+        case .mostContacts: return (name, "\(number) landings", nil)
+        case .highestJump: return ("Highest jump", "\(number) cm", nil)
+        case .rope(let kind): return (RopeWords.title(kind), "\(number) jumps", nil)
         case .hardestVersion(let root, let id):
             // Where nobody has moved up yet, the hardest version is only the first one.
             guard root != id, let easiest = engine.library[root]?.name else { return nil }
-            return ("Hardest step up from \(easiest)", name)
+            return (name, "Moved up", easiest)
         }
     }
 }

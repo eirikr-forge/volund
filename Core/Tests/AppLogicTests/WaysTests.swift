@@ -274,6 +274,42 @@ import Testing
         }
     }
 
+    /// Whatever is chosen or built, each line of the coach is one of those that are recorded.
+    @Test func theCoachSaysNothingNewInAnyWorkout() throws {
+        let lines = Set(Phrase.all(engine.library))
+        var made = 0
+        func listen(_ door: Door, _ record: TrainingRecord) {
+            guard let session = offer(record, door).made?.session else { return }
+            let run = Runs.run(session)
+            made += 1
+            for index in run.steps.indices {
+                for cue in Coach(library: engine.library).cues(for: index, in: run) {
+                    if let line = cue.say { #expect(lines.contains(line), "\(door): \(line)") }
+                }
+            }
+        }
+        for record in [hurt, Self.racer] {
+            for length in SessionLength.allCases {
+                for style in WorkoutStyle.allCases { listen(.chosen(choices: WorkoutChoices(style: style, length: length)), record) }
+                for format in IntervalFormat.allCases { listen(.chosen(choices: WorkoutChoices(style: .intervals, length: length, intervals: format)), record) }
+            }
+            // Doses nobody would plan, for every exercise, six at a time.
+            let ids = engine.library.exercises.map(\.id)
+            for (index, start) in stride(from: 0, to: ids.count, by: 6).enumerated() {
+                var record = record
+                var workout = own(Array(ids[start..<min(start + 6, ids.count)]), in: record)
+                for entry in workout.entries.indices {
+                    let range = OwnWorkout.amounts(workout.entries[entry].dose.unit)
+                    workout.entries[entry].dose.sets = [1, 4, 7, 10][(index + entry) % 4]
+                    workout.entries[entry].dose.amount = [range.lowerBound, 13, 37, 71, range.upperBound][(index + entry) % 5].clamped(range)
+                }
+                record.ownWorkouts = [workout]
+                listen(.own(id: workout.id, name: workout.name), record)
+            }
+        }
+        #expect(made > 60, "\(made)")
+    }
+
     // MARK: History
 
     private func trained() -> AppState {
@@ -301,6 +337,34 @@ import Testing
             #expect(detail.rows.count == session.items.count && !detail.title.isEmpty)
         }
         #expect(SessionDetail(UUID(), record: state.record, now: Setup.now, timeZone: Setup.utc, engine: engine) == nil)
+    }
+
+    /// The jump and the rope first, then what grew harder, and the warm-ups last.
+    @Test func theBestsBeginWithTheGreatOnes() throws {
+        var state = trained()
+        state.record.tests.append(TestResult(kind: .verticalJump, value: 41, pain: 0, date: Setup.now - 9 * 86_400))
+        let page = HistoryPage(record: state.record, now: Setup.now, timeZone: Setup.utc, engine: engine, locale: Locale(identifier: "en_GB"))
+        #expect(page.bests.first?.title == "Highest jump" && page.bests.first?.value == "41 cm")
+        let isSmall = page.bests.map { best in engine.library.exercises.contains { $0.name == best.title && $0.track == .mobility } && best.value != "Moved up" }
+        #expect(isSmall == isSmall.sorted { !$0 && $1 } && isSmall.contains(true))
+        let moved = page.bests.filter { $0.value == "Moved up" }
+        #expect(!moved.isEmpty && moved.allSatisfy { $0.day.contains(" · from ") && !$0.day.hasSuffix($0.title) })
+    }
+
+    @Test func aMonthWithoutASessionCountsItsTests() throws {
+        var state = AppState(settings: AppSettings(), record: hurt)
+        state.record.sessions = []
+        state.record.tests = [TestResult(kind: .kneeToWall, side: .left, value: 8, pain: 0, date: Setup.now)]
+        #expect(HistoryPage(record: state.record, now: Setup.now, timeZone: Setup.utc, engine: engine).months.map(\.words) == ["1 test"])
+        #expect(MusclesWorked([.quads: 2.5, .abs: 0.5]).rows.map(\.words) == ["3 sets", "1 set"])
+    }
+
+    /// The same locks for every rope test are said once. Where one of them is open, each speaks for itself.
+    @Test func whatLocksEveryRopeTestIsSaidOnce() throws {
+        func page(_ record: TrainingRecord) -> RopePage { RopePage(record: record, now: Setup.now, timeZone: Setup.utc, engine: engine) }
+        let shared = try #require(page(hurt).sharedLock)
+        #expect(page(hurt).tests.allSatisfy { $0.reasons == shared.reasons && $0.asks == shared.asks } && !shared.reasons.isEmpty)
+        #expect(page(Self.racer).sharedLock == nil)
     }
 
     @Test func everyMuscleHasAPlaceOnTheBody() {
@@ -386,4 +450,8 @@ import Testing
         #expect(RopeCount(back.record.sessions[3])?.rival?.jumps == 44)
         #expect(RopeCount(back.record.sessions[3])?.verdict(50) == "50 jumps, 6 more than your best.")
     }
+}
+
+extension Int {
+    fileprivate func clamped(_ range: ClosedRange<Int>) -> Int { Swift.min(Swift.max(self, range.lowerBound), range.upperBound) }
 }

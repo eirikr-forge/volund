@@ -8,6 +8,7 @@ struct HistoryView: View {
     @State private var detail: SessionDetail?
     /// How many months are written out. The rest waits behind one row.
     @State private var months = 2
+    @State private var showsAllBests = false
 
     var body: some View {
         if let page = model.history(now: .now) {
@@ -16,7 +17,8 @@ struct HistoryView: View {
                 if !page.bests.isEmpty {
                     heading("Your bests")
                     Text("With at most 2 of 10 pain, also the morning after.").role(.small, .textQuiet)
-                    Card { ForEach(page.bests) { BestRow(best: $0) } }
+                    Card { ForEach(page.bests.prefix(showsAllBests ? page.bests.count : 6)) { BestRow(best: $0) } }
+                    if page.bests.count > 6, !showsAllBests { ForgedRow(symbol: "trophy.fill", title: "All \(page.bests.count) bests") { showsAllBests = true } }
                 }
                 ForEach(page.months.prefix(months)) { month in
                     VStack(alignment: .leading, spacing: Spacing.tight) {
@@ -52,9 +54,9 @@ struct MusclesCard: View {
     var body: some View {
         Card {
             Text(title).role(.heading).accessibilityAddTraits(.isHeader)
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.regular))
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium)) : AnyLayout(HStackLayout(spacing: Spacing.regular))
             layout {
-                MuscleMapView(heat: muscles.heat).frame(height: 250)
+                MuscleMapView(heat: muscles.heat).frame(width: typeSize.isAccessibilitySize ? nil : 200, height: typeSize.isAccessibilitySize ? 250 : 200)
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     ForEach(muscles.rows.prefix(6)) { row in
                         VStack(alignment: .leading, spacing: 0) {

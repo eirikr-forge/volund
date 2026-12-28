@@ -18,7 +18,11 @@ struct ProgramsView: View {
             ) {
                 if let news = model.programNews { NoteCard(symbol: "flag.checkered", tint: .actionText, title: "Your program is over", text: news) }
                 if let refusal { NoteCard(symbol: "lock.fill", tint: .steel, title: "Not yet", text: refusal) }
-                if let current = page.current { CurrentCard(current: current) { test = $0 } }
+                if let current = page.current {
+                    CurrentCard(current: current) { test = $0 }
+                    if !current.isPaused { QuietButton(title: "Pause the program") { model.pauseProgram() } }
+                    QuietButton(title: "Leave the program") { isLeaving = true }
+                }
                 ForEach(page.offers) { offer in OfferCard(offer: offer) { refusal = model.startProgram(offer.kind) } }
                 if !page.past.isEmpty {
                     Text("Before").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
@@ -33,10 +37,7 @@ struct ProgramsView: View {
                     }
                 }
             } footer: {
-                if let current = page.current {
-                    if current.isPaused { MainButton(title: "Go on with it") { model.resumeProgram() } } else { QuietButton(title: "Pause the program") { model.pauseProgram() } }
-                    QuietButton(title: "Leave the program") { isLeaving = true }
-                }
+                if page.current?.isPaused == true { MainButton(title: "Go on with it") { model.resumeProgram() } }
                 QuietButton(title: "Back") { model.waysPage = .all }
             }
             .sheet(item: $test) { TestSheet(test: $0) }
@@ -58,7 +59,7 @@ private struct CurrentCard: View {
         Card {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 Text(current.title).role(.heading).accessibilityAddTraits(.isHeader)
-                Text(current.stage).role(.bodyStrong, .actionText)
+                Text(current.stage).role(.bodyStrong, .actionText).accessibilityValue("\(current.weeksDone) of \(current.weeks) weeks done")
                 ForEach(current.reasons, id: \.self) { Text($0).role(.small, .textQuiet) }
             }
             WeekLinks(done: current.weeksDone, all: current.weeks)
@@ -88,9 +89,8 @@ private struct WeekLinks: View {
                 .frame(height: 16)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Weeks done")
-        .accessibilityValue("\(done) of \(all)")
+        // The line above says it.
+        .accessibilityHidden(true)
     }
 }
 
@@ -159,25 +159,20 @@ struct RopeTestsView: View {
     var body: some View {
         if let page = model.rope(now: .now) {
             StepScreen(label: "More ways to train", title: "Rope tests", detail: "After the first one you race your own best: the figure skips at its pace.") {
-                ForEach(page.tests) { one in
+                if let shared = page.sharedLock {
+                    ForEach(page.tests) { one in Card { about(one, more: one.how) } }
+                    Text("What opens them").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
+                    Card { locks(shared) }
+                }
+                ForEach(page.sharedLock == nil ? page.tests : []) { one in
                     if one.isOpen {
                         ForgedRow(symbol: symbol(one.kind), title: one.title, detail: [one.best, one.how].compactMap { $0 }.joined(separator: ". ")) {
                             model.start(.ropeTest(kind: one.kind))
                         }
                     } else {
                         Card {
-                            VStack(alignment: .leading, spacing: Spacing.tight) {
-                                Text(one.title).role(.heading).accessibilityAddTraits(.isHeader)
-                                if let best = one.best { Text(best).role(.body, .textQuiet) }
-                            }
-                            ForEach(one.reasons, id: \.self) { reason in
-                                HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-                                    Image(systemName: "lock.fill").foregroundStyle(ColorToken.steel.color).accessibilityHidden(true)
-                                    Text(reason).role(.small)
-                                }
-                                .accessibilityElement(children: .combine)
-                            }
-                            ForEach(one.asks, id: \.self) { AskButton(ask: $0, take: { test = $0 }, clear: { _ in }) }
+                            about(one, more: nil)
+                            locks(one)
                         }
                     }
                 }
@@ -186,6 +181,25 @@ struct RopeTestsView: View {
             }
             .sheet(item: $test) { TestSheet(test: $0) }
         }
+    }
+
+    private func about(_ one: RopePage.Test, more: String?) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            Text(one.title).role(.heading).accessibilityAddTraits(.isHeader)
+            if let best = one.best { Text(best).role(.body, .textQuiet) }
+            if let more { Text(more).role(.small, .textQuiet) }
+        }
+    }
+
+    @ViewBuilder private func locks(_ one: RopePage.Test) -> some View {
+        ForEach(one.reasons, id: \.self) { reason in
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                Image(systemName: "lock.fill").foregroundStyle(ColorToken.steel.color).accessibilityHidden(true)
+                Text(reason).role(.small)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        ForEach(one.asks, id: \.self) { AskButton(ask: $0, take: { test = $0 }, clear: { _ in }) }
     }
 
     private func symbol(_ kind: RopeRun.Kind) -> String { kind == .speed ? "stopwatch.fill" : "infinity" }

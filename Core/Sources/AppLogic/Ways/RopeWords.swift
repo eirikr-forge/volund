@@ -36,6 +36,10 @@ public struct RopePage: Hashable, Sendable {
     }
 
     public let tests: [Test]
+    /// When every test is locked by the same things, they need to be said only once.
+    public var sharedLock: Test? {
+        tests.first.flatMap { first in tests.allSatisfy { !$0.isOpen && $0.reasons == first.reasons && $0.asks == first.asks } ? first : nil }
+    }
 
     public init(record: TrainingRecord, now: Date, timeZone: TimeZone, engine: Engine) {
         let request = SessionRequest(length: .short, date: now, timeZone: timeZone, preCheckIn: CheckIn(painByRegion: [:]))

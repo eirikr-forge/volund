@@ -126,7 +126,7 @@ private struct PlayerHead: View {
                     if let side = face.words.side { Text(side).role(.far, .actionText).fixedSize() }
                     // At the largest text sizes there is room for one of them.
                     if let variant = face.words.variant, face.words.side == nil || !typeSize.isAccessibilitySize {
-                        Text(variant).role(face.words.side == nil ? .far : .action, .actionText).minimumScaleFactor(0.5)
+                        Text(variant).role(face.words.side == nil ? .far : .action, .actionText).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .lineLimit(1)
@@ -176,7 +176,7 @@ private struct PlayerWordsView<Place: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     NumberPlate(words: words, size: 132).spoken(words)
                     // One line of one height, so the plate stands still while the words change.
-                    beside.lineLimit(1).frame(width: 172, height: typeSize.isAccessibilitySize ? 80 : 60, alignment: .leading)
+                    beside.lineLimit(1).frame(width: typeSize.isAccessibilitySize ? 200 : 172, height: typeSize.isAccessibilitySize ? 80 : 60, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Up to the edge of the screen.
