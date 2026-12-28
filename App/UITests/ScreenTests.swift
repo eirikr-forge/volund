@@ -36,8 +36,8 @@ final class ScreenTests: XCTestCase {
     @MainActor func testLook() throws { try check("setup", topic: "look") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
     @MainActor func testCalm() throws { try check("calm") }
-    @MainActor func testCalmVerse() throws { try check("calm", isAlwaysDark: true, more: ["-calm", "8"]) }
-    @MainActor func testCalmBreath() throws { try check("calm", isAlwaysDark: true, more: ["-calm", "64"]) }
+    @MainActor func testCalmVerse() throws { try check("calm", more: ["-calm", "8"], isAlwaysDark: true) }
+    @MainActor func testCalmBreath() throws { try check("calm", more: ["-calm", "64"], isAlwaysDark: true) }
     @MainActor func testProgress() throws { try check("progress") }
     @MainActor func testProgressWithAnOpenGate() throws { try check("progress-open") }
     @MainActor func testLockedExercises() throws { try check("progress", more: ["-locks"], pages: 4) }
