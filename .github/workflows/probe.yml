@@ -26,3 +26,21 @@ jobs:
       part: probe
       mac: xcode-27
       xcode: "27.2"
+  next2:
+    name: Probe on the next iOS, try 2
+    needs: [next]
+    if: ${{ !cancelled() && needs.next.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: probe
+      mac: xcode-27
+      xcode: "27.2"
+  next3:
+    name: Probe on the next iOS, try 3
+    needs: [next, next2]
+    if: ${{ !cancelled() && needs.next.outputs.started != 'true' && needs.next2.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: probe
+      mac: xcode-27
+      xcode: "27.2"

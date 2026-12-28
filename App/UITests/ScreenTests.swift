@@ -364,7 +364,16 @@ final class ScreenTests: XCTestCase {
     ///
     /// Xcode sometimes says of a word that it hardly grows although it does: of all words beside Apple's time wheel, and of single
     /// ones elsewhere. So the heights at the two sizes are compared instead.
-    @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool, tries: Int = 1) throws {
+    ///
+    /// Xcode gives an audit fifteen seconds. A full page can need all of them on a slow Mac, and an audit that was cut off goes on
+    /// in the background until nothing else can be tested. So it is asked in portions, which together are the whole.
+    @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool) throws {
+        let portions: [XCUIAccessibilityAuditType] = [.contrast, .elementDetection, .dynamicType, .textClipped]
+        let rest = portions.reduce(XCUIAccessibilityAuditType.all) { $0.subtracting($1) }
+        for portion in portions + [rest] { try audit(app, name, for: portion, hasWheel: hasWheel) }
+    }
+
+    @MainActor private func audit(_ app: XCUIApplication, _ name: String, for portion: XCUIAccessibilityAuditType, hasWheel: Bool, tries: Int = 1) throws {
         let head = app.descendants(matching: .any)["head"].firstMatch
         // Behind a sheet stands the page it came from, with a foot of its own. The higher one covers more.
         let feet = app.descendants(matching: .any).matching(identifier: "foot").allElementsBoundByIndex
@@ -372,7 +381,7 @@ final class ScreenTests: XCTestCase {
         let bottom = (feet.map(\.frame.minY).min() ?? app.frame.maxY) - 36
         let ownWords = Set(feet.flatMap { foot in foot.descendants(matching: .any).allElementsBoundByIndex.map(\.label) + [foot.label] }).subtracting([""])
         do {
-            try app.performAccessibilityAudit { issue in
+            try app.performAccessibilityAudit(for: portion) { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "no element"
                 let finding = "\(name): \(issue.compactDescription) | \(element)"
                 // Numbers that are part of a drawing: the large one in the player, and the cells of a bar. The same is always there
@@ -438,7 +447,7 @@ final class ScreenTests: XCTestCase {
             // try. Two pages of a whole run may stay without an answer, and the log names them. More than that is a failure.
             if tries < 4 {
                 Thread.sleep(forTimeInterval: 5)
-                return try audit(app, name, hasWheel: hasWheel, tries: tries + 1)
+                return try audit(app, name, for: portion, hasWheel: hasWheel, tries: tries + 1)
             }
             Self.unanswered += 1
             XCTContext.runActivity(named: "NOT JUDGED \(name): the audit ran out of time four times") { _ in }

@@ -191,15 +191,13 @@ jobs:
               restored
               released ;;
             probe)
-              # How busy everything is, every ten seconds, while the tests run.
-              (while sleep 10; do echo "BUSY $(date -u +%T) $(ps -Ao pcpu,comm -r | sed -n 2,6p | sed -E 's#[^ ]*/##' | tr -s ' \n' ' ')"; done) > "$RUNNER_TEMP/busy.log" &
               # An Intel Mac cannot draw the figure, so it stops where a session begins.
               ways="WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises"
               [ "${{ inputs.mac }}" != macos-26-intel ] || ways=""
-              tests light 1 $ways $(named ProbeTests) ScreenTests/testHome
-              kill %1 || true
-              grep -a -h -oE "PROBE .*" "$RUNNER_TEMP"/light-*.log | awk '!seen[$0]++' || true
-              cat "$RUNNER_TEMP/busy.log" ;;
+              # The home screen comes first, because an audit of it that never ends would break those after it.
+              tests light 9 ScreenTests/testHome ScreenTests/testInjurySheet ScreenTests/testKnownInjury ScreenTests/testLevel ScreenTests/testMorning \
+                ScreenTests/testNotice ScreenTests/testReminder ScreenTests/testRope ScreenTests/testTestSheet $ways
+              ;;
           esac
           echo "Findings that were let through, with the reason:"
           grep -a -h -o -E "(NOT JUDGED|MEASURED) .*" "$RUNNER_TEMP"/dark-*.log "$RUNNER_TEMP"/light-*.log "$RUNNER_TEMP"/released.log 2>/dev/null | sort -u || true
