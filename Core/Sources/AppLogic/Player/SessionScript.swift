@@ -112,7 +112,9 @@ public enum SessionScript {
             // A speed test lasts its 30 seconds. The longest run lasts until a miss, or until today's landings are used up.
             let oneSide = block.kind == .ropeTest && session.door == .ropeTest(kind: .speed)
                 ? RopeRun.speedSeconds : Double(item.dose.amount) * (item.dose.unit == .seconds ? 1 : item.tempo.secondsPerRep)
-            for (number, side) in (item.sides == 2 ? [Side.left, .right] : [nil]).enumerated() {
+            let sides: [Side?] = item.sides == 2 ? [.left, .right] : [nil]
+            for number in sides.indices {
+                let side = sides[number]
                 if number > 0 { steps.append(SessionStep(kind: .sideSwitch, place: place, set: now.set, side: side, seconds: clock.sideSwitchSeconds)) }
                 steps.append(SessionStep(kind: .work, place: place, set: now.set, side: side, seconds: oneSide))
             }
