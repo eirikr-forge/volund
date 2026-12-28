@@ -50,6 +50,7 @@ struct MusclesCard: View {
     let title: String
     let muscles: MusclesWorked
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var card: BodyCard?
 
     var body: some View {
         Card {
@@ -57,22 +58,29 @@ struct MusclesCard: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium)) : AnyLayout(HStackLayout(spacing: Spacing.regular))
             layout {
                 MuscleMapView(heat: muscles.heat).frame(width: typeSize.isAccessibilitySize ? nil : 200, height: typeSize.isAccessibilitySize ? 250 : 200)
-                VStack(alignment: .leading, spacing: Spacing.small) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(muscles.rows.prefix(6)) { row in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(row.muscle.title).role(.bodyStrong)
-                            Text(row.words).role(.small, .textQuiet)
+                        Button {
+                            HapticPlayer.shared.play(.tap)
+                            card = BodyCard(row.muscle)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(row.muscle.title).role(.bodyStrong)
+                                Text(row.words).role(.small, .textQuiet)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget, alignment: .leading)
+                            .contentShape(.rect)
                         }
+                        .buttonStyle(PressedStyle())
+                        .accessibilityHint("Opens its card")
                     }
                     if muscles.rows.isEmpty { Text("Nothing yet").role(.body, .textQuiet) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Muscles")
-            .accessibilityValue(muscles.spoken)
             if let rest = muscles.rest { Text(rest).role(.small, .textQuiet) }
         }
+        .sheet(item: $card) { BodyCardSheet(card: $0) }
     }
 }
 

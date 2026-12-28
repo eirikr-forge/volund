@@ -29,6 +29,7 @@ import Testing
         record.plan = engine.makeSession(for: record, request: Runs.request(record)).plan
         var settings = AppSettings(reminder: ReminderTime(hour: 7, minute: 5), noticeReadOn: Setup.now, isVoiceOff: true)
         (settings.theme, settings.coach, settings.isSoundOff) = (.allCases.last, .woman, false)
+        (settings.skin, settings.flush, settings.calm, settings.cue) = (.woman, .tide, CalmSettings(), .homeFirst)
         return AppState(settings: settings, record: record)
     }
 

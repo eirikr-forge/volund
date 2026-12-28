@@ -81,6 +81,22 @@ final class FigureTests: XCTestCase {
     private static let faults = [["-late-stage", "7"], ["-late-room", "7"], ["-late-view", "7"], ["-lost-parts", "9"], ["-lost-parts", "21"], ["-stuck-part", "600"], ["-lost-view", "1"], ["-astray", "1"], ["-unseen", "1"],
         ["-no-glow", "1"], ["-dull", "1"]]
 
+    /// Both people are found by the app on its own screen, so it never takes one of them for a missing figure.
+    @MainActor func testManAndWomanAreFound() throws {
+        continueAfterFailure = true
+        for skin in ["man", "woman"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-screen", "home", "-skin", skin]
+            app.launch()
+            try begin(app, .quick, "skin-\(skin)", least: 230)
+            finish(app)
+            writeDownTheNotes(app, skin)
+            let good = NSPredicate(format: "label MATCHES %@", "(?s).*the screen shows (100|[3-9][0-9]) % of the body.*")
+            XCTAssertTrue(app.descendants(matching: .any).matching(good).firstMatch.exists, "the app does not find \(skin) on its own screen")
+            app.terminate()
+        }
+    }
+
     /// The button for the day when it is missing all the same, and what the page with the technical details then says.
     @MainActor func testTheFigureIsShownAgain() throws {
         continueAfterFailure = true
@@ -111,7 +127,7 @@ final class FigureTests: XCTestCase {
     // MARK: One session
 
     /// - Parameter isLate: only its second picture has to show the figure.
-    @MainActor private func begin(_ app: XCUIApplication, _ way: Way, _ name: String, note: String = "", isLate: Bool = false) throws {
+    @MainActor private func begin(_ app: XCUIApplication, _ way: Way, _ name: String, note: String = "", isLate: Bool = false, least: Int = 270) throws {
         press("train", in: app)
         switch way {
         case .quick: break
@@ -129,9 +145,9 @@ final class FigureTests: XCTestCase {
         press("Start", in: app)
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20), "the session does not begin")
         Thread.sleep(forTimeInterval: 2.5)
-        let early = try look(app, "figure-\(name)-early-dark")
+        let early = try look(app, "figure-\(name)-early-dark", least: least)
         Thread.sleep(forTimeInterval: isLate ? 9 : 4)
-        let late = try look(app, "figure-\(name)-late-dark")
+        let late = try look(app, "figure-\(name)-late-dark", least: least)
         let words = "\(name)\(note): \(early) then \(late) of 1000 points are steel"
         XCTContext.runActivity(named: "MEASURED figure \(words)") { _ in }
         if !isLate { XCTAssertGreaterThan(early, 15, "NO FIGURE at first, \(words)") }
@@ -165,9 +181,9 @@ final class FigureTests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 20), "the home screen does not come back")
     }
 
-    /// How much of the place where a part of every figure stands is light steel, in thousandths. The ground, the floor and its
+    /// How much of the place where a part of every figure stands is as light as the figure, in thousandths. The ground, the floor and its
     /// lines are far darker, and neither the number nor a word reaches this place.
-    @MainActor private func look(_ app: XCUIApplication, _ name: String) throws -> Int {
+    @MainActor private func look(_ app: XCUIApplication, _ name: String, least: Int = 270) throws -> Int {
         let picture = app.screenshot()
         let attachment = XCTAttachment(screenshot: picture)
         attachment.name = name
@@ -186,7 +202,7 @@ final class FigureTests: XCTestCase {
         }
         XCTAssertTrue(isDrawn)
         var light = 0
-        for at in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2]) > 270 { light += 1 }
+        for at in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2]) > least { light += 1 }
         return light * 1_000 / (part.width * part.height)
     }
 

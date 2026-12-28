@@ -140,6 +140,7 @@ private struct TopicView: View {
         case .rope:
             RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
         case .look: LookPicker(settings: state.settings)
+        case .figure: SkinPicker(chosen: state.settings.skin ?? .standard, flush: state.settings.flush ?? .standard)
         }
     }
 }

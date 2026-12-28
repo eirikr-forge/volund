@@ -77,39 +77,26 @@ import Testing
 }
 
 @Suite struct FramingTests {
-    /// Every plate of the armour is inside the box the camera reckons with.
-    @Test func theBoxesHoldTheArmour() {
-        for part in Part.all {
-            let box = Framing.box(of: part)
-            for mesh in [Armour.mesh(part), Armour.mesh(part, isFist: true)] {
-                #expect(mesh.points.allSatisfy { point in
-                    let point = Vec(point)
-                    return (0..<3).allSatisfy { point[$0] >= box.low[$0] - 0.001 && point[$0] <= box.high[$0] + 0.001 }
-                }, "\(part)")
-            }
-        }
-    }
-
     /// From the first moment to the last nothing is cut off, from either side, and the figure fills the picture as far as it can.
     @Test(arguments: FormTests.library.exercises) func theWholeExerciseFillsThePicture(_ exercise: Exercise) throws {
         let motion = try #require(Motions[exercise.id])
         let parts = motion.focus ?? Part.all
-        let meshes = parts.map { part in Armour.mesh(part).points.enumerated().filter { $0.offset % 7 == 0 }.map { Vec($0.element) } }
         for view in [motion.view, motion.view.other] {
             let framing = Framing(exercise.id, tempo: exercise.tempo, angle: view.angle)
             let lens = Lens(angle: view.angle)
-            var (width, height) = (0.0, 0.0)
+            var (width, height, widest) = (0.0, 0.0, Part.pelvis)
             for moment in 0..<25 {
                 let pose = try #require(Motions.stance(exercise.id, tempo: exercise.tempo, at: Double(moment) / 25 * Motions.loopSeconds(exercise.id, tempo: exercise.tempo))).solved()
-                for (part, points) in zip(parts, meshes) {
+                for build in Skin.Build.allCases { let shapes = Skin.shapes(of: build, in: pose, fists: motion.fists); for part in parts {
                     let frame = pose[part]
-                    for point in points {
+                    for point in shapes[part.index].points.enumerated().filter({ $0.offset % 3 == 0 }).map({ Vec($0.element) }) {
                         let seen = lens.see(frame(point) - pose.path, centre: framing.centre, reach: framing.reach)
+                        if abs(seen.x) > width { widest = part }
                         (width, height) = (max(width, abs(seen.x)), max(height, abs(seen.y)))
                     }
-                }
+                } }
             }
-            #expect(width <= framing.width * 1.005 && height <= framing.height * 1.005, "\(exercise.id) \(view): \(width) of \(framing.width), \(height) of \(framing.height)")
+            #expect(width <= framing.width * 1.005 && height <= framing.height * 1.005, "\(exercise.id) \(view): \(width) of \(framing.width) at \(widest), \(height) of \(framing.height)")
             let used = max(width / framing.width, height / framing.height)
             if motion.focus == nil { #expect(used > (view == motion.view ? 0.84 : 0.65), "\(exercise.id) \(view): only \(used) of the picture") }
         }

@@ -5,6 +5,7 @@ import Foundation
 public struct SessionOutline: Hashable, Sendable {
     public struct Row: Hashable, Identifiable, Sendable {
         public var id: Int
+        public var exerciseID: String
         public var name: String
         /// "3 × 10 each side"
         public var dose: String
@@ -59,7 +60,7 @@ public struct SessionOutline: Hashable, Sendable {
         let exercise = engine.library[item.exerciseID]
         let dose = dose(of: item)
         return Row(
-            id: number, name: exercise?.name ?? item.exerciseID, dose: dose.short, spokenDose: dose.spoken,
+            id: number, exerciseID: item.exerciseID, name: exercise?.name ?? item.exerciseID, dose: dose.short, spokenDose: dose.spoken,
             tempo: item.dose.unit == .reps ? tempo(item.tempo) : "",
             partner: partner.map { "In turn with \($0)" },
             swap: item.swap.map { "Instead of \(engine.library[$0.from]?.name ?? $0.from). \($0.reason.text)" },

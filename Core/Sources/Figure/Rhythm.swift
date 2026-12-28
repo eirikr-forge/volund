@@ -46,6 +46,18 @@ public struct Rhythm: Hashable, Sendable {
 
     public func part(at seconds: Double) -> Part? { parts.last { $0.start <= seconds } ?? parts.first }
 
+    /// How far on the way back: 0 at the end of the effort, 1 at the end of the way back.
+    /// - Parameter share: how far through that part, 0 to 1.
+    public func travel(_ part: Part, _ share: Double) -> Double {
+        switch part.part {
+        // What is quick is thrown and caught; only what is slow is carried.
+        case .eccentric: part.seconds < 1.5 ? eased(share) : lowered(share)
+        case .pauseBottom: 1
+        case .concentric: 1 - (part.seconds < 0.75 ? eased(share) : lifted(share, isHardAtTheTop: parts.first?.part == .concentric))
+        case .pauseTop: 0
+        }
+    }
+
     /// What the four parts are called.
     struct Words: Hashable, Sendable {
         var eccentric = "Down"

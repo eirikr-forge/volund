@@ -21,7 +21,7 @@ struct RootView: View {
         ZStack {
             ForgeGround()
             // Behind the start screen already, so that everything is drawn once before the session begins.
-            if model.screen == .start || model.screen.isSession && model.player?.isClosed != true {
+            if model.screen == .start || model.isTouring || model.screen.isSession && model.player?.isClosed != true {
                 ZStack {
                     ForgeGround()
                     FigureView()
@@ -49,6 +49,7 @@ struct RootView: View {
         }
         .tint(ColorToken.actionText.color)
         .animated(.settle, value: model.screen)
+        .animated(.settle, value: model.isTouring)
         // The whole window follows, so the bar at the top and every sheet do as well.
         .onChange(of: model.style, initial: true) { wear(model.style) }
         .onChange(of: phase) {

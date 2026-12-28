@@ -57,14 +57,15 @@ public struct FigureLook: Equatable, Sendable {
     ///   - body: the lightest point close to the middle of each part.
     ///   - floor: the light at each of `floorPoints`.
     ///   - ground: the light of the empty screen.
-    public init(body: [Int], floor: [Int], ground: Int) {
+    /// - Parameter least: a body is at least this light somewhere in each part. See `FigureSkin.leastLight`.
+    public init(body: [Int], floor: [Int], ground: Int, least: Int = FigureLook.steel) {
         func share(_ values: [Int], _ isIt: (Int) -> Bool) -> Double { values.isEmpty ? 0 : Double(values.count(where: isIt)) / Double(values.count) }
-        self.body = share(body) { $0 > FigureLook.steel }
+        self.body = share(body) { $0 > least }
         // Lighter than the ground, and far darker than steel or a word.
-        self.floor = share(floor) { $0 > ground + 8 && $0 < FigureLook.steel }
+        self.floor = share(floor) { $0 > ground + 8 && $0 < least }
     }
 
-    static let steel = 270
+    public static let steel = 270
 
     /// A hand at a wall or a foot beside the number can be mistaken, a third of the body cannot.
     public var finding: Finding { body > 0.3 ? .figure : floor > 0.4 ? .onlyTheFloor : .nothing }

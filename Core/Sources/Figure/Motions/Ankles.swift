@@ -23,13 +23,14 @@ extension Motions {
         return .balanced(over: over, from: Vec(isSingle ? 0.02 : 0, 0, 0.05 * up), sideways: isSingle) { hips in
             let foot = Leg.onBall(.left, Vec(x, 0, 0), out: 4, rise: rise)
             let hipX = hips.x + Body.hipHalf
-            var stance = Stance(hips: Vec(hips.x, height(over: foot.ankle, x: hipX, z: hips.z), hips.z), trunk: Trunk(pitch: 1, look: 1))
+            var stance = Stance(hips: Vec(hips.x, height(over: foot.ankle, x: hipX, z: hips.z), hips.z), trunk: Trunk(pitch: 1, roll: isSingle ? 1.5 : 0, curl: 2.0.mix(-2, up), bend: isSingle ? -1.5 : 0))
+            stance.gaze(at: Stance.ahead)
             for side in legs {
                 stance.legs[side] = .onBall(side, Vec(x * side.sign, 0, 0), out: 4, rise: rise)
                 stance.planted += up < 1e-6 ? Anchor.wholeFoot(side) : Anchor.frontFoot(side)
             }
             if isSingle { stance.swing(.right, raise: 12, bend: 62, point: 22) }
-            stance.hang(.left, raise: 4, out: 8)
+            stance.hang(.left, raise: 4 + 3 * up, out: 8 + 2 * up, bend: 16)
             handsOnFrontWall(&stance, isSingle ? [.right] : Side.allCases, z: 0.50)
             return stance
         }
@@ -59,7 +60,16 @@ extension Motions {
         let cycles = Double(moment.rep) + moment.phase
         let path = Vec(0, 0, way * 2 * step * cycles)
         let duty = 0.62
-        var stance = Stance(hips: path + Vec(0.014 * sin(moment.turn - 0.6), Body.standing - drop + 0.006 * cos(2 * moment.turn), 0), trunk: Trunk(pitch: gait == .heels ? 3 : 1, look: 2))
+        // In the middle of the left foot's time on the ground this wave is at its top; half a round later it is the right foot's turn.
+        func wave(_ late: Double = 0) -> Double { cos((cycles - duty / 2 - late) * 2 * .pi) }
+        // The hips come over the foot that stands, sink a little on the free side, and turn with the leg that steps; the chest turns
+        // against them, and the head does neither.
+        let (side, sink, turn) = (0.020 * wave(), 3.2 * wave(-0.05), 5.0 * way * -cos(cycles * 2 * .pi))
+        let tip = switch gait { case .heels: 5.0; case .toes: 1.5; case .backward: 4.0 }
+        var stance = Stance(
+            hips: path + Vec(side, Body.standing - drop + 0.007 * cos(2 * (cycles - duty / 2) * 2 * .pi), 0),
+            trunk: Trunk(pitch: tip, yaw: turn, roll: sink, curl: gait == .heels ? 3 : 1, twist: -2.1 * turn, bend: -1.3 * sink))
+        stance.gaze(at: path + Vec(0, 1.1, 4.5))
         stance.path = path
         for side in Side.allCases {
             let place = cycles + (side == .left ? 0 : 0.5)
@@ -86,8 +96,9 @@ extension Motions {
                 stance.legs[side] = .onBall(side, Vec(x, 0.055 * lift, z), out: 4, rise: rise)
                 if isDown { stance.planted += rise < 1e-9 ? Anchor.wholeFoot(side) : Anchor.frontFoot(side) }
             }
-            // The arm swings against the leg on its own side.
-            stance.hang(side, raise: 2 + (gait == .backward ? 16 : 11) * -sin((phase - duty / 2) * 2 * .pi) * -way, out: 8, bend: 22)
+            // The arm swings against the leg on its own side, and the forearm follows a moment after.
+            func swing(_ late: Double) -> Double { sin((phase - duty / 2 - late) * 2 * .pi) * way }
+            stance.hang(side, raise: 3 + (gait == .backward ? 18 : 13) * swing(0.02), out: gait == .toes ? 11 : 8, bend: 21 + 8 * swing(0.09))
         }
         return stance
     }

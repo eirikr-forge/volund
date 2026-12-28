@@ -322,9 +322,8 @@ import Testing
                 let ground = ColorToken.ground.color(look, in: theme)
                 for metal in [Metal.blazing, .burning] { #expect(metal.stops(look, in: theme).map { $0.color.contrast(with: ground) }.max() ?? 0 >= 3) }
             }
-            // The figure always stands in the dark, and its working muscles are plain to see.
-            let (plate, hot, ground) = (StageColor.plate.color(in: theme), StageColor.hot.color(in: theme), ColorToken.ground.color(.dark, in: theme))
-            #expect(plate.contrast(with: ground) >= 7 && hot.contrast(with: ground) >= 7 && distance(plate, hot) > 0.5)
+            // The figure always stands in the dark. How its working muscles stand out is in `FigurePaintTests`.
+            for part in [StageColor.shirt, .skin] { #expect(part.color(in: theme).contrast(with: ColorToken.ground.color(.dark, in: theme)) >= 4.5) }
             #expect(theme.floorLine.contrast(with: theme.floor) > 1.2 && theme.shadow.contrast(with: .init(0xFFFFFF)) > theme.floor.contrast(with: .init(0xFFFFFF)))
         }
         #expect(Set(Theme.allCases.map { ColorToken.ground.color(.dark, in: $0) }).count == Theme.allCases.count)

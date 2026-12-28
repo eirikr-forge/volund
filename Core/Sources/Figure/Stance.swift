@@ -82,6 +82,17 @@ public struct Arm: Sendable {
     public var hand: Rotation?
     /// The way the elbow points.
     public var elbow: Vec
+    /// How far the shoulder itself has moved on the ribs, against the chest: up under a raised arm, ahead in a reach, back in a pull.
+    public var girdle = Vec.zero
+
+    /// What a shoulder does by itself when its arm goes that way, seen from the chest. A raised arm lifts it by half a hand and
+    /// brings it in towards the neck.
+    static func girdle(_ way: Vec, _ side: Side) -> Vec {
+        let raised = Vec(0, -1, 0).angle(to: way)
+        let lift = eased((raised - 45) / 125)
+        let reach = way.z > 0 ? 0.020 * eased((raised - 20) / 70) * way.z : 0.016 * way.z
+        return Vec(-0.034 * lift * side.sign, 0.062 * lift, reach * (1 - 0.6 * lift))
+    }
 }
 
 /// What one moment of an exercise asks of the body: a few places it must reach. The rest of the pose follows from them.
@@ -98,6 +109,10 @@ public struct Stance: Sendable {
     public var load: Vec?
     /// How far a walk has come. The camera goes along, so the figure stays in the picture while its feet hold the ground.
     public var path = Vec.zero
+    /// From -1, all out, to 1, all in. The ribs show it; no joint moves by it.
+    public var breath = 0.0
+    /// How far an open hand is closed: 0 is flat on a surface, 1 hangs at ease.
+    public var ease = Both(1.0)
 
     init(hips: Vec, trunk: Trunk = Trunk()) {
         self.hips = hips
@@ -113,12 +128,26 @@ public struct Stance: Sendable {
     /// `turn` rolls the elbow outward.
     mutating func hang(_ side: Side, raise: Double = 0, out: Double = 7, bend: Double = 12, turn: Double = 0, hand: Rotation? = nil) {
         let chest = Pose.trunkFrames(self).chest
-        let shoulder = Pose.shoulder(side, chest: chest)
         let upper = chest.rotation * Rotation(out * side.sign, about: .ahead) * Rotation(-raise, about: .left) * Rotation(turn * side.sign, about: .up)
+        let girdle = Arm.girdle(chest.rotation.inverse(upper(-.up)), side)
+        let shoulder = Pose.shoulder(side, chest: chest, girdle: girdle)
         let elbow = shoulder + upper(Vec(0, -Body.upperArm, 0))
         let lower = upper * Rotation(-bend, about: .left)
-        arms[side] = Arm(wrist: elbow + lower(Vec(0, -Body.forearm, 0)), hand: hand, elbow: upper(-.ahead))
+        arms[side] = Arm(wrist: elbow + lower(Vec(0, -Body.forearm, 0)), hand: hand, elbow: upper(-.ahead), girdle: girdle)
     }
+
+    /// The eyes on a point in the room, by the neck and the head together, as far as a neck turns. A quiet head is what makes a body look
+    /// alive: the trunk may lean and turn under it.
+    mutating func gaze(at point: Vec, _ share: Double = 1) {
+        let chest = Pose.trunkFrames(self).chest
+        let way = chest.rotation.inverse(point - chest(Vec(0, 0.50, 0.02)))
+        let yaw = atan2(way.x, way.z).degrees.limited(-60...60)
+        let pitch = (-atan2(way.y, (way.x * way.x + way.z * way.z).squareRoot())).degrees.limited(-42...40)
+        trunk.neck = trunk.neck.mix(Figure.turn(pitch: pitch * 0.45, yaw: yaw * 0.4), share)
+        trunk.head = trunk.head.mix(Figure.turn(pitch: pitch * 0.55, yaw: yaw * 0.6), share)
+    }
+    /// Where someone looks who stands and works: ahead, and a little down.
+    static let ahead = Vec(0, 1.15, 4.5)
 
     /// A free leg, by its angles in degrees against the pelvis. `raise` lifts the thigh forward, `out` sideways, `bend` closes the
     /// knee, `point` stretches the foot.
@@ -128,6 +157,15 @@ public struct Stance: Sendable {
         let knee = hip + upper(Vec(0, -Body.thigh, 0))
         let lower = upper * Rotation(bend, about: .left)
         legs[side] = Leg(ankle: knee + lower(Vec(0, -Body.shank, 0)), foot: lower * Rotation(point, about: .left), toes: toes, knee: .towards(upper(.ahead)))
+    }
+
+    /// Lets the shoulder move on the ribs as its arm asks, while the hand stays where it is.
+    mutating func shrug(_ side: Side) {
+        // Where the shoulder goes changes the way of the arm a little, so this is asked again.
+        for _ in 0..<4 {
+            let pose = solved()
+            arms[side].girdle = Arm.girdle(pose[.chest].rotation.inverse(pose[.upperArm(side)].rotation(-.up)), side)
+        }
     }
 
     /// The hand at a place, the elbow pointing that way.
@@ -144,6 +182,7 @@ public struct Stance: Sendable {
         let hand = Rotation.palm(side, towards: -normal, fingers: fingers)
         arms[side] = Arm(wrist: point + normal * Stance.palmThickness - fingers.unit() * 0.05, hand: hand, elbow: elbow)
         planted.append(.palm(side))
+        ease[side] = 0
     }
     static let palmThickness = 0.026
     /// From the hips up to the line between the shoulders.
@@ -187,7 +226,7 @@ public struct Stance: Sendable {
     /// The arm part of the way from where it is to `other`, swung round the shoulder.
     mutating func sweep(_ side: Side, to other: Arm, _ share: Double) {
         guard share > 0 else { return }
-        let shoulder = Pose.shoulder(side, chest: Pose.trunkFrames(self).chest)
+        let chest = Pose.trunkFrames(self).chest
         func hand(_ arm: Arm) -> Rotation {
             if let hand = arm.hand { return hand }
             var stance = self
@@ -195,11 +234,15 @@ public struct Stance: Sendable {
             return stance.solved()[.hand(side)].rotation
         }
         let from = arms[side]
-        let (a, b) = (from.wrist - shoulder, other.wrist - shoulder)
+        // Each end from the shoulder it belongs to: a raised arm lifts its shoulder, and one measured from the other place would bend.
+        let girdle = Figure.mix(from.girdle, other.girdle, share)
+        let shoulder = Pose.shoulder(side, chest: chest, girdle: girdle)
+        let (a, b) = (from.wrist - Pose.shoulder(side, chest: chest, girdle: from.girdle), other.wrist - Pose.shoulder(side, chest: chest, girdle: other.girdle))
         let longArm = Body.upperArm + Body.forearm - 0.004
         arms[side] = Arm(
             wrist: shoulder + a.unit().swung(to: b.unit(), share) * min(a.length, longArm).mix(min(b.length, longArm), share), hand: hand(from).mix(hand(other), share),
-            elbow: Figure.mix(from.elbow.unit(), other.elbow.unit(), share))
+            elbow: Figure.mix(from.elbow.unit(), other.elbow.unit(), share), girdle: girdle)
+        ease[side] = ease[side].mix(1, sin(share * .pi))
     }
 
     /// A free leg part of the way from where it is to `other`, swung round the hip. The foot comes off the floor first.
@@ -268,8 +311,10 @@ public struct Stance: Sendable {
             }
             mixed.arms[side] = Arm(
                 wrist: Figure.mix(aa.wrist, ab.wrist, share), hand: aa.hand.flatMap { from in ab.hand.map { from.mix($0, share) } },
-                elbow: Figure.mix(aa.elbow, ab.elbow, share))
+                elbow: Figure.mix(aa.elbow, ab.elbow, share), girdle: Figure.mix(aa.girdle, ab.girdle, share))
+            mixed.ease[side] = a.ease[side].mix(b.ease[side], share)
         }
+        mixed.breath = a.breath.mix(b.breath, share)
         mixed.planted = []
         mixed.path = Figure.mix(a.path, b.path, share)
         return mixed
@@ -308,12 +353,13 @@ public struct Stance: Sendable {
             var (leg, arm) = (legs[side], arms[side])
             (leg.ankle, leg.foot) = (leg.ankle.mirrored, leg.foot.mirrored)
             if case .towards(let way) = leg.knee { leg.knee = .towards(way.mirrored) }
-            arm = Arm(wrist: arm.wrist.mirrored, hand: arm.hand?.mirrored, elbow: arm.elbow.mirrored)
+            arm = Arm(wrist: arm.wrist.mirrored, hand: arm.hand?.mirrored, elbow: arm.elbow.mirrored, girdle: arm.girdle.mirrored)
             (mirrored.legs[side.other], mirrored.arms[side.other]) = (leg, arm)
         }
         mirrored.props = props.map(\.mirrored)
         mirrored.planted = planted.map { Anchor(part: $0.part.mirrored, point: $0.point.mirrored) }
         (mirrored.load, mirrored.path) = (load?.mirrored, path.mirrored)
+        mirrored.ease = Both(ease.right, ease.left)
         return mirrored
     }
 
@@ -337,6 +383,7 @@ public struct Stance: Sendable {
         var stance = self
         stance.trunk.chest = trunk.chest * Rotation(-0.7 * share, about: .left)
         stance.trunk.neck = Rotation(0.7 * share, about: .left) * trunk.neck
+        stance.breath = share
         return stance
     }
 

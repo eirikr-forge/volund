@@ -19,6 +19,10 @@ let usage = """
       fit-debug lines                 Every line the coach can say, as the recordings need it.
       fit-debug art week|body         One of the app's drawings, as an SVG file. Add --light or --theme pine.
       fit-debug figure ids folder     The figure in each exercise (ids with commas between, or all), as a picture for each.
+      fit-debug portraits folder      Every skin as a small picture, as the setup shows it.
+      fit-debug light                 How much of each skin the app would find on its own screen.
+      fit-debug speed                 How long one picture and one coat of paint take on this machine.
+      fit-debug film ids folder       The same as many close pictures of one round, to be put in motion.
 
     Options:
       --minutes 7|15|25|40      --joint leftAnkle|...|none      --phase protect|rebuild|reload|returnToSport
@@ -38,6 +42,10 @@ func fail(_ message: String) -> Never {
 }
 
 if CommandLine.arguments.dropFirst().first == "figure" { Render.run(Array(CommandLine.arguments.dropFirst(2))) }
+if CommandLine.arguments.dropFirst().first == "portraits" { Render.portraits(Array(CommandLine.arguments.dropFirst(2))) }
+if CommandLine.arguments.dropFirst().first == "light" { Render.light() }
+if CommandLine.arguments.dropFirst().first == "speed" { Render.speed() }
+if CommandLine.arguments.dropFirst().first == "film" { Render.film(Array(CommandLine.arguments.dropFirst(2))) }
 
 struct Options {
     var command = "session"

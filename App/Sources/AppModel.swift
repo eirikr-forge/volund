@@ -261,7 +261,8 @@ final class AppModel {
         guard let engine else { return }
         Voice.shared.choose(state?.settings.coach ?? .man)
         player = SessionPlayer(
-            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true, speed: speed ?? self.speed,
+            run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true,
+            trained: MuscleEffort.trained(by: state?.record.sessions ?? [], library: engine.library, before: .now), speed: speed ?? self.speed,
             keep: { [weak self] run in self?.update { $0.keep(run) } },
             done: { [weak self] run, frames in self?.ended(run, frames) })
         screen = .player
@@ -288,11 +289,16 @@ final class AppModel {
     func setCoach(_ who: CoachVoice) { update { $0.settings.coach = who } }
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
     func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
+    func setSkin(_ skin: FigureSkin) { update { $0.settings.skin = skin } }
+    func setFlush(_ flush: FigurePaint.Flush) { update { $0.settings.flush = flush } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
+
+    /// The figure stands on the page where it can be turned and touched.
+    var isTouring: Bool { if screen == .ways, case .figure = waysPage { true } else { false } }
 
     /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little.
     var style: UIUserInterfaceStyle {
-        if screen.isSession { return .dark }
+        if screen.isSession || isTouring { return .dark }
         return switch state?.settings.appearance ?? .automatic {
         case .automatic: .unspecified
         case .dark: .dark
@@ -302,8 +308,11 @@ final class AppModel {
 
     private func dress() {
         let theme = state?.settings.theme ?? .midnight
-        guard theme != ThemeInUse.shared.theme else { return }
-        ThemeInUse.shared.theme = theme
+        let skin = state?.settings.skin ?? .standard
+        let flush = state?.settings.flush ?? .standard
+        guard theme != ThemeInUse.shared.theme || skin != SkinInUse.skin || flush != SkinInUse.flush else { return }
+        (SkinInUse.skin, SkinInUse.flush) = (skin, flush)
+        if theme != ThemeInUse.shared.theme { ThemeInUse.shared.theme = theme }
         FigureStage.renew()
     }
 
@@ -470,6 +479,8 @@ private enum FrameLogFile {
             let words = ProcessInfo.processInfo.arguments
             if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
             if words.contains("-week") { layOutForTests() }
+            if let place = words.firstIndex(of: "-skin"), words.indices.contains(place + 1), let skin = FigureSkin(rawValue: words[place + 1]) { setSkin(skin) }
+            if let place = words.firstIndex(of: "-flush"), words.indices.contains(place + 1), let flush = FigurePaint.Flush(rawValue: words[place + 1]) { setFlush(flush) }
             switch name {
             case "home": screen = .home
             case "start": screen = .start

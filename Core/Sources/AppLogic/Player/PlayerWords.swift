@@ -152,11 +152,7 @@ public struct TempoLight: Hashable, Sendable {
         case .pauseBottom, .pauseTop: .still
         case .concentric: .up
         }
-        height = switch part.part {
-        case .eccentric: 1 - eased(share)
-        case .pauseBottom: 0
-        case .concentric: eased(share)
-        case .pauseTop: 1
-        }
+        // The figure goes by the same curve, so the two never part.
+        height = 1 - rhythm.travel(part, share)
     }
 }

@@ -19,16 +19,11 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 0) {
                     PlayerHead(face: face)
-                    stage.overlay(alignment: .bottomLeading) {
-                        // One at a time: a skip or a swap is taken back within seconds, or not at all.
-                        if let undo = face.undo {
-                            UndoButton(title: undo) { player.takeBack() }
-                        } else if let question = face.question {
-                            EffortButtons(question: question) { player.tell($0) }
-                        }
-                    }
-                    .animated(.settle, value: face.undo)
-                    .animated(.settle, value: face.question)
+                    // One at a time: a skip or a swap is taken back within seconds, or not at all.
+                    Group { if face.undo == nil, let question = face.question { EffortButtons(question: question) { player.tell($0) } } }
+                        .animated(.settle, value: face.question)
+                    stage.overlay(alignment: .bottomLeading) { if let undo = face.undo { UndoButton(title: undo) { player.takeBack() } } }
+                        .animated(.settle, value: face.undo)
                     PlayerWordsView(face: face, isVoiceOff: player.isVoiceOff) {
                         touchable
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { player.beside = $0 }
@@ -153,7 +148,7 @@ private struct PlayerHead: View {
 }
 
 /// Keeps words easy to read where the figure or the light is behind them.
-private struct Shade: View {
+struct Shade: View {
     let isTop: Bool
 
     var body: some View {
@@ -294,14 +289,16 @@ private struct UndoButton: View {
     }
 }
 
-/// One question with three answers, over the floor of the figure, for as long as the rest lasts. No answer is fine as well.
+/// One question with three answers, for as long as the rest lasts. No answer is fine as well. It has a place of its own above the
+/// figure, so it never covers the head or the feet.
 private struct EffortButtons: View {
     let question: EffortQuestion
     let tell: (Effort) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            Text(question.title).role(.bodyStrong).lineLimit(1).minimumScaleFactor(0.5)
+            Text(question.title).role(.bodyStrong).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Spacing.small) {
                 ForEach(Effort.allCases, id: \.self) { effort in
                     let isChosen = effort == question.answer
@@ -321,10 +318,8 @@ private struct EffortButtons: View {
                 }
             }
         }
-        .padding(Spacing.medium)
-        // The words must be readable over the figure.
-        .background(ColorToken.ground.color.opacity(0.92), in: .rect(cornerRadius: Radius.card))
         .padding(.horizontal, Spacing.regular)
+        .padding(.bottom, Spacing.small)
         .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(question.title)
@@ -463,6 +458,7 @@ private struct HeldView: View {
     let player: SessionPlayer
     let swap: () -> Void
     @State private var isEnding = false
+    @State private var cards: ExerciseCards?
 
     var body: some View {
         let words = player.face.words
@@ -483,6 +479,7 @@ private struct HeldView: View {
                             MainButton(title: "Resume") { player.goOn() }.stopsAndGoesOn(player)
                             if words.ropeTest == nil { ForgedRow(symbol: "arrow.triangle.2.circlepath", title: "Swap this exercise", action: swap) }
                             ForgedRow(symbol: "forward.end.fill", title: "Skip this exercise") { if player.isLastExercise { isEnding = true } else { player.skipExercise() } }
+                            if let found = model.cards(of: player.run.item.exerciseID) { ForgedRow(symbol: "figure.stand", title: "What it trains", detail: found.line) { cards = found } }
                             SwitchRow(symbol: "waveform", title: "Voice", isOn: !player.isVoiceOff) {
                                 player.setVoice(isOff: !$0)
                                 model.setVoice(isOff: !$0)
@@ -502,6 +499,7 @@ private struct HeldView: View {
             }
         }
         .accessibilityAddTraits(.isModal)
+        .sheet(item: $cards) { BodyCardSheet($0) }
         .confirmationDialog("Finish here?", isPresented: $isEnding, titleVisibility: .visible) {
             Button("Finish the session") { player.finishHere() }
             Button("Cancel", role: .cancel) {}

@@ -120,14 +120,24 @@ private struct CalmRoom: View {
 
 private struct VersePage: View {
     let verse: Verse
+    private let ground = ColorToken.ground.color
 
     var body: some View {
         // A long verse at the largest text needs more than one screen.
         ViewThatFits(in: .vertical) {
             words
+            // It stays inside its place and fades at the edges, so it never runs under the word below it.
             ScrollView { words }
+                .padding(.vertical, 1)
+                // Only how solid it is counts, not its colour.
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: Spacing.large)
+                        ground
+                        LinearGradient(colors: [ground, ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Spacing.large)
+                    }
+                }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var words: some View {
@@ -137,6 +147,7 @@ private struct VersePage: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(Spacing.large)
+        .accessibilityElement(children: .combine)
     }
 }
 

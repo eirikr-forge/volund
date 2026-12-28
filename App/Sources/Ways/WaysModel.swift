@@ -137,6 +137,8 @@ extension AppModel {
                 if name == "ways-program" { _ = startProgram(.strongKnees) }
                 waysPage = .programs
             case "ways-rope": waysPage = .rope
+            case "ways-body": waysPage = .body
+            case "ways-figure": waysPage = .figure(ProcessInfo.processInfo.arguments.contains("-chest") ? .chest : nil)
             case "ways-start": start(.chosen(choices: ReadyWorkout.all[0].choices))
             default: break
             }

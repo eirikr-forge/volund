@@ -4,7 +4,9 @@ import SwiftUI
 
 /// Where the user stands behind the second door. It is kept in the model, so the way back from the start screen leads here again.
 enum WaysPage: Hashable {
-    case all, choose(WorkoutChoices), build(WorkoutDraft), programs, rope
+    case all, choose(WorkoutChoices), build(WorkoutDraft), programs, rope, body
+    /// The figure to turn and to touch. It may begin with one muscle.
+    case figure(Muscle?)
 }
 
 /// The second door: every way to train besides today's session.
@@ -19,6 +21,8 @@ struct WaysView: View {
             case .build: BuilderPage().transition(.opacity)
             case .programs: ProgramsView().transition(.opacity)
             case .rope: RopeTestsView().transition(.opacity)
+            case .body: BodyView().transition(.opacity)
+            case .figure(let muscle): BodyTourView(start: muscle).environment(\.colorScheme, .dark).transition(.opacity)
             }
         }
         .animated(.settle, value: model.waysPage.name)
@@ -34,6 +38,8 @@ extension WaysPage {
         case .build: 2
         case .programs: 3
         case .rope: 4
+        case .body: 5
+        case .figure: 6
         }
     }
 }
@@ -60,7 +66,10 @@ private struct WaysList: View {
                     if let rope = ways.rope { ForgedRow(symbol: "stopwatch.fill", title: "Rope tests", detail: rope) { model.waysPage = .rope } }
                 }
                 heading("Quiet")
-                ForgedRow(symbol: "wind", title: "Calm", detail: "A verse, then slow breathing. 3 or 5 minutes") { model.openCalm() }
+                ChoiceList {
+                    ForgedRow(symbol: "wind", title: "Calm", detail: "A verse, then slow breathing. 3 or 5 minutes") { model.openCalm() }
+                    ForgedRow(symbol: "figure.stand", title: "Know your body", detail: "Muscles, joints and the words of training") { model.waysPage = .body }
+                }
                 if !ways.waiting.isEmpty {
                     heading("Not today")
                     ChoiceList { ForEach(ways.waiting) { LockedTest(title: $0.title, reason: $0.reason) } }
@@ -203,7 +212,7 @@ private struct ChooserPage: View {
 }
 
 /// A few short answers side by side, one of them chosen. They go into as many lines as they need.
-struct Chips<Item: Hashable>: View {
+struct Chips<Item: Hashable & Sendable>: View {
     let all: [Item]
     let chosen: Item
     let title: (Item) -> String

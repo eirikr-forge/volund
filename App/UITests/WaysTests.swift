@@ -165,7 +165,8 @@ final class WaysTests: XCTestCase {
     }
 
     @MainActor private func keep(_ app: XCUIApplication, as name: String) {
-        let picture = XCTAttachment(screenshot: app.screenshot())
+        // Of the whole screen: asking the app itself can take a minute while a page of the iPhone lies over it.
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = "\(name)-\(ProcessInfo.processInfo.environment["LOOK"] ?? "light")"
         picture.lifetime = .keepAlways
         add(picture)

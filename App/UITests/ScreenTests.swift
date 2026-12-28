@@ -39,6 +39,7 @@ final class ScreenTests: XCTestCase {
     @MainActor func testOneDayOfTheWeek() throws { try check("setup", sheet: true, topic: "days", more: ["-week"]) }
     @MainActor func testAwayFromHome() throws { try check("setup", sheet: true, topic: "days", more: ["-week", "-journey"]) }
     @MainActor func testHomeWithAWeek() throws { try check("home", more: ["-week"]) }
+    @MainActor func testFigureChoice() throws { try check("setup", topic: "figure") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
     @MainActor func testCalm() throws { try check("calm") }
     @MainActor func testCalmVerse() throws { try check("calm", more: ["-calm", "8"], isAlwaysDark: true) }
@@ -57,11 +58,14 @@ final class ScreenTests: XCTestCase {
     @MainActor func testPickingExercises() throws { try check("ways-new", pages: 16) }
     @MainActor func testPrograms() throws { try check("ways-programs") }
     @MainActor func testAProgram() throws { try check("ways-program") }
+    @MainActor func testKnowYourBody() throws { try check("ways-body", pages: 8) }
+    @MainActor func testFigureToTouch() throws { try check("ways-figure", more: ["-chest"], isPlayer: true) }
+    @MainActor func testOneMuscle() throws { try check("ways-body", sheet: true, pages: 8) }
     @MainActor func testRopeTests() throws { try check("ways-rope") }
     @MainActor func testOpenRopeTests() throws { try check("ways-race") }
     @MainActor func testRopeRace() throws { try check("player-rope", isPlayer: true) }
     @MainActor func testCountingJumps() throws { try check("count", pages: 4) }
-    @MainActor func testHistory() throws { try check("history", pages: 6) }
+    @MainActor func testHistory() throws { try check("history", pages: 14) }
     @MainActor func testPastSession() throws { try check("history", sheet: true, pages: 6) }
     @MainActor func testAfterTheSession() throws { try check("feeling") }
     @MainActor func testTechnicalDetails() throws { try check("workshop", pages: 6) }
@@ -143,8 +147,9 @@ final class ScreenTests: XCTestCase {
 
     /// Pages whose audit never came to its end, in all tests of this run.
     @MainActor private static var unanswered = 0
-    /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size.
-    @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat)] = [:]
+    /// What Xcode says hardly grows with the text: its words, with their kind and height at the standard size. Of a card with a
+    /// picture in it, the height of the word alone: the card is laid out anew for large letters, and can even become lower.
+    @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat, isCard: Bool)] = [:]
     /// How high all words of the page are at the standard size.
     @MainActor private var heights: [String: CGFloat] = [:]
 
@@ -159,6 +164,68 @@ final class ScreenTests: XCTestCase {
                 Thread.sleep(forTimeInterval: screen == "player-work" || screen == "finish" ? 6 : 1.5)
                 keep(app.screenshot(), as: "theme-\(theme)-\(screen)-\(look)")
             }
+        }
+    }
+
+    /// The man and the woman, standing and lying, as pictures to look at.
+    @MainActor func testSkins() {
+        continueAfterFailure = true
+        for skin in ["man", "woman"] {
+            for screen in ["player-work", "player-wide"] {
+                let app = open(screen, sheet: false, topic: nil, more: ["-skin", skin], largeText: false)
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                Thread.sleep(forTimeInterval: 7)
+                let picture = app.screenshot()
+                keep(picture, as: "skin-\(skin)-\(screen)-dark")
+                if screen == "player-work" { XCTAssertLessThan(try paleShare(picture), 0.1, "\(skin) is washed out") }
+            }
+        }
+    }
+
+    /// A finger on the chest says "Chest", the arrow goes on to the next muscle, and a turn shows the back.
+    @MainActor func testTouchingAMuscle() throws {
+        continueAfterFailure = false
+        let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
+        let app = open("ways-body", sheet: false, topic: nil, more: [], largeText: false)
+        let door = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Touch the figure'")).firstMatch
+        XCTAssertTrue(door.waitForExistence(timeout: 20))
+        door.tap()
+        let figure = app.descendants(matching: .any)["figure"].firstMatch
+        XCTAssertTrue(figure.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 6)
+        // From the chest down to the knee.
+        var found: Set<String> = []
+        for share in [0.24, 0.28, 0.32, 0.4, 0.6, 0.66] {
+            figure.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: share)).tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            if let name = figure.value as? String { found.insert(name) }
+        }
+        XCTAssertTrue(found.contains("Chest"), "\(found)")
+        XCTAssertGreaterThanOrEqual(found.count, 3, "\(found)")
+        keep(app.screenshot(), as: "ways-figure-touched-\(look)")
+        let before = figure.value as? String
+        app.buttons["Next muscle"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertNotEqual(figure.value as? String, before)
+        figure.swipeLeft()
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "ways-figure-turned-\(look)")
+        app.buttons["Read its card"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10), "the card does not open")
+    }
+
+    /// Another figure is chosen by touching its picture, and it stays chosen.
+    @MainActor func testChoosingASkin() {
+        continueAfterFailure = false
+        let app = open("setup", sheet: false, topic: "figure", more: [], largeText: false)
+        XCTAssertTrue(app.buttons["Man"].firstMatch.waitForExistence(timeout: 20))
+        // From the top down: the page makes a card only when it comes into view.
+        for name in ["Woman", "Man", "Tide"] {
+            let card = app.buttons[name].firstMatch
+            for _ in 0..<6 where !card.exists || !card.isHittable { app.swipeUp() }
+            XCTAssertTrue(card.waitForExistence(timeout: 10), "\(name) is missing")
+            card.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", name)).firstMatch.waitForExistence(timeout: 10), "\(name) is not chosen")
         }
     }
 
@@ -185,7 +252,7 @@ final class ScreenTests: XCTestCase {
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
             XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
-            if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one", "Add to your workouts"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
+            if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one", "Add to your workouts", "Close"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
             if isPlayer || isAlwaysDark { Thread.sleep(forTimeInterval: 6) }
             let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(more.joined())\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
             var last: Data?
@@ -207,7 +274,9 @@ final class ScreenTests: XCTestCase {
                     if largeText {
                         for (label, small) in doubted {
                             let large = app.descendants(matching: small.kind).matching(NSPredicate(format: "label == %@", label)).firstMatch
-                            if large.exists, large.frame.height > small.height * 1.2 { doubted[label] = nil }
+                            guard large.exists else { continue }
+                            let height = small.isCard ? wordHeight(label, in: large.frame, of: picture) ?? 0 : large.frame.height
+                            if height > small.height * 1.2 { doubted[label] = nil }
                         }
                     }
                 }
@@ -228,6 +297,23 @@ final class ScreenTests: XCTestCase {
     @MainActor private func measure(_ element: any XCUIElementSnapshot) {
         if !element.label.isEmpty, element.elementType == .staticText { heights[element.label] = max(heights[element.label] ?? 0, element.frame.height) }
         for child in element.children { measure(child) }
+    }
+
+    /// How much of the place where the figure stands is nearly white. A washed-out figure fills a quarter of it; shoes, socks and
+    /// highlights take a fiftieth.
+    @MainActor private func paleShare(_ picture: XCUIScreenshot) throws -> Double {
+        let whole = try XCTUnwrap(picture.image.cgImage)
+        let (width, height) = (Double(whole.width), Double(whole.height))
+        let part = try XCTUnwrap(whole.cropping(to: CGRect(x: width * 0.6, y: height * 0.36, width: width * 0.4, height: height * 0.42).integral))
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        try bytes.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        }
+        let pale = stride(from: 0, to: bytes.count, by: 4).count { min(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) > 185 }
+        return Double(pale) / Double(part.width * part.height)
     }
 
     /// How bright the ground is, from 0 to 1, at the left edge just above the end of the screen.
@@ -252,10 +338,12 @@ final class ScreenTests: XCTestCase {
     /// Xcode sometimes says of a word that it hardly grows although it does: of all words beside Apple's time wheel, and of single
     /// ones elsewhere. So the heights at the two sizes are compared instead.
     @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool, tries: Int = 1) throws {
-        let head = app.descendants(matching: .any)["head"].firstMatch, foot = app.descendants(matching: .any)["foot"].firstMatch
+        let head = app.descendants(matching: .any)["head"].firstMatch
+        // Behind a sheet stands the page it came from, with a foot of its own. The higher one covers more.
+        let feet = app.descendants(matching: .any).matching(identifier: "foot").allElementsBoundByIndex
         let top = head.exists ? head.frame.maxY : 47
-        let bottom = (foot.exists ? foot.frame.minY : app.frame.maxY) - 36
-        let ownWords = foot.exists ? Set(foot.descendants(matching: .any).allElementsBoundByIndex.map(\.label)).union([foot.label]).subtracting([""]) : []
+        let bottom = (feet.map(\.frame.minY).min() ?? app.frame.maxY) - 36
+        let ownWords = Set(feet.flatMap { foot in foot.descendants(matching: .any).allElementsBoundByIndex.map(\.label) + [foot.label] }).subtracting([""])
         do {
             try app.performAccessibilityAudit { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "no element"
@@ -272,9 +360,19 @@ final class ScreenTests: XCTestCase {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | grown as far as they go") { _ in }
                     return true
                 }
+                // A long name fills its two lines from edge to edge already, in letters read from two metres.
+                if issue.auditType == .dynamicType, name.hasPrefix("player"), let element = issue.element, element.elementType == .staticText,
+                    element.frame.height > 80, element.frame.width > app.frame.width * 0.85 {
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | as large as the screen is wide") { _ in }
+                    return true
+                }
                 if issue.auditType == .dynamicType, hasWheel || !name.hasSuffix("largest") && issue.compactDescription.contains("partially") {
                     if !name.hasSuffix("largest"), let element = issue.element, !element.label.isEmpty, self.doubted[element.label] == nil {
-                        self.doubted[element.label] = (element.elementType, element.frame.height)
+                        // Nothing but a picture makes a single word this high at the standard size. A button is as high as a thumb
+                        // needs, whatever its word does.
+                        let isCard = (element.frame.height > 120 || element.elementType == .button) && !element.label.contains(" ")
+                        let word = isCard ? self.wordHeight(element.label, in: element.frame, of: app.screenshot()) : nil
+                        self.doubted[element.label] = (element.elementType, word ?? element.frame.height, word != nil)
                     }
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | compared at the two sizes") { _ in }
                     return true
@@ -285,8 +383,9 @@ final class ScreenTests: XCTestCase {
                     return true
                 }
                 // Letters in the picture that Xcode has no element for: words that fade out under the foot of a page that scrolls.
-                if issue.auditType == .elementDetection, issue.element == nil, foot.exists {
-                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | under the foot") { _ in }
+                // In the player, the name and the line of advice are read out together with the number, so they are none on purpose.
+                if issue.auditType == .elementDetection, issue.element == nil, !feet.isEmpty || name.hasPrefix("player") {
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | under the foot, or spoken with the number") { _ in }
                     return true
                 }
                 if issue.auditType == .contrast || issue.auditType == .textClipped {
@@ -323,23 +422,33 @@ final class ScreenTests: XCTestCase {
     /// Whether every letter of these words is in the picture. Xcode also calls words clipped that stand there complete. Letters
     /// can be read wrongly, so one wrong letter is let through, but never a missing end.
     @MainActor private func isWhole(_ words: String, in frame: CGRect, of picture: XCUIScreenshot) -> Bool {
+        let read = lines(in: frame, of: picture).map(\.words).joined()
+        func letters(_ text: String) -> [Character] { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let (wanted, found) = (letters(words), letters(read))
+        return !wanted.isEmpty && wanted.suffix(3) == found.suffix(3) && found.difference(from: wanted).count <= 2
+    }
+
+    /// How high this one word stands in the picture, in points. Nothing when it cannot be read there.
+    @MainActor private func wordHeight(_ word: String, in frame: CGRect, of picture: XCUIScreenshot) -> CGFloat? {
+        lines(in: frame, of: picture).first { $0.words.lowercased() == word.lowercased() }?.height
+    }
+
+    /// The lines of words in one part of the picture, from the top down, and how high each stands in points.
+    @MainActor private func lines(in frame: CGRect, of picture: XCUIScreenshot) -> [(words: String, height: CGFloat)] {
         let scale = picture.image.scale
         let around = frame.insetBy(dx: -8, dy: -8)
         let area = CGRect(x: around.minX * scale, y: around.minY * scale, width: around.width * scale, height: around.height * scale).integral
-        guard let part = picture.image.cgImage?.cropping(to: area) else { return false }
+        guard let part = picture.image.cgImage?.cropping(to: area) else { return [] }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
-        do { try VNImageRequestHandler(cgImage: part, options: [:]).perform([request]) } catch { return false }
+        do { try VNImageRequestHandler(cgImage: part, options: [:]).perform([request]) } catch { return [] }
         // From the top down, and from the left on one line. The places are counted from the bottom.
         let lines = (request.results ?? []).sorted { one, other in
             let (a, b) = (one.boundingBox, other.boundingBox)
             return abs(a.midY - b.midY) > min(a.height, b.height) / 2 ? a.midY > b.midY : a.minX < b.minX
         }
-        let read = lines.compactMap { $0.topCandidates(1).first?.string }.joined()
-        func letters(_ text: String) -> [Character] { text.lowercased().filter { $0.isLetter || $0.isNumber } }
-        let (wanted, found) = (letters(words), letters(read))
-        return !wanted.isEmpty && wanted.suffix(3) == found.suffix(3) && found.difference(from: wanted).count <= 2
+        return lines.compactMap { line in line.topCandidates(1).first.map { (words: $0.string, height: line.boundingBox.height * CGFloat(part.height) / scale) } }
     }
 
     /// The contrast between the ground, which is the most common colour, and the letters. One pixel in 200 has to reach it, so a

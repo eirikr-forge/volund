@@ -118,10 +118,13 @@ public struct RGB: Hashable, Sendable {
     /// On the way to another colour: 0 is this one, 1 the other.
     public func mixed(with other: RGB, _ share: Double) -> RGB { RGB(linear: linear + (other.linear - linear) * Float(share)) }
 
+    /// The number a picture holds for an amount of light, 0 to 1 (sRGB).
+    static func encoded(_ light: Double) -> Double { light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055 }
+    public static func decoded(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+
     /// As WCAG 2 defines it.
     var luminance: Double {
-        func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        0.2126 * RGB.decoded(red) + 0.7152 * RGB.decoded(green) + 0.0722 * RGB.decoded(blue)
     }
 
     /// 1 (the same) to 21 (black on white).
@@ -221,36 +224,37 @@ public enum Metal: CaseIterable, Sendable {
     }
 }
 
-/// The 3D figure and the forge it stands in. Its steel and its fire have the tint of the theme; the heat of a working muscle is
-/// the colour of effort in all of them.
+/// The 3D figure and the forge it stands in. The tools and the light of the fire have the tint of the theme. The colours of a muscle at work
+/// are in `FigurePaint`.
 public enum StageColor: CaseIterable, Sendable {
-    /// Its armour, its joints and the gaps between the plates.
-    case plate, bearing, seam
-    /// The slit it looks through, and the light that comes out of it.
-    case visor, visorGlow
-    /// A muscle at work, and the light it gives.
-    case hot, hotGlow
-    /// Its tools, and a wall one can see through.
+    /// The tools, and a wall one can see through.
     case wood, iron, rubber, stone, glass
+    /// The person: skin, hair and eyes, and what they train in.
+    case skin, hair, eyeWhite, iris, pupil, lips, shirt, shorts, sock, shoe, sole
     /// The light from the roof, from the fire behind it, and from the window.
     case roofLight, fireLight, windowLight
-    /// What the steel mirrors, from the floor up to the roof, and the bright places in it.
+    /// What the tools and the eyes mirror, from the floor up to the roof, and the bright places in it.
     case mirrorFloor, mirrorLow, mirrorHigh, mirrorRoof, mirrorLamp, mirrorFire, mirrorWindow, mirrorDoor
 
     public func color(in theme: Theme) -> RGB {
         func of(_ token: ColorToken) -> RGB { token.color(.dark, in: theme) }
         return switch self {
-        case .plate: of(.steel)
-        case .bearing: of(.line).mixed(with: of(.edge), 0.1)
-        case .seam: of(.line)
-        case .visor: of(.actionText)
-        case .visorGlow, .rubber: of(.action)
-        case .hot: of(.effort)
-        case .hotGlow: RGB(0xFF9A1F)
+        case .rubber: of(.action)
         case .wood: of(.edge).mixed(with: of(.line), 0.4)
         case .iron: of(.steel).mixed(with: of(.line), 0.4)
         case .stone: of(.edge).mixed(with: of(.line), 0.7)
         case .glass: of(.textQuiet)
+        case .skin: RGB(0xBE8863)
+        case .hair: RGB(0x2A1F1A)
+        case .eyeWhite: RGB(0xE9E6E1)
+        case .iris: RGB(0x4A3020)
+        case .pupil: RGB(0x0B0A0A)
+        case .lips: RGB(0xA8665A)
+        // Plain and grey: light enough to stand out from the dark room, dark enough for a muscle to shine through.
+        case .shirt: RGB(0x7E8BA0)
+        case .shorts: RGB(0x465672)
+        case .sock, .shoe: RGB(0xE9ECF0)
+        case .sole: of(.action)
         case .roofLight: RGB(0xF2F7FF)
         case .fireLight, .mirrorFire: of(.action).mixed(with: Metal.shine, 0.25)
         case .windowLight, .mirrorWindow: RGB(0xC9DAFF)
@@ -260,6 +264,22 @@ public enum StageColor: CaseIterable, Sendable {
         case .mirrorRoof: of(.steel).mixed(with: of(.line), 0.3)
         case .mirrorLamp: Metal.shine
         case .mirrorDoor: RGB(0xDCEBFF)
+        }
+    }
+
+    public static func of(_ zone: Skin.Zone) -> StageColor {
+        switch zone {
+        case .skin: .skin
+        case .hair: .hair
+        case .white: .eyeWhite
+        case .iris: .iris
+        case .pupil: .pupil
+        case .lips: .lips
+        case .shirt: .shirt
+        case .shorts: .shorts
+        case .sock: .sock
+        case .shoe: .shoe
+        case .sole: .sole
         }
     }
 

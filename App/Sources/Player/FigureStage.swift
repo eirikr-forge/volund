@@ -5,7 +5,7 @@ import QuartzCore
 import RealityKit
 import SwiftUI
 
-/// The forged figure in its forge: one body, one light, one floor and one camera for every exercise.
+/// The figure in its forge: one body, one light, one floor and one camera for every exercise.
 ///
 /// It is built once, before the first session, and then only moved. A piece that cannot be built is tried again, and the session
 /// runs on in the meantime. While a session runs, the stage looks after itself: see `care`.
@@ -20,7 +20,7 @@ final class FigureStage {
         return new
     }
 
-    /// A new theme is a new forge. Themes change in the setup, where no session is open and nobody looks at the figure.
+    /// A new theme is a new forge, and a new look is a new body. Both change in the setup, where no session is open and nobody looks at the figure.
     static func renew() {
         Steel.forget()
         made?.drop()
@@ -55,6 +55,7 @@ final class FigureStage {
     }
 
     private let theme = ThemeInUse.shared.theme
+    private let skin = SkinInUse.skin
     let root = Entity()
     /// How steadily the 3D view draws. It has a rhythm of its own, apart from the rest of the screen.
     private(set) var frames = FrameMonitor()
@@ -62,16 +63,12 @@ final class FigureStage {
     /// Of the view the figure is seen in.
     fileprivate var size = CGSize.zero
 
-    private struct Piece {
-        var entity: ModelEntity
-        /// The zone behind each of its materials.
-        var zones: [Zone]
-    }
-
-    private var pieces: [Part: Piece] = [:]
+    private var pieces: [Part: SkinPiece] = [:]
     /// Closed hands, shown in place of the open ones.
-    private var fists: [Side: Piece] = [:]
-    private var levels: [Muscle: Int] = [:]
+    private var fists: [Side: SkinPiece] = [:]
+    private let painter: SkinPainter
+    /// How many pictures the skin keeps its shape, when bending it takes this iPhone too long. The limbs move with every one.
+    private var rests = 0
     private var shadows: [Part: ModelEntity] = [:]
     private var propShadows: [ModelEntity] = []
     private var props: [String: Entity] = [:]
@@ -98,8 +95,6 @@ final class FigureStage {
     private var failures = 0
     private var begun = 0.0
     private var glowTries = 0
-    /// The shapes of the body are the same in every try, so they are worked out once.
-    private var shapesOfTheBody: Task<(parts: [Part: Mesh], fists: [Side: Mesh]), Never>?
     /// How long the building took, all tries together, and whether the app left the screen in the middle of it.
     private var buildSeconds = 0.0
     private var wasLeft = false
@@ -110,6 +105,7 @@ final class FigureStage {
 
     /// The camera, the lights and the floor are there before any view is, so a view never opens on an empty stage.
     private init() {
+        painter = SkinPainter(skin, in: theme, isPlain: Steel.isPlain)
         root.addChild(rig)
         root.addChild(floor)
         lights()
@@ -167,6 +163,8 @@ final class FigureStage {
 
     private func begin() {
         drop()
+        // The colours need no place in the queue of the body. It is seen without them, in one tone.
+        if !painter.isPainted { paint(MuscleEffort(levels: [:])) }
         let this = number
         begun = CACurrentMediaTime()
         building = Task {
@@ -217,58 +215,38 @@ final class FigureStage {
         await Fault.wait("-late-stage")
         let (parts, hands) = (Part.all.filter { pieces[$0] == nil }, Side.allCases.filter { fists[$0] == nil })
         if !parts.isEmpty || !hands.isEmpty {
-            let shapes = shapesOfTheBody ?? Task.detached(priority: .userInitiated) {
-                (
-                    Dictionary(uniqueKeysWithValues: Part.all.map { ($0, Armour.mesh($0)) }),
-                    Dictionary(uniqueKeysWithValues: Side.allCases.map { ($0, Armour.mesh(.hand($0), isFist: true)) })
-                )
-            }
-            shapesOfTheBody = shapes
-            let meshes = await shapes.value
+            // The body is read from its file only once, and away from the screen.
+            let build = skin.build
+            await Task.detached(priority: .userInitiated) { _ = Skin.piece(.pelvis, of: build) }.value
+            guard this == number else { return }
             for part in parts {
-                guard let mesh = meshes.parts[part] else { continue }
-                let made = await piece(mesh, "\(part)", this)
+                let made = await piece(part, .open, this)
                 guard this == number else { return }
                 pieces[part] = made
             }
             for side in hands {
-                guard let mesh = meshes.fists[side] else { continue }
-                let made = await piece(mesh, "fist \(side)", this)
+                let made = await piece(.hand(side), .closed, this)
                 guard this == number else { return }
                 made?.entity.isEnabled = false
                 fists[side] = made
             }
-            // What was warm before its piece was there is warmed again.
-            levels = [:]
-            if hasBody { shapesOfTheBody = nil }
+            rests = 0
         }
         if !isRoomReady { await room(this) }
     }
 
     /// - Parameter this: the try it belongs to. Nothing is added for one that has been given up.
-    private func piece(_ mesh: Mesh, _ name: String, _ this: Int) async -> Piece? {
-        // Only the materials this piece uses, so it is drawn in as few parts as possible.
-        let used = Set(mesh.zones).sorted()
-        let places = Dictionary(uniqueKeysWithValues: used.enumerated().map { ($0.element, UInt32($0.offset)) })
-        var descriptor = descriptor(mesh, name)
-        descriptor.materials = .perFace(mesh.zones.map { places[$0] ?? 0 })
+    private func piece(_ part: Part, _ hand: Skin.Hand, _ this: Int) async -> SkinPiece? {
         await Fault.wait("-stuck-part")
-        guard !Fault.losesPart() else { return nil }
-        // The first try leaves the screen free. When that did not work, the piece is made on the spot, as the floor and the tools are.
-        var resource: MeshResource?
-        if failures == 0 { resource = try? await MeshResource(from: [descriptor]) }
-        guard this == number else { return nil }
-        if resource == nil {
-            resource = try? MeshResource.generate(from: [descriptor])
-            await Task.yield()
-        }
-        guard this == number, let resource else { return nil }
-        let zones = used.map { Zone.all[Int($0)] }
-        let entity = ModelEntity(mesh: resource, materials: zones.map { Steel.material($0, level: 0) })
-        if Fault.isOn("-dull"), !Steel.isPlain { entity.components.set(OpacityComponent(opacity: 0)) }
-        root.addChild(entity)
-        light(entity)
-        return Piece(entity: entity, zones: zones)
+        guard this == number, !Fault.losesPart() else { return nil }
+        // Each piece takes a moment, and the screen gets its turn after every one.
+        let made = SkinPiece(part, hand, of: skin.build, isSimple: Steel.isPlain, material: painter.material)
+        await Task.yield()
+        guard this == number, let made else { return nil }
+        if Fault.isOn("-dull"), !Steel.isPlain { made.entity.components.set(OpacityComponent(opacity: 0)) }
+        root.addChild(made.entity)
+        light(made.entity)
+        return made
     }
 
     private func descriptor(_ mesh: Mesh, _ name: String) -> MeshDescriptor {
@@ -420,6 +398,7 @@ final class FigureStage {
     ///   - seconds: since the last picture. The camera follows a changed window smoothly.
     func show(_ shot: FigureShot, in window: CGRect, after seconds: Double) {
         for (part, piece) in pieces { place(piece.entity, shot.pose[part]) }
+        bend(shot)
         for side in Side.allCases {
             let isFist = shot.fists[side] && fists[side] != nil
             if let fist = fists[side] {
@@ -428,7 +407,7 @@ final class FigureStage {
             }
             if let palm = pieces[.hand(side)], palm.entity.isEnabled == isFist { palm.entity.isEnabled = !isFist }
         }
-        warm(shot.heat)
+        paint(MuscleEffort(levels: shot.heat))
         show(shot.props)
         shade(shot)
         let tile = Self.tileSide
@@ -443,20 +422,28 @@ final class FigureStage {
         entity.transform = Transform(rotation: simd_quatf(frame.rotation), translation: SIMD3<Float>(frame.place))
     }
 
-    private func warm(_ heat: [Muscle: Double]) {
-        for (muscle, value) in heat {
-            let level = Int((min(max(value, 0), 1) * Double(Steel.levels)).rounded())
-            guard levels[muscle] != level else { continue }
-            levels[muscle] = level
-            for piece in pieces.values {
-                guard let place = piece.zones.firstIndex(of: .muscle(muscle)) else { continue }
-                piece.entity.model?.materials[place] = Steel.material(.muscle(muscle), level: level)
-            }
+    /// The skin follows the joints. Every point is worked out anew, which an iPhone 12 does in a small part of the time between two
+    /// pictures. Where it takes longer, the skin bends less often, and everything else goes on.
+    private func bend(_ shot: FigureShot) {
+        guard rests == 0 else { return rests -= 1 }
+        let begin = CACurrentMediaTime()
+        let shapes = Skin.shapes(of: skin.build, in: shot.pose, fists: shot.fists)
+        for (part, shape) in zip(Part.all, shapes) where shot.pose[part].isUsable {
+            let isFist = if case .hand(let side) = part { shot.fists[side] } else { false }
+            if isFist, case .hand(let side) = part { fists[side]?.bend(shape) } else { pieces[part]?.bend(shape) }
+        }
+        rests = min(8, Int((CACurrentMediaTime() - begin) / 0.005))
+    }
+
+    private func paint(_ effort: MuscleEffort) {
+        painter.paint(effort) { [weak self] in
+            guard let self else { return }
+            for piece in Array(self.pieces.values) + Array(self.fists.values) { piece.entity.model?.materials = [self.painter.material] }
         }
     }
 
     /// The size of the view, or of the whole screen for as long as the view has not said it.
-    private var seen: CGSize {
+    var seen: CGSize {
         if size.width > 1, size.height > 1 { return size }
         return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.size }.first ?? CGSize(width: 390, height: 844)
     }
@@ -743,7 +730,7 @@ final class FigureStage {
             isDrawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
         guard isDrawn, let light = picture.cgImage.flatMap(Pictures.light(in:)) else { return nil }
-        return FigureLook(body: body.map { light($0, 3) }, floor: floor.map { light($0, 0) }, ground: ColorToken.ground.color(.dark, in: theme).light)
+        return FigureLook(body: body.map { light($0, 3) }, floor: floor.map { light($0, 0) }, ground: ColorToken.ground.color(.dark, in: theme).light, least: FigureSkin.leastLight(in: theme))
     }
 
     /// Writes down how the figure is at this moment.
@@ -895,66 +882,17 @@ private struct FigurePlace: View {
     }
 }
 
-/// What the figure and its tools are made of. The colours are design tokens, the same the motions were checked with.
+/// What the tools of the figure are made of. The colours are design tokens, the same the motions were checked with.
 @MainActor
 private enum Steel {
-    static let levels = 40
-    private static var made: [String: any RealityKit.Material] = [:]
-    /// Flat colours that need no light, as on the floor. Only for a day on which the lit steel does not come out on this iPhone.
+    /// Flat colours that need no light, as on the floor. Only for a day on which the lit body does not come out on this iPhone.
     private(set) static var isPlain = false
 
-    static func forget(isPlain: Bool = false) { (made, self.isPlain) = ([:], isPlain) }
-
-    static func material(_ zone: Zone, level: Int) -> any RealityKit.Material {
-        let key = switch zone {
-        case .muscle: "muscle \(level)"
-        default: "\(zone)"
-        }
-        if let known = made[key] { return known }
-        let material: any RealityKit.Material = if isPlain { flat(plainColor(zone, level)) } else { lit(zone, level) }
-        made[key] = material
-        return material
-    }
-
-    private static func plainColor(_ zone: Zone, _ level: Int) -> UIColor {
-        switch zone {
-        case .plate: color(.plate)
-        case .muscle: warm(level)
-        case .bearing: color(.bearing)
-        case .seam: color(.seam)
-        case .visor: color(.visorGlow)
-        }
-    }
+    static func forget(isPlain: Bool = false) { self.isPlain = isPlain }
 
     private static func flat(_ color: UIColor) -> UnlitMaterial {
         var material = UnlitMaterial(applyPostProcessToneMap: false)
         material.color = .init(tint: color)
-        return material
-    }
-
-    private static func warm(_ level: Int) -> UIColor {
-        StageColor.plate.color(in: theme).mixed(with: StageColor.hot.color(in: theme), Double(level) / Double(levels)).uiColor
-    }
-
-    private static func lit(_ zone: Zone, _ level: Int) -> PhysicallyBasedMaterial {
-        var material = PhysicallyBasedMaterial()
-        switch zone {
-        case .plate:
-            // More metal than this mirrors the dark of the room, and the plate is darker than its colour.
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.plate)), 0.4, 0.42)
-        case .muscle:
-            // Steel in the fire: brighter with every set.
-            let heat = Float(level) / Float(levels)
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: warm(level)), .init(floatLiteral: 0.4 - 0.1 * heat), 0.42)
-            material.emissiveColor = .init(color: color(.hotGlow))
-            material.emissiveIntensity = 0.8 * heat * heat
-        case .bearing: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.bearing)), 0.3, 0.5)
-        case .seam: (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.seam)), 0.1, 0.8)
-        case .visor:
-            (material.baseColor, material.metallic, material.roughness) = (.init(tint: color(.visor)), 0.0, 0.4)
-            material.emissiveColor = .init(color: color(.visorGlow))
-            material.emissiveIntensity = 1.6
-        }
         return material
     }
 
@@ -1122,7 +1060,7 @@ extension Prop {
         case .box(let size), .cushion(let size): (.zero, size.x * 0.62, size.z * 0.62)
         case .wedge(let width, let depth, _): (Vec(0, 0, -depth / 2), width * 0.62, depth * 0.62)
         case .dumbbell: (.zero, 0.17, 0.09)
-        case .wall, .bar, .band, .rope: nil
+        case .wall, .bar, .band, .rope, .handle: nil
         }
     }
 }

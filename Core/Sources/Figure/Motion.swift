@@ -16,6 +16,8 @@ public struct Moment: Hashable, Sendable {
     /// the top of a calf raise is 0 and heels on the floor is 1.
     public var travel: Double
 
+    /// From -1, all out, to 1, all in. One breath goes with each slow rep; what is quick or held is breathed through.
+    var breath = 0.0
     /// The other way round: 1 at the end of the effort.
     var lifted: Double { 1 - travel }
     /// Goes round once in each rep, or once in each loop of a walk.
@@ -28,18 +30,15 @@ public struct Moment: Hashable, Sendable {
         rep = Int(time / length)
         let into = time - Double(rep) * length
         phase = into / length
+        breath = -cos(time * 2 * .pi / (rhythm.seconds > 0 && rhythm.seconds < 2 ? 2.4 : 4))
         guard let now = rhythm.part(at: into) else {
             (part, share, travel) = (nil, phase, 0)
             return
         }
         part = now.part
         share = ((into - now.start) / now.seconds).limited(0...1)
-        travel = switch now.part {
-        case .eccentric: eased(share)
-        case .pauseBottom: 1
-        case .concentric: 1 - eased(share)
-        case .pauseTop: 0
-        }
+        travel = rhythm.travel(now, share)
+        if length >= 2, length < 9 { breath = 2 * travel - 1 }
     }
 }
 
@@ -77,13 +76,20 @@ public struct Motion: Sendable {
     public var hasEyesClosed = false
     /// Nothing else holds the body up: no wall, no seat, no speed. Its weight must then stand over what is planted.
     var standsFree: Bool
-    var stance: @Sendable (Moment) -> Stance
+    private var shape: @Sendable (Moment) -> Stance
 
     init(
         _ view: View, loop: Double = 4, fists: Both<Bool> = Both(false), focus: [Part]? = nil, free: Bool = true,
         stance: @escaping @Sendable (Moment) -> Stance
     ) {
-        (self.view, self.loop, self.fists, self.focus, standsFree, self.stance) = (view, loop, fists, focus, free, stance)
+        (self.view, self.loop, self.fists, self.focus, standsFree, shape) = (view, loop, fists, focus, free, stance)
+    }
+
+    /// The figure at that moment, breathing: in on the way down, out with the effort, and by itself in a hold.
+    func stance(_ moment: Moment) -> Stance {
+        var stance = shape(moment)
+        stance.breath = moment.breath
+        return stance
     }
 }
 
