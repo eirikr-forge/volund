@@ -111,7 +111,7 @@ extension Motions {
         var stance = Stance(hips: Vec(0, seat + 0.085, 0), trunk: Trunk(pitch: 2, look: 14))
         stance.plant(.right, x: -0.12, z: 0.42, out: 6)
         for side in Side.allCases {
-            stance.reach(side, stance.hips + Vec(0.13 * side.sign, 0.075, 0.26), elbow: Vec(0.6 * side.sign, -0.2, -1), hand: Rotation.palm(side, towards: Vec(0, -1, 0), fingers: Vec(-0.15 * side.sign, -0.1, 1)))
+            stance.reach(side, stance.hips + Vec(0.125 * side.sign, 0.105, 0.20), elbow: Vec(0.6 * side.sign, -0.2, -1), hand: Rotation.palm(side, towards: Vec(0, -1, 0), fingers: Vec(-0.15 * side.sign, -0.1, 1)))
         }
         stance.props = [Prop("seat", .box(Vec(0.46, seat, 0.40)), Vec(0, 0, -0.05))]
         make(&stance)

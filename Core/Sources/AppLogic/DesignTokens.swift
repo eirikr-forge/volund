@@ -433,25 +433,26 @@ public enum TypeRole: CaseIterable, Sendable {
         }
     }
 
-    /// In points, at the standard text size.
+    /// In points, at the standard text size. A page has one large thing on it at most, and it does not shout. Only in the player words are
+    /// larger, because they are read from two metres.
     public var size: Double {
         switch self {
         case .wordmark: 58
-        case .title: 36
-        case .heading: 25
+        case .title: 32
+        case .heading: 22
         case .body, .bodyStrong: 17
         case .action: 18
         case .small: 15
         case .label: 12
         case .verse: 23
         case .number: 42
-        case .statement: 24
+        case .statement: 20
         case .farTitle: 50
         case .far: 40
-        case .room: 58
-        case .poster: 92
-        case .tile: 32
-        case .giant: 140
+        case .room: 40
+        case .poster: 56
+        case .tile: 26
+        case .giant: 78
         }
     }
 

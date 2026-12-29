@@ -119,7 +119,7 @@ private struct StreakNumber: View {
                         // Liquid metal in the dark. On a light ground it would be too pale to read.
                         .foregroundStyle(LinearGradient(colors: scheme == .dark ? [ColorToken.gold.color, ColorToken.effort.color] : [ColorToken.gold.color, ColorToken.gold.color], startPoint: .top, endPoint: .bottom))
                         .dynamicTypeSize(...DynamicTypeSize.large)
-                        .padding(.vertical, -Spacing.large)
+                        .padding(.vertical, -Spacing.medium)
                     Text(streak.unit).role(.statement)
                 }
             } else {

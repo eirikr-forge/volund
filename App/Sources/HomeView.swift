@@ -120,7 +120,7 @@ private struct TodayMore: View {
             ScrollView(.horizontal) {
                 HStack(spacing: Spacing.medium) {
                     ForEach(page.shelf) { ready in
-                        PosterTile(title: ready.workout.name, detail: "\(ready.workout.title) · \(ready.minutes) min", poster: ready.poster, height: 178) { start(ready) }
+                        PosterTile(title: ready.workout.name, detail: "\(ready.workout.title)\n\(ready.minutes) min", poster: ready.poster, height: 178) { start(ready) }
                             .frame(width: typeSize.isAccessibilitySize ? 260 : 146)
                             .accessibilityIdentifier("shelf-\(ready.id)")
                     }

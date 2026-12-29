@@ -41,18 +41,13 @@ struct HeroView<Deck: View>: View {
         .onAppear { isLit = true }
     }
 
-    private var words: [String] { hero.title.uppercased().split(separator: " ").map(String.init) }
-
     private var title: some View {
-        // Closer than a paragraph, so two words are one sign.
-        VStack(spacing: -TypeRole.poster.size * 0.3) {
-            ForEach(Array(words.enumerated()), id: \.offset) { Text($0.element).role(.poster).lineLimit(1).minimumScaleFactor(0.5) }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(hero.spoken)
-        .accessibilityAddTraits([.isHeader, .isStaticText])
-        .accessibilityIdentifier("today")
+        Text(hero.title).role(.poster).lineLimit(1).minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(hero.spoken)
+            .accessibilityAddTraits([.isHeader, .isStaticText])
+            .accessibilityIdentifier("today")
     }
 
     private var stage: some View {
@@ -62,8 +57,8 @@ struct HeroView<Deck: View>: View {
                 HeroRings().frame(width: size.width, height: size.height)
                 title.dynamicTypeSize(...DynamicTypeSize.xLarge).frame(maxHeight: .infinity, alignment: .top)
                 HeroFloor(isLit: isLit, isAtWork: hero.mood != .rest)
-                // The figure stands before the words, and hides no more of them than the feet of the last letters.
-                PosterFigure(exerciseID: hero.exerciseID, height: max(180, size.height - (words.count > 1 ? 150 : 72)), width: size.width)
+                // The figure stands under the words and hides none of them.
+                PosterFigure(exerciseID: hero.exerciseID, height: max(180, size.height - 92), width: size.width)
                     .offset(y: isLit ? -Spacing.medium : Spacing.small)
             }
             .animated(.glow, value: isLit)

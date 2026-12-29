@@ -101,7 +101,7 @@ jobs:
 
       - name: Test the screens
         # Less than the whole job has, so the pictures are kept and the rules are still tested when this runs out of time.
-        timeout-minutes: 170
+        timeout-minutes: 205
         run: |
           set -o pipefail
           run() {
@@ -151,7 +151,7 @@ jobs:
           figure="ScreenTests/testHome ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testEffort ScreenTests/testNext ScreenTests/testInterval
             ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testStretch ScreenTests/testStretchAndFinish ScreenTests/testThemes ScreenTests/testDebug ScreenTests/testVoices ScreenTests/testSkins
             ScreenTests/testChoosingASkin ScreenTests/testFigureToTouch ScreenTests/testTouchingAMuscle ScreenTests/testBody ScreenTests/testEveryRoom SetupTests FigureTests
-            ScreenTests/testStartOfAChosenWorkout ScreenTests/testRopeRace ScreenTests/testCountingJumps
+            ScreenTests/testProgress ScreenTests/testWays ScreenTests/testChoosing ScreenTests/testStartOfAChosenWorkout ScreenTests/testRopeRace ScreenTests/testCountingJumps
             WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises WaysTests/testARopeRace"
           # The app as it is released, installed anew. Nothing in it listens to a test switch.
           released() {
@@ -186,7 +186,7 @@ jobs:
             figure)
               # The walk needs a new user, so it comes first. The cold starts belong to the released app below.
               tests light 9 $(named SetupTests) $(named FigureTests | without FigureTests/testAfterEveryColdStart) \
-                ScreenTests/testHome ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug
+                ScreenTests/testHome ScreenTests/testStart ScreenTests/testThemes ScreenTests/testDebug ScreenTests/testProgress ScreenTests/testWays
               tests dark 9 $(printf '%s\n' $figure | without SetupTests FigureTests) ScreenTests/testInjurySheet ScreenTests/testLook
               restored
               released ;;

@@ -9,11 +9,11 @@ struct RoomsView: View {
 
     var body: some View {
         TabView(selection: Binding { model.room ?? .today } set: { model.enter($0) }) {
-            Tab(Room.today.title, systemImage: Room.today.symbol, value: Room.today) { HomeView() }
-            Tab(Room.train.title, systemImage: Room.train.symbol, value: Room.train) { TrainRoom() }
-            Tab(Room.body.title, systemImage: Room.body.symbol, value: Room.body) { BodyRoom() }
-            Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen() }
-            Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor() }
+            Tab(Room.today.title, systemImage: Room.today.symbol, value: Room.today) { HomeView().modifier(Covered()) }
+            Tab(Room.train.title, systemImage: Room.train.symbol, value: Room.train) { TrainRoom().modifier(Covered()) }
+            Tab(Room.body.title, systemImage: Room.body.symbol, value: Room.body) { BodyRoom().modifier(Covered()) }
+            Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen().modifier(Covered()) }
+            Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor().modifier(Covered()) }
         }
         // The other rooms are worked out while the user looks at this one, so each of them opens at once.
         .task(id: model.state?.record) { await model.getReady() }
@@ -26,7 +26,14 @@ struct RoomsView: View {
     }
 }
 
-/// The frame of a room: its name, very large, and what is in it.
+/// While a page lies over the room, VoiceOver finds only that page. Said inside each room, because Apple's bar does not hand it on.
+private struct Covered: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View { content.accessibilityHidden(model.isRoomCovered) }
+}
+
+/// The frame of a room: its name, and what is in it.
 struct RoomPage<Content: View, Ground: View>: View {
     let title: String
     @ViewBuilder var content: Content
@@ -76,8 +83,7 @@ struct RoomTitle: View {
     let title: String
 
     var body: some View {
-        // Large from the start, so it needs to grow less than what is read.
-        Text(title).role(.room).lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityAddTraits(.isHeader)
+        Text(title).role(.room).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
     }
 }
 

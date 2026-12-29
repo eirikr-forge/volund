@@ -149,10 +149,9 @@ struct WidePoster: View {
     let action: () -> Void
 
     var body: some View {
-        PosterButton(title: title, value: "\(label). \(detail)", poster: poster, height: 210, isWide: true, action: action) {
+        PosterButton(title: title, value: "\(label). \(detail)", poster: poster, height: 184, isWide: true, action: action) {
             Text(label.uppercased()).role(.label).padding(.bottom, Spacing.tight)
-            // So large already that a long word would break before it grew much.
-            Text(title).role(.room).lineLimit(2).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.bottom, Spacing.tight)
+            Text(title).role(.room).lineLimit(2).minimumScaleFactor(0.6).padding(.bottom, Spacing.tight)
             Text(detail).role(.small)
         }
     }

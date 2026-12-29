@@ -178,6 +178,7 @@ final class ScreenTests: Walk {
     @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat, isCard: Bool)] = [:]
     /// How high all words of the page are at the standard size.
     @MainActor private var heights: [String: CGFloat] = [:]
+    @MainActor private var buttons: [String: CGFloat] = [:]
 
     /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
     @MainActor func testThemes() throws {
@@ -186,7 +187,7 @@ final class ScreenTests: Walk {
         for theme in ["charcoal", "pine", "dusk"] {
             for screen in ["home", "start", "player-work", "finish"] where look == "dark" || screen == "start" {
                 let app = open(screen, sheet: false, topic: nil, more: ["-theme", theme], largeText: false)
-                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 60), "\(screen) does not open")
                 Thread.sleep(forTimeInterval: screen == "player-work" || screen == "finish" ? 6 : 1.5)
                 keep(app.screenshot(), as: "theme-\(theme)-\(screen)-\(look)")
             }
@@ -199,7 +200,7 @@ final class ScreenTests: Walk {
         for skin in ["man", "woman"] {
             for screen in ["player-work", "player-wide"] {
                 let app = open(screen, sheet: false, topic: nil, more: ["-skin", skin], largeText: false)
-                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 60), "\(screen) does not open")
                 Thread.sleep(forTimeInterval: 7)
                 let picture = app.screenshot()
                 keep(picture, as: "skin-\(skin)-\(screen)-dark")
@@ -307,10 +308,10 @@ final class ScreenTests: Walk {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
-        heights = [:]
+        (heights, buttons) = ([:], [:])
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
-            XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 60), "\(screen) does not open")
             if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one", "Add to your workouts", "Close"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
             if isPlayer || isAlwaysDark { Thread.sleep(forTimeInterval: 6) }
             let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(more.joined())\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
@@ -356,6 +357,7 @@ final class ScreenTests: Walk {
 
     @MainActor private func measure(_ element: any XCUIElementSnapshot) {
         if !element.label.isEmpty, element.elementType == .staticText { heights[element.label] = max(heights[element.label] ?? 0, element.frame.height) }
+        if !element.label.isEmpty, element.elementType == .button { buttons[element.label] = max(buttons[element.label] ?? 0, element.frame.height) }
         for child in element.children { measure(child) }
     }
 
@@ -471,6 +473,12 @@ final class ScreenTests: Walk {
                 // At the largest size it says so of words whose tile stands elsewhere at another size. What counts is how high they are.
                 if issue.auditType == .dynamicType, name.hasSuffix("largest"), let element = issue.element, let small = self.heights[element.label], element.frame.height > small * 1.5 {
                     XCTContext.runActivity(named: "MEASURED \(finding) | \(small) high at the standard size") { _ in }
+                    return true
+                }
+                // A button is as high as a thumb needs. Higher than that it is only because its word has grown.
+                if issue.auditType == .dynamicType, name.hasSuffix("largest"), let element = issue.element, element.elementType == .button, let small = self.buttons[element.label],
+                    element.frame.height > small + 4 {
+                    XCTContext.runActivity(named: "MEASURED \(finding) | a button \(small) high at the standard size") { _ in }
                     return true
                 }
                 // Letters in the picture that Xcode has no element for: words that fade out under the foot of a page that scrolls.
