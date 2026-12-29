@@ -10,6 +10,8 @@ import Foundation
 public struct BodyTour: Sendable {
     /// The one that is lit.
     public private(set) var muscle: Muscle?
+    /// What shows while none is lit: how much each muscle worked in the last days, 0 to 1.
+    public var week: [Muscle: Double] = [:]
 
     private let build: Skin.Build
     private let framing = Framing("", tempo: Tempo(eccentric: 1, pauseBottom: 0, concentric: 1, pauseTop: 0), angle: 0)
@@ -73,7 +75,7 @@ public struct BodyTour: Sendable {
     /// The muscle is lit at once: every new colour on the skin takes the iPhone a moment, so a slow glow would trail behind the finger.
     private var shot: FigureShot {
         FigureShot(
-            pose: Stance.standing.breathing(sin(breath * 2 * .pi / 4.2)).solved(), fists: Both(false), props: [], ground: .zero, heat: muscle.map { [$0: 1] } ?? [:],
+            pose: Stance.standing.breathing(sin(breath * 2 * .pi / 4.2)).solved(), fists: Both(false), props: [], ground: .zero, heat: muscle.map { [$0: 1] } ?? week,
             angle: angle.value, centre: framing.centre, width: framing.width, height: framing.height)
     }
 
@@ -105,6 +107,29 @@ public struct BodyTour: Sendable {
         return nil
     }
 
+    // MARK: Pointing
+
+    /// Where a muscle lies on the skin of the figure at ease: its middle, and which way it faces.
+    public struct Spot: Hashable, Sendable {
+        public let place: Vec
+        public let facing: Vec
+    }
+
+    /// The middle of a muscle on one side of the body. It takes a moment, so it is asked for once and away from the screen.
+    /// - Parameter side: the side of the screen it lies on while the figure looks at the user.
+    public static func spot(of muscle: Muscle, on side: Side, _ skin: FigureSkin) -> Spot? { Surface(skin.build, Stance.standing.solved()).spot(of: muscle, isRight: side == .right) }
+
+    /// Where a spot is on the screen now, and how much it is turned towards the user: 1 straight at them, 0 or less out of sight.
+    public func place(of spot: Spot, in window: CGRect, of size: CGSize) -> (point: CGPoint, facing: Double) {
+        let camera = FigureCamera(for: shot, in: FigureCamera.window(window, of: size), of: size)
+        let step = tan(camera.angle / 2 * .pi / 180) / (Double(size.height) / 2)
+        let from = spot.place - camera.eye
+        let far = max(0.01, -from.dot(camera.lens.toEye))
+        return (
+            CGPoint(x: Double(size.width) / 2 + from.dot(camera.lens.right) / far / step, y: Double(size.height) / 2 - from.dot(camera.lens.above) / far / step),
+            spot.facing.dot(camera.lens.toEye))
+    }
+
     /// The whole skin in one pose, to be hit by a straight line.
     private struct Surface {
         private let parts: [(frame: Frame, piece: Skin.Piece, shape: Skin.Shape)]
@@ -115,6 +140,29 @@ public struct BodyTour: Sendable {
         init(_ build: Skin.Build, _ pose: Pose) {
             parts = zip(Part.all, Skin.shapes(of: build, in: pose, fists: Both(false))).map { (pose[$0], Skin.piece($0, of: build), $1) }
             map = SkinMap.of(build)
+        }
+
+        /// How strongly a point of the skin belongs to which muscle.
+        private func mark(_ spot: SIMD2<Float>) -> (muscle: Muscle, strength: UInt8) {
+            func place(_ share: Float) -> Int { min(map.size - 1, max(0, Int(share * Float(map.size)))) }
+            let index = place(spot.y) * map.size + place(spot.x)
+            return (Muscle.allCases[Int(map.marks[index] >> 4)], map.muscles[index])
+        }
+
+        func spot(of muscle: Muscle, isRight: Bool) -> Spot? {
+            var found: [(place: Vec, facing: Vec)] = []
+            for (frame, piece, shape) in parts {
+                for index in shape.points.indices {
+                    let (of, strength) = mark(piece.spots[index])
+                    guard of == muscle, strength >= Surface.edge else { continue }
+                    let place = frame(Vec(shape.points[index]))
+                    if isRight == (place.x > 0) { found.append((place, frame.rotation(Vec(shape.normals[index])))) }
+                }
+            }
+            guard !found.isEmpty else { return nil }
+            let middle = found.reduce(Vec.zero) { $0 + $1.place } * (1 / Double(found.count))
+            // On the skin, and not in the middle of the limb.
+            return found.min { ($0.place - middle).dot($0.place - middle) < ($1.place - middle).dot($1.place - middle) }.map { Spot(place: $0.place, facing: $0.facing.unit()) }
         }
 
         func muscle(from eye: Vec, along way: Vec) -> Muscle? {
@@ -134,9 +182,8 @@ public struct BodyTour: Sendable {
                 }
             }
             guard nearest.isFinite else { return nil }
-            func place(_ share: Float) -> Int { min(map.size - 1, max(0, Int(share * Float(map.size)))) }
-            let index = place(spot.y) * map.size + place(spot.x)
-            return map.muscles[index] >= Surface.edge ? Muscle.allCases[Int(map.marks[index] >> 4)] : nil
+            let (muscle, strength) = mark(spot)
+            return strength >= Surface.edge ? muscle : nil
         }
 
         /// Where a line meets a triangle: how far along, and how much of the second and third corner is in that point.

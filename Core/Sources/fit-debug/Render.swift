@@ -180,7 +180,7 @@ enum Render {
                 quad(Vec(a, 0, b), Vec(a, 0, b + 0.25), Vec(a + 0.25, 0, b + 0.25), Vec(a + 0.25, 0, b), base)
             }
         }
-        for prop in pose.props {
+        for prop in pose.props where !(isBare && prop.shape == .wall) {
             for (mesh, stuff) in PropMesh.all(prop) {
                 let base = StageColor.of(stuff).color(in: theme).linear
                 let points = mesh.points.map { prop.frame(Vec($0)) }
@@ -313,6 +313,31 @@ enum Render {
                 data.append(UInt8(cover * 255))
             }
             do { try data.write(to: URL(fileURLWithPath: folder + "/\(skin.rawValue).pam")) } catch { fail("\(error)") }
+        }
+        exit(0)
+    }
+
+    /// posters list folder [size]: the figure alone in the middle of an exercise, for the pictures the pages are made of. The list has
+    /// `id@angle@moment` with commas between; the moment is a share of one round, from 0 to 1. With `-` for the angle it is seen as in
+    /// the app, but turned a little, so an arm or a leg comes towards the eye.
+    static func posters(_ words: [String]) -> Never {
+        guard words.count >= 2, let library = try? Engine.bundled().library else { fail("Give the list and a folder.") }
+        let size = words.count > 2 ? Int(words[2]) ?? 700 : 700
+        let wanted = words[0].split(separator: ",").map { $0.split(separator: "@").map(String.init) }
+        let ground = ColorToken.ground.color(.dark, in: theme).linear
+        for one in wanted {
+            guard one.count == 3, let exercise = library[one[0]], let motion = Motions[one[0]], let angle = Double(one[1]) ?? (one[1] == "-" ? min(62, max(22, motion.view.angle)) : nil), let moment = Double(one[2]) else { fail("\(one) is not an exercise, an angle and a moment.") }
+            let time = moment * Motions.loopSeconds(exercise.id, tempo: exercise.tempo)
+            guard let pose = Motions.stance(exercise.id, tempo: exercise.tempo, at: time)?.solved() else { fail("\(one[0]) has no pose.") }
+            let framing = Framing(exercise.id, tempo: exercise.tempo, angle: angle)
+            let picture = draw(pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach, paint: Paint(exercise, done: 1), isBare: true)
+            var data = Data("P7\nWIDTH \(size)\nHEIGHT \(size)\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".utf8)
+            for (pixel, cover) in zip(picture.pixels, picture.cover) {
+                let own = cover > 0 ? (pixel - ground * (1 - cover)) / cover : .zero
+                for value in [own.x, own.y, own.z] { data.append(UInt8(max(0, min(255, pow(max(0, value), 1 / 2.2) * 255)))) }
+                data.append(UInt8(min(255, cover * 255)))
+            }
+            do { try data.write(to: URL(fileURLWithPath: words[1] + "/\(one[0])_\(one[1])_\(one[2]).pam")) } catch { fail("\(error)") }
         }
         exit(0)
     }

@@ -18,8 +18,8 @@ final class ScreenTests: XCTestCase {
     @MainActor func testTests() throws { try check("tests") }
     @MainActor func testTestSheet() throws { try check("tests", sheet: true) }
     @MainActor func testReady() throws { try check("ready") }
-    @MainActor func testHome() throws { try check("home") }
-    @MainActor func testHomeAfterTheSession() throws { try check("home-done") }
+    @MainActor func testHome() throws { try check("home", isAlwaysDark: true, pages: 8) }
+    @MainActor func testHomeAfterTheSession() throws { try check("home-done", isAlwaysDark: true, pages: 8) }
     @MainActor func testStart() throws { try check("start") }
     @MainActor func testWork() throws { try check("player-work", isPlayer: true) }
     @MainActor func testWide() throws { try check("player-wide", isPlayer: true) }
@@ -39,10 +39,10 @@ final class ScreenTests: XCTestCase {
     @MainActor func testWeek() throws { try check("setup", topic: "days", more: ["-week"]) }
     @MainActor func testOneDayOfTheWeek() throws { try check("setup", sheet: true, topic: "days", more: ["-week"]) }
     @MainActor func testAwayFromHome() throws { try check("setup", sheet: true, topic: "days", more: ["-week", "-journey"]) }
-    @MainActor func testHomeWithAWeek() throws { try check("home", more: ["-week"]) }
+    @MainActor func testHomeWithAWeek() throws { try check("home", more: ["-week"], isAlwaysDark: true, pages: 8) }
     @MainActor func testFigureChoice() throws { try check("setup", topic: "figure") }
     @MainActor func testBackup() throws { try check("setup", more: ["-backup"]) }
-    @MainActor func testCalm() throws { try check("calm") }
+    @MainActor func testCalm() throws { try check("calm", isAlwaysDark: true) }
     @MainActor func testCalmVerse() throws { try check("calm", more: ["-calm", "8"], isAlwaysDark: true) }
     @MainActor func testCalmBreath() throws { try check("calm", more: ["-calm", "64"], isAlwaysDark: true) }
     @MainActor func testProgress() throws { try check("progress") }
@@ -59,9 +59,11 @@ final class ScreenTests: XCTestCase {
     @MainActor func testPickingExercises() throws { try check("ways-new", pages: 16) }
     @MainActor func testPrograms() throws { try check("ways-programs") }
     @MainActor func testAProgram() throws { try check("ways-program") }
-    @MainActor func testKnowYourBody() throws { try check("ways-body", pages: 8) }
+    @MainActor func testKnowYourBody() throws { try check("ways-body", isAlwaysDark: true, pages: 8) }
+    @MainActor func testBody() throws { try check("body", isPlayer: true) }
+    @MainActor func testStretches() throws { try check("ways-stretch", isAlwaysDark: true) }
     @MainActor func testFigureToTouch() throws { try check("ways-figure", more: ["-chest"], isPlayer: true) }
-    @MainActor func testOneMuscle() throws { try check("ways-body", sheet: true, pages: 8) }
+    @MainActor func testOneMuscle() throws { try check("ways-body", sheet: true, isAlwaysDark: true, pages: 8) }
     @MainActor func testRopeTests() throws { try check("ways-rope") }
     @MainActor func testOpenRopeTests() throws { try check("ways-race") }
     @MainActor func testRopeRace() throws { try check("player-rope", isPlayer: true) }
@@ -113,6 +115,7 @@ final class ScreenTests: XCTestCase {
         let app = open("home", sheet: false, topic: nil, more: [], largeText: false)
         let invitation = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lay out your week'")).firstMatch
         XCTAssertTrue(invitation.waitForExistence(timeout: 20))
+        app.swipeUp()
         invitation.tap()
         for name in ["Tuesday", "Saturday", "Next"] {
             XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 10), "\(name) is missing")
@@ -136,8 +139,8 @@ final class ScreenTests: XCTestCase {
         let app = open("home", sheet: false, topic: nil, more: ["-week"], largeText: false)
         let move = app.buttons["move"].firstMatch
         XCTAssertTrue(move.waitForExistence(timeout: 20))
-        // It may stand behind the foot of the page.
-        app.swipeUp()
+        // It may stand behind the bar at the foot.
+        for _ in 0..<4 where move.frame.maxY > app.tabBars.firstMatch.frame.minY { app.swipeUp() }
         move.tap()
         // The spare day of the example week.
         let tomorrow = app.buttons["Tomorrow"].firstMatch
@@ -181,7 +184,7 @@ final class ScreenTests: XCTestCase {
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
         for theme in ["charcoal", "pine", "dusk"] {
-            for screen in ["home", "start", "player-work", "finish"] where look == "dark" || screen == "home" || screen == "start" {
+            for screen in ["home", "start", "player-work", "finish"] where look == "dark" || screen == "start" {
                 let app = open(screen, sheet: false, topic: nil, more: ["-theme", theme], largeText: false)
                 XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
                 Thread.sleep(forTimeInterval: screen == "player-work" || screen == "finish" ? 6 : 1.5)
@@ -209,19 +212,17 @@ final class ScreenTests: XCTestCase {
     @MainActor func testTouchingAMuscle() throws {
         continueAfterFailure = false
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
-        let app = open("ways-body", sheet: false, topic: nil, more: [], largeText: false)
-        let door = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Touch the figure'")).firstMatch
-        XCTAssertTrue(door.waitForExistence(timeout: 20))
-        door.tap()
+        let app = open("body", sheet: false, topic: nil, more: [], largeText: false)
         let figure = app.descendants(matching: .any)["figure"].firstMatch
         XCTAssertTrue(figure.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 6)
         // From the chest down to the knee.
         var found: Set<String> = []
-        for share in [0.24, 0.28, 0.32, 0.4, 0.6, 0.66] {
+        for share in [0.2, 0.24, 0.28, 0.32, 0.4, 0.6, 0.66, 0.72] {
             figure.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: share)).tap()
             Thread.sleep(forTimeInterval: 0.6)
-            if let name = figure.value as? String { found.insert(name) }
+            // Before one is touched it says what has worked.
+            if let name = figure.value as? String, !name.contains(",") { found.insert(name) }
         }
         XCTAssertTrue(found.contains("Chest"), "\(found)")
         XCTAssertGreaterThanOrEqual(found.count, 3, "\(found)")
@@ -238,6 +239,38 @@ final class ScreenTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         app.buttons["Read its card"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10), "the card does not open")
+    }
+
+    /// Round through all rooms and back, as someone does who looks at the whole app. Every room is there with one tap, and what kept
+    /// the app from answering is written down.
+    @MainActor func testEveryRoom() throws {
+        continueAfterFailure = false
+        let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
+        let app = open("home", sheet: false, topic: nil, more: [], largeText: false)
+        XCTAssertTrue(app.buttons["train"].firstMatch.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 8)
+        for round in 1...2 {
+            for room in ["Train", "Body", "Progress", "Calm", "Today"] {
+                let door = app.tabBars.buttons[room].firstMatch
+                XCTAssertTrue(door.waitForExistence(timeout: 10), "no way to \(room)")
+                door.tap()
+                let sign = room == "Today" ? app.buttons["train"].firstMatch : app.staticTexts[room].firstMatch
+                XCTAssertTrue(sign.waitForExistence(timeout: 10), "\(room) does not open")
+                if round == 1 { Thread.sleep(forTimeInterval: room == "Body" ? 5 : 1.5) }
+                keep(app.screenshot(), as: "room-\(room)-\(round)-\(look)")
+            }
+        }
+        app.buttons["Setup"].firstMatch.tap()
+        let details = app.buttons["Technical details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        details.tap()
+        Thread.sleep(forTimeInterval: 2)
+        if app.descendants(matching: .any)["Slow moments"].firstMatch.exists {
+            let words = app.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0.contains("second") || $0.contains("Today") || $0.contains("Body") || $0.contains("Train") }
+            for line in words { XCTContext.runActivity(named: "SLOW \(line)") { _ in } }
+        }
+        app.swipeUp()
+        keep(app.screenshot(), as: "room-notes-\(look)")
     }
 
     /// Another figure is chosen by touching its picture, and it stays chosen.
@@ -365,9 +398,11 @@ final class ScreenTests: XCTestCase {
     /// Xcode sometimes says of a word that it hardly grows although it does: of all words beside Apple's time wheel, and of single
     /// ones elsewhere. So the heights at the two sizes are compared instead.
     ///
-    /// Xcode gives an audit fifteen seconds. A full page can need all of them on a slow Mac, and an audit that was cut off goes on
-    /// in the background until nothing else can be tested. So it is asked in portions, which together are the whole.
+    /// Xcode gives an audit fifteen seconds. The home screen can need all of them on a slow Mac, and an audit that was cut off goes
+    /// on in the background until nothing else can be tested. So that page is asked in portions, which together are the whole. The
+    /// other pages are done well within the time, and portions would only double it.
     @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool) throws {
+        guard name.hasPrefix("home") else { return try audit(app, name, for: .all, hasWheel: hasWheel) }
         let portions: [XCUIAccessibilityAuditType] = [.contrast, .elementDetection, .dynamicType, .textClipped]
         let rest = portions.reduce(XCUIAccessibilityAuditType.all) { $0.subtracting($1) }
         for portion in portions + [rest] { try audit(app, name, for: portion, hasWheel: hasWheel) }
@@ -376,7 +411,9 @@ final class ScreenTests: XCTestCase {
     @MainActor private func audit(_ app: XCUIApplication, _ name: String, for portion: XCUIAccessibilityAuditType, hasWheel: Bool, tries: Int = 1) throws {
         let head = app.descendants(matching: .any)["head"].firstMatch
         // Behind a sheet stands the page it came from, with a foot of its own. The higher one covers more.
-        let feet = app.descendants(matching: .any).matching(identifier: "foot").allElementsBoundByIndex
+        // The bar that leads from room to room covers the page as well.
+        let bar = app.tabBars.firstMatch
+        let feet = app.descendants(matching: .any).matching(identifier: "foot").allElementsBoundByIndex + (bar.exists ? [bar] : [])
         let top = head.exists ? head.frame.maxY : 47
         let bottom = (feet.map(\.frame.minY).min() ?? app.frame.maxY) - 36
         let ownWords = Set(feet.flatMap { foot in foot.descendants(matching: .any).allElementsBoundByIndex.map(\.label) + [foot.label] }).subtracting([""])
@@ -384,6 +421,11 @@ final class ScreenTests: XCTestCase {
             try app.performAccessibilityAudit(for: portion) { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "no element"
                 let finding = "\(name): \(issue.compactDescription) | \(element)"
+                // Apple's own bar: its words stay small, and a long press shows them large.
+                if let place = issue.element?.frame, bar.exists, bar.frame.contains(CGPoint(x: place.midX, y: place.midY)), issue.auditType == .dynamicType || issue.auditType == .contrast {
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | the bar of the iPhone") { _ in }
+                    return true
+                }
                 // Numbers that are part of a drawing: the large one in the player, and the cells of a bar. The same is always there
                 // in words that grow. The buttons for the length grow as well, but stand in other places then, and Xcode loses them.
                 if issue.auditType == .dynamicType, let label = issue.element?.label, label == "min" || Int(label) != nil {
@@ -392,7 +434,7 @@ final class ScreenTests: XCTestCase {
                 }
                 // The player's words are huge from the start and stop growing at the second accessibility size, to leave room for the
                 // figure. So do those under the figure to touch. Whether they grow at all is still compared.
-                if issue.auditType == .dynamicType, name.hasPrefix("player") || name.hasPrefix("ways-figure"), name.hasSuffix("largest") {
+                if issue.auditType == .dynamicType, name.hasPrefix("player") || name.hasPrefix("ways-figure") || name.hasPrefix("body"), name.hasSuffix("largest") {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | grown as far as they go") { _ in }
                     return true
                 }

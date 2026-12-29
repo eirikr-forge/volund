@@ -2,8 +2,95 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// Know your body: one card for every muscle, joint and word of training.
-struct BodyView: View {
+enum BodyPart: Hashable, CaseIterable, Identifiable {
+    /// The figure to turn and to touch, a card for everything on it, and the stretches.
+    case worked, learn, stretch
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .worked: "Worked"
+        case .learn: "Learn"
+        case .stretch: "Stretch"
+        }
+    }
+}
+
+/// Everything about the user's own body: what has worked, what it is called, and what loosens it.
+struct BodyRoom: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        ZStack {
+            ForgeGround()
+            // Only while it is looked at: the figure stands in one place at a time.
+            if model.room == .body, model.bodyPart == .worked {
+                FigureView()
+                BodyTourView(start: model.bodyMuscle)
+            }
+            if model.bodyPart != .worked { ScrollView { page }.scrollBounceBehavior(.always) }
+        }
+        .safeAreaInset(edge: .top) { head }
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var head: some View {
+        let layout = typeSize > .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small)) : AnyLayout(HStackLayout(spacing: Spacing.regular))
+        return layout {
+            RoomTitle(title: "Body")
+            PartSwitch(chosen: model.bodyPart) { part in (model.bodyPart, model.bodyMuscle) = (part, nil) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Spacing.regular)
+        .padding(.bottom, Spacing.tight)
+        .background { if model.bodyPart != .worked { TopLight() } }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: Spacing.regular) {
+            if model.bodyPart == .learn { LearnPart() } else { StretchPart() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.regular)
+    }
+}
+
+/// Three words in one capsule, one of them chosen.
+private struct PartSwitch: View {
+    let chosen: BodyPart
+    let choose: (BodyPart) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(BodyPart.allCases) { part in
+                let isOn = part == chosen
+                Button {
+                    HapticPlayer.shared.play(.tap)
+                    choose(part)
+                } label: {
+                    Text(part.title)
+                        .font(TypeRole.small.font)
+                        .foregroundStyle((isOn ? ColorToken.ground : .text).color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(isOn ? ColorToken.text.color : .clear, in: .capsule)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(PressedStyle())
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(Spacing.tight)
+        .background(ColorToken.raised.color, in: .capsule)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .animated(.strike, value: chosen)
+    }
+}
+
+/// One card for every muscle, joint and word of training.
+private struct LearnPart: View {
     enum Part: CaseIterable, Hashable {
         case muscles, joints, words
 
@@ -23,24 +110,50 @@ struct BodyView: View {
         }
     }
 
-    @Environment(AppModel.self) private var model
     @State private var part = Part.muscles
     @State private var open: BodyCard?
 
     var body: some View {
-        StepScreen(label: "More ways to train", title: "Know your body", detail: "What works when you train, and what the words mean. A few minutes at a time is enough.") {
-            ForgedRow(symbol: "hand.point.up.left.fill", title: "Touch the figure", detail: "Turn it, and touch a muscle to learn its name") { model.waysPage = .figure(nil) }
-            Chips(all: Part.allCases, chosen: part, title: \.title) { part = $0 }
-            ChoiceList {
-                ForEach(part.cards) { card in ForgedRow(title: card.title, detail: card.anatomicalName) { open = card } }
-            }
-        } footer: {
-            QuietButton(title: "Back") { model.waysPage = .all }
+        Text("What works when you train, and what the words mean. A few minutes at a time is enough.").role(.body, .textQuiet)
+        Chips(all: Part.allCases, chosen: part, title: \.title) { part = $0 }
+        ChoiceList {
+            ForEach(part.cards) { card in ForgedRow(title: card.title, detail: card.anatomicalName) { open = card } }
         }
         .sheet(item: $open) { BodyCardSheet(card: $0) }
         #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-sheet") { open = BodyCard(Muscle.quads) } }
         #endif
+    }
+}
+
+/// What loosens the body: a whole workout of it, or a few minutes before the breathing.
+private struct StretchPart: View {
+    @Environment(AppModel.self) private var model
+    @State private var gentle: Session?
+
+    var body: some View {
+        Group {
+            Text("Stretching helps you move freely, and it is a good way to end a day.").role(.body, .textQuiet)
+            if let ready = model.ways(now: .now)?.ready.first(where: { $0.workout.choices.style == .mobility }) {
+                WidePoster(label: "A whole workout", title: ready.workout.title, detail: ready.size, poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
+            }
+            if let gentle, let engine = model.engine {
+                WidePoster(
+                    label: "About four minutes", title: "Gentle stretches", detail: "Then Calm, if you like",
+                    poster: Poster(gentle.items.first { $0.exerciseID != "childs-pose" }?.exerciseID ?? "childs-pose", .teal)
+                ) { model.stretch(after: nil) }
+                RoomHeading(title: "In them today")
+                Card {
+                    ForEach(names(gentle, engine), id: \.self) { Text($0).role(.body) }
+                }
+            }
+        }
+        .onAppear { gentle = model.stretches(after: nil) }
+    }
+
+    private func names(_ session: Session, _ engine: Engine) -> [String] {
+        var seen: Set<String> = []
+        return session.items.compactMap { seen.insert($0.exerciseID).inserted ? engine.library[$0.exerciseID]?.name : nil }
     }
 }
 
@@ -68,10 +181,10 @@ struct BodyCardSheet: View {
                 }
                 if case .muscle(let muscle) = card.topic {
                     MuscleMapView(heat: [muscle: 1]).frame(height: 260).frame(maxWidth: .infinity)
-                    if model.screen == .ways, model.waysPage == .body {
+                    if model.screen == .body, model.bodyPart == .learn {
                         ForgedRow(symbol: "rotate.3d", title: "See it on the figure") {
                             dismiss()
-                            model.waysPage = .figure(muscle)
+                            (model.bodyMuscle, model.bodyPart) = (muscle, .worked)
                         }
                     }
                 }

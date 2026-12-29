@@ -187,7 +187,7 @@ import Testing
         #expect(state.startProgram(.jumpHigher, engine: engine, now: Setup.now, timeZone: Setup.utc)?.contains("One program at a time") == true)
         let running = try #require(page(Setup.now).current)
         #expect(running.stage == "Week 1 of 8" && running.goals.allSatisfy { $0.start != nil && $0.target != nil } && page(Setup.now).offers.isEmpty)
-        #expect(ways(state.record).programs == "Strong knees · Week 1 of 8")
+        #expect(ways(state.record).program.title == "Strong knees" && ways(state.record).program.label == "Program · Week 1 of 8")
 
         let later = Setup.now + 40 * 86_400
         #expect(state.settleProgram(engine: engine, now: later, timeZone: Setup.utc) == nil)

@@ -2,27 +2,24 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// Calm: a verse, and then slow breathing in silence. It asks nothing, needs no tap once it has begun, and counts nothing.
+/// The quiet minutes themselves: a verse, and then slow breathing in silence. They ask nothing, need no tap, and count nothing.
 struct CalmView: View {
     @Environment(AppModel.self) private var model
     @State private var clock: CalmClock?
 
     var body: some View {
         ZStack {
-            if let clock {
-                CalmRoom(clock: clock) { end(clock) }.environment(\.colorScheme, .dark).transition(.opacity)
-            } else {
-                CalmDoor { begin() }.transition(.opacity)
-            }
+            ForgeGround()
+            if let clock { CalmRoom(clock: clock) { end(clock) }.transition(.opacity) }
         }
+        .environment(\.colorScheme, .dark)
         .animated(.glow, value: clock == nil)
         .onDisappear { clock?.close() }
         .onAppear {
-            // After the stretches it goes on by itself.
-            if model.quiet != nil { begin() }
             #if DEBUG
-                if let time = CalmClock.testTime { begin(at: time) }
+                if let time = CalmClock.testTime { return begin(at: time) }
             #endif
+            begin()
         }
     }
 
@@ -42,7 +39,7 @@ struct CalmView: View {
         // Ended before its time it was still good, but only a whole one marks the day.
         if clock.isComplete, !isLastMinute { model.update { $0.keepGentle(LocalDay(.now, in: .current)) } }
         clock.close()
-        if model.quiet == nil { model.leaveCalm() } else { model.endQuiet() }
+        if model.quiet == nil { model.isBreathing = false } else { model.endQuiet() }
     }
 }
 
@@ -54,21 +51,54 @@ extension CalmSettings {
     }
 }
 
-/// The first screen. Everything has a value already, so one tap is enough.
-private struct CalmDoor: View {
+/// The room: a verse in the first light of the day, and the circle that breathes. One tap begins.
+struct CalmDoor: View {
     @Environment(AppModel.self) private var model
-    let begin: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var stretches: Session?
 
     var body: some View {
         let settings = model.state?.settings.calm ?? CalmSettings()
-        StepScreen(label: "Völund", title: "Calm", detail: "Slow breathing helps you settle down. In for four seconds, out for six, through the nose if that is easy.") {
-            ChoiceList {
-                AnswerRow(title: "How long", answer: "\(settings.minutes) minutes") {
-                    let lengths = CalmSettings.lengths
-                    let next = lengths[((lengths.firstIndex(of: settings.minutes) ?? 0) + 1) % lengths.count]
-                    set { $0.minutes = next }
+        GeometryReader { space in
+            ScrollView {
+                VStack(spacing: Spacing.large) {
+                    RoomTitle(title: "Calm").frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: Spacing.small) {
+                        Text(settings.next?.text ?? Verse.all[0].text).role(.verse).multilineTextAlignment(.center)
+                        Text(settings.next?.place ?? Verse.all[0].place).role(.small)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    if !typeSize.isAccessibilitySize {
+                        Spacer(minLength: 0)
+                        BreathingSun()
+                        PosterFigure(exerciseID: "childs-pose", height: 110, width: 270)
+                    }
+                    VStack(spacing: Spacing.medium) {
+                        HStack(spacing: Spacing.medium) {
+                            ForEach(CalmSettings.lengths, id: \.self) { minutes in
+                                LightButton(title: "\(minutes) minutes", isStrong: minutes == settings.minutes) { begin(minutes, settings) }
+                            }
+                        }
+                    }
                 }
+                .padding(.horizontal, Spacing.regular)
+                .padding(.bottom, Spacing.regular)
+                .frame(minHeight: space.size.height)
+                .background { Dawn(top: space.safeAreaInsets.top) }
+                options(settings).padding(Spacing.regular).padding(.bottom, Spacing.large)
+            }
+            .scrollBounceBehavior(.always)
+        }
+        .background(ForgeGround())
+        .environment(\.colorScheme, .dark)
+        .onAppear { stretches = model.stretches(after: nil) }
+    }
+
+    private func options(_ settings: CalmSettings) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.regular) {
+            Text("Slow breathing helps you settle down. In for four seconds, out for six, through the nose if that is easy.").role(.body)
+            ChoiceList {
                 SwitchRow(symbol: "book.closed.fill", title: "Open with a verse", detail: "From the King James Version, read once", isOn: settings.hasVerse) { isOn in
                     set { $0.hasVerse = isOn }
                 }
@@ -80,17 +110,76 @@ private struct CalmDoor: View {
             }
             Text("Sit or lie down. The iPhone taps softly at each turn of the breath, so you can close your eyes. If you feel dizzy, breathe normally again.")
                 .role(.small, .textQuiet)
-        } footer: {
-            MainButton(title: "Begin") { if settings.stretchesFirst == true, stretches != nil { model.stretch(after: nil) } else { begin() } }
-            QuietButton(title: "Back") { model.leaveCalm() }
         }
-        .onAppear { stretches = model.stretches(after: nil) }
+    }
+
+    private func begin(_ minutes: Int, _ settings: CalmSettings) {
+        if minutes != settings.minutes { set { $0.minutes = minutes } }
+        if settings.stretchesFirst == true, stretches != nil { model.stretch(after: nil) } else { model.isBreathing = true }
     }
 
     private func set(_ change: (inout CalmSettings) -> Void) {
         var settings = model.state?.settings.calm ?? CalmSettings()
         change(&settings)
         model.update { $0.settings.calm = settings }
+    }
+}
+
+/// The sky before sunrise, as high as the first screen of the room. Below its horizon lies the ground.
+private struct Dawn: View {
+    let top: CGFloat
+
+    var body: some View {
+        LinearGradient(stops: RoomLight.dawn.map(\.stop) + [.init(color: ColorToken.ground.color, location: 1)], startPoint: .top, endPoint: .bottom)
+            .padding(.top, -top)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A sun that grows and shrinks as slowly as the breath will.
+private struct BreathingSun: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if reduceMotion || Still.isAsked {
+            sun(1)
+        } else {
+            Color.clear.frame(width: 210, height: 210)
+                .overlay { Color.clear.phaseAnimator([0.86, 1.0]) { _, size in sun(size) } animation: { _ in MotionCurve.breath.animation } }
+        }
+    }
+
+    private func sun(_ size: Double) -> some View {
+        ZStack {
+            Circle().fill(RoomLight.sun.color.opacity(0.13)).frame(width: 210, height: 210).scaleEffect(size)
+            Circle().fill(RoomLight.sun.color.opacity(0.16)).frame(width: 154, height: 154).scaleEffect((1 + size) / 2)
+            Circle().fill(RoomLight.sun.color).frame(width: 98, height: 98)
+            Text("Breathe").font(TypeRole.bodyStrong.font).foregroundStyle(RoomLight.onSun.color).dynamicTypeSize(DynamicTypeSize.large)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A button in the colour of the sun. The strong one is what was chosen last time.
+private struct LightButton: View {
+    let title: String
+    let isStrong: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            HapticPlayer.shared.play(.step)
+            action()
+        } label: {
+            Text(title)
+                .font(TypeRole.action.font)
+                .foregroundStyle(isStrong ? RoomLight.onSun.color : ColorToken.text.color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(isStrong ? RoomLight.sun.color : ColorToken.raised.color, in: .rect(cornerRadius: 28))
+        }
+        .buttonStyle(PressedStyle())
+        .accessibilityHint("Begins at once")
     }
 }
 

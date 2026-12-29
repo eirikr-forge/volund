@@ -209,9 +209,9 @@ import Testing
         #expect(raises.latest == "Left 14 reps · Right 16 reps" && !raises.isDue)
         #expect(raises.change(raises.trends[0]) == "Up 2 reps" && raises.change(raises.trends[1]) == "Steady")
         #expect(raises.spoken(raises.trends[0]).contains("3 tests, the first 8 reps, the best 14 reps. The next phase asks for 20 reps."))
-        // Monday 4 January 2027 begins the last of the four weeks.
-        #expect(page.days.count == 28 && page.days[21].isToday && !page.days[21].isAhead && page.days[22].isAhead && page.days[0].day.weekday == .monday)
-        #expect(page.daysInWords == "0 days trained in the last four weeks")
+        // Monday 4 January 2027 begins the last of the twelve weeks.
+        #expect(page.days.count == 84 && page.days[77].isToday && !page.days[77].isAhead && page.days[78].isAhead && page.days[0].day.weekday == .monday)
+        #expect(page.daysInWords == "0 days trained in the last twelve weeks")
         #expect(page.monthly.first { $0.id == .verticalJump }?.chart == nil)
         for highest in stride(from: 0.0, to: 400, by: 0.5) {
             let top = TestChart.top(for: highest)
@@ -245,7 +245,7 @@ import Testing
             return StreakWords(engine.streak(for: record, today: start + today), today: start + today)
         }
         #expect(words([], today: 0).title == "Your first session starts it")
-        #expect(words([0, 1, 2], today: 2).title == "3 days strong")
+        #expect(words([0, 1, 2], today: 2).title == "3 days strong" && words([0, 1, 2], today: 2).count == 3)
         // Trained on ten days, two covered, the thirteenth missed: the day after it.
         let back = words(Array(0..<10), today: 13)
         #expect(back.title == "10 days trained" && back.comeback == "Train today or tomorrow, and your streak of 10 days is back.")

@@ -219,3 +219,39 @@ jobs:
       part: figure
       mac: xcode-27
       xcode: "27.2"
+  next5:
+    name: Next, try 5
+    needs: [next1, next2, next3, next4]
+    if: ${{ !cancelled() && github.ref_name == 'main' && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' && needs.next4.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next6:
+    name: Next, try 6
+    needs: [next1, next2, next3, next4, next5]
+    if: ${{ !cancelled() && github.ref_name == 'main' && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' && needs.next4.outputs.started != 'true' && needs.next5.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next7:
+    name: Next, try 7
+    needs: [next1, next2, next3, next4, next5, next6]
+    if: ${{ !cancelled() && github.ref_name == 'main' && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' && needs.next4.outputs.started != 'true' && needs.next5.outputs.started != 'true' && needs.next6.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"
+  next8:
+    name: Next, try 8
+    needs: [next1, next2, next3, next4, next5, next6, next7]
+    if: ${{ !cancelled() && github.ref_name == 'main' && needs.next1.outputs.started != 'true' && needs.next2.outputs.started != 'true' && needs.next3.outputs.started != 'true' && needs.next4.outputs.started != 'true' && needs.next5.outputs.started != 'true' && needs.next6.outputs.started != 'true' && needs.next7.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: figure
+      mac: xcode-27
+      xcode: "27.2"

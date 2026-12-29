@@ -178,6 +178,9 @@ public struct SessionDetail: Hashable, Identifiable, Sendable {
 }
 
 extension LocalDay {
+    /// "December"
+    var monthName: String { Date(timeIntervalSince1970: (Double(serial) + 0.5) * 86_400).formatted(Date.FormatStyle(timeZone: .gmt).month(.wide)) }
+
     /// "December 2026"
     func month(in locale: Locale) -> String {
         let style = Date.FormatStyle(locale: locale, timeZone: .gmt).month(.wide).year()

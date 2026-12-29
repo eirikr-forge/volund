@@ -5,6 +5,9 @@ import Foundation
 public struct StreakWords: Hashable, Sendable {
     /// "12 days", or every day ever trained while no streak is running.
     public let title: String
+    /// The same as one large number with a few words beside it: 12, "days strong". Nil before the first session.
+    public let count: Int?
+    public let unit: String
     public let detail: String
     /// The invitation to bring the last streak back. Nil when there is none.
     public let comeback: String?
@@ -17,6 +20,7 @@ public struct StreakWords: Hashable, Sendable {
         func days(_ count: Int) -> String { count == 1 ? "1 day" : "\(count) days" }
         if streak.current > 0 {
             title = "\(days(streak.current)) strong"
+            (count, unit) = (streak.current, streak.current == 1 ? "day strong" : "days strong")
             let grace = switch streak.graceLeft {
             case 0: "Your grace days are used for now. They come back by themselves."
             case 1: "1 grace day is left: it covers a missed training day by itself."
@@ -25,9 +29,11 @@ public struct StreakWords: Hashable, Sendable {
             detail = streak.cameBackOn == today ? "You came back, and so did your streak." : grace
         } else if streak.total > 0 {
             title = "\(days(streak.total)) trained"
+            (count, unit) = (streak.total, streak.total == 1 ? "day trained" : "days trained")
             detail = "Every one of them counts. The next session goes on from here, and 7 minutes are enough."
         } else {
             title = "Your first session starts it"
+            (count, unit) = (nil, "")
             detail = "Each training day counts, and 7 minutes are enough. Two missed days in two weeks are covered."
         }
         comeback = streak.comeback.flatMap { back in
@@ -138,7 +144,7 @@ public struct ProgressPage: Hashable, Sendable {
     /// The same in a sentence.
     public var daysInWords: String {
         let count = days.filter(\.isTrained).count
-        return "\(count == 1 ? "1 day" : "\(count) days") trained in the last four weeks"
+        return "\(count == 1 ? "1 day" : "\(count) days") trained in the last twelve weeks"
     }
 
     /// Exercises that wait for the same thing.
@@ -153,12 +159,35 @@ public struct ProgressPage: Hashable, Sendable {
         public var id: String { exercises.first ?? title }
     }
 
+    /// The monthly test that has grown most, as a line that climbs.
+    public struct Climb: Hashable, Sendable {
+        /// "Single-leg calf raises, left"
+        public let title: String
+        public let points: [TestChart.Point]
+        /// "6 reps in September"
+        public let first: String
+        /// "17 reps now"
+        public let last: String
+    }
+
+    /// Nil until one test has been done twice and has grown.
+    public var climb: Climb? {
+        monthly.flatMap { one in
+            (one.chart?.panels ?? []).compactMap { panel -> (gain: Double, climb: Climb)? in
+                guard panel.points.count > 1, let first = panel.points.first, let last = panel.points.last, last.value > first.value else { return nil }
+                let title = one.test.kind.title + (panel.side.map { ", \($0.rawValue)" } ?? "")
+                return ((last.value - first.value) / max(first.value, 1), Climb(
+                    title: title, points: panel.points, first: "\(one.test.words(first.value)) in \(first.day.monthName)", last: "\(one.test.words(last.value)) now"))
+            }
+        }.max { $0.gain < $1.gain }?.climb
+    }
+
     public let streak: StreakWords
     public let paths: [Path]
     /// The tests before the highest jumps, which everyone passes. Nil while an injury decides more than they do, or once they are passed.
     public let readiness: [Ask]?
     public let monthly: [Monthly]
-    /// The last four weeks, Monday to Sunday, up to the end of this one.
+    /// The last twelve weeks, Monday to Sunday, up to the end of this one.
     public let days: [Day]
     public let locks: [LockGroup]
     public var lockedCount: Int { locks.reduce(0) { $0 + $1.exercises.count } }
@@ -192,7 +221,7 @@ public struct ProgressPage: Hashable, Sendable {
         }
         let trained = Set(record.sessions.filter(engine.countsTowardStreak).map(\.day))
         let monday = today + (1 - today.weekday.rawValue)
-        days = (-21..<7).map { monday + $0 }.map { Day(day: $0, isTrained: trained.contains($0), isToday: $0 == today, isAhead: $0 > today) }
+        days = (-77..<7).map { monday + $0 }.map { Day(day: $0, isTrained: trained.contains($0), isToday: $0 == today, isAhead: $0 > today) }
         locks = ProgressPage.locks(record, engine, now)
     }
 

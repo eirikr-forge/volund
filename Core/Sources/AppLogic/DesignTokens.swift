@@ -224,6 +224,73 @@ public enum Metal: CaseIterable, Sendable {
     }
 }
 
+/// The light a poster of a workout stands in: bright behind the figure, and dark towards its edges. The same in every theme and in both looks,
+/// so a workout is known by its colour. White words stand on every one of them.
+public enum PosterLight: String, CaseIterable, Hashable, Sendable {
+    case blue, indigo, cyan, teal, green, slate
+    /// The story: programs only.
+    case gold
+
+    public var near: RGB {
+        switch self {
+        case .blue: RGB(0x3F97FF)
+        case .indigo: RGB(0x7F79FF)
+        case .cyan: RGB(0x27B9DA)
+        case .teal: RGB(0x24C5B4)
+        case .green: RGB(0x45C79A)
+        case .slate: RGB(0x8FA6CC)
+        case .gold: RGB(0xE9BD5C)
+        }
+    }
+
+    public var far: RGB {
+        switch self {
+        case .blue: RGB(0x123A86)
+        case .indigo: RGB(0x2A2478)
+        case .cyan: RGB(0x0C4767)
+        case .teal: RGB(0x0B4A55)
+        case .green: RGB(0x0D4F42)
+        case .slate: RGB(0x2B3B5C)
+        case .gold: RGB(0x4A3512)
+        }
+    }
+
+    /// The words of a poster stand at its foot, on a dark that grows towards the edge: how dark, from 0 to 1, at a place from its top (0)
+    /// to its foot (1).
+    public static let veil = RGB(0x040A16)
+    public static let veilStops: [(place: Double, strength: Double)] = [(0.30, 0), (0.56, 0.72), (1, 0.93)]
+    /// Where the words begin at the highest.
+    public static let wordsBegin = 0.56
+}
+
+/// The grounds of the rooms that are pictures themselves. Always dark, in both looks.
+public enum RoomLight {
+    /// Behind the figure on Today, from the middle outwards: the colour of the theme, as bright as white words allow.
+    public static func today(in theme: Theme) -> [GradientStop] {
+        let (ground, action, text) = (ColorToken.ground.color(.dark, in: theme), ColorToken.action.color(.dark, in: theme), ColorToken.text.color(.dark, in: theme))
+        let share = stride(from: 0.9, to: 0, by: -0.02).first { text.contrast(with: ground.mixed(with: action, $0)) >= 4.6 } ?? 0
+        let near = ground.mixed(with: action, share)
+        return [(0, near), (0.36, ground.mixed(with: near, 0.42)), (0.68, ground.mixed(with: near, 0.12)), (1, ground)].map { GradientStop(place: $0.0, color: $0.1) }
+    }
+
+    /// Behind the figure that is turned and touched, from its middle outwards.
+    public static func body(in theme: Theme) -> [GradientStop] {
+        [(0, RGB(0x17736F)), (0.34, RGB(0x0F4A5C)), (0.68, RGB(0x0A1C33)), (1, ColorToken.ground.color(.dark, in: theme))].map { GradientStop(place: $0.0, color: $0.1) }
+    }
+    /// The lines from the words to the muscles.
+    public static let pointer = RGB(0x9FF0E0)
+
+    /// The first light of a day, from the top of the sky down to the ground, with the horizon in it.
+    public static let dawn: [GradientStop] = [
+        (0, 0x131A45), (0.34, 0x343976), (0.56, 0x6B649E), (0.70, 0xC79F8C), (0.735, 0xE9C9A0), (0.74, 0x4B4A78), (1, 0x151A3E),
+    ].map { GradientStop(place: $0.0, color: RGB($0.1)) }
+    /// How far down the words of the verse may reach. Below it the sky grows too light for them.
+    public static let verseEnds = 0.5
+    /// The circle that breathes, and the words in it.
+    public static let sun = RGB(0xFFF3D6)
+    public static let onSun = RGB(0x232A5E)
+}
+
 /// The 3D figure and the forge it stands in. The tools and the light of the fire have the tint of the theme. The colours of a muscle at work
 /// are in `FigurePaint`.
 public enum StageColor: CaseIterable, Sendable {
@@ -310,6 +377,7 @@ public enum Radius {
     public static let small: Double = 8
     public static let control: Double = 14
     public static let card: Double = 20
+    public static let poster: Double = 26
 }
 
 /// Every text in the app has one of these roles. All of them grow with the user's text size.
@@ -336,6 +404,8 @@ public enum TypeRole: CaseIterable, Sendable {
     /// In the player: the exercise, and the few words beside the number. A small letter is large enough here for healthy eyes at
     /// two metres.
     case farTitle, far
+    /// The name of a room, what today is for, the name of a workout on its poster, and the one number that says it all.
+    case room, poster, tile, giant
 
     public enum Face: String, CaseIterable, Sendable {
         case storyRegular = "CormorantGaramond-Medium"
@@ -362,7 +432,7 @@ public enum TypeRole: CaseIterable, Sendable {
         case .body, .small: .plain
         case .bodyStrong, .label: .plainMedium
         case .action, .statement: .plainStrong
-        case .number, .farTitle, .far: .far
+        case .number, .farTitle, .far, .room, .poster, .tile, .giant: .far
         }
     }
 
@@ -381,6 +451,10 @@ public enum TypeRole: CaseIterable, Sendable {
         case .statement: 24
         case .farTitle: 50
         case .far: 40
+        case .room: 58
+        case .poster: 92
+        case .tile: 32
+        case .giant: 140
         }
     }
 
@@ -404,7 +478,8 @@ public enum TypeRole: CaseIterable, Sendable {
         case .verse: .title2
         case .number: .title
         case .statement: .title2
-        case .farTitle, .far: .largeTitle
+        case .farTitle, .far, .room, .poster, .giant: .largeTitle
+        case .tile: .title
         }
     }
 
@@ -422,6 +497,8 @@ public enum TypeRole: CaseIterable, Sendable {
 public enum MotionCurve: CaseIterable, Sendable {
     /// A hammer blow: fast, then stopped dead. For choosing.
     case strike
+    /// From one page to another: so short that it is never waited for.
+    case turn
     /// Moving from one step to the next.
     case settle
     /// Metal heating or cooling.
@@ -435,6 +512,7 @@ public enum MotionCurve: CaseIterable, Sendable {
     public var points: (x1: Double, y1: Double, x2: Double, y2: Double) {
         switch self {
         case .strike: (0.2, 0.9, 0.25, 1)
+        case .turn: (0, 0, 0.3, 1)
         case .settle: (0.3, 0, 0.1, 1)
         case .glow: (0.4, 0, 0.6, 1)
         case .cool: (0.5, 0, 0.3, 1)
@@ -445,6 +523,7 @@ public enum MotionCurve: CaseIterable, Sendable {
     public var seconds: Double {
         switch self {
         case .strike: 0.18
+        case .turn: 0.16
         case .settle: 0.38
         case .glow: 0.7
         case .cool: 2

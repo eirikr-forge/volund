@@ -1,4 +1,4 @@
-# Answers one open question on a cloud Mac without disturbing the real build. Only a push to the branch "probe" starts it.
+# Shows the pages that are being worked on, on one cloud Mac, without disturbing the real build. Only a push to the branch "probe" starts it.
 name: Probe
 
 on:
@@ -13,34 +13,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  intel:
-    name: Probe on Intel
+  look:
+    name: Probe
     uses: ./.github/workflows/app.yml
     with:
       part: probe
-      mac: macos-26-intel
-  next:
-    name: Probe on the next iOS
+      mac: macos-26
+  look2:
+    name: Probe, try 2
+    needs: [look]
+    if: ${{ !cancelled() && needs.look.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: probe
-      mac: xcode-27
-      xcode: "27.2"
-  next2:
-    name: Probe on the next iOS, try 2
-    needs: [next]
-    if: ${{ !cancelled() && needs.next.outputs.started != 'true' }}
-    uses: ./.github/workflows/app.yml
-    with:
-      part: probe
-      mac: xcode-27
-      xcode: "27.2"
-  next3:
-    name: Probe on the next iOS, try 3
-    needs: [next, next2]
-    if: ${{ !cancelled() && needs.next.outputs.started != 'true' && needs.next2.outputs.started != 'true' }}
-    uses: ./.github/workflows/app.yml
-    with:
-      part: probe
-      mac: xcode-27
-      xcode: "27.2"
+      mac: macos-26

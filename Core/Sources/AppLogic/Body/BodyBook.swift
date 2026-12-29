@@ -1,7 +1,7 @@
 import Core
 
 /// One card of the page that explains the body and the words of training.
-public struct BodyCard: Equatable, Identifiable, Sendable {
+public struct BodyCard: Hashable, Identifiable, Sendable {
     public enum Topic: Hashable, Sendable {
         case muscle(Muscle), joint(JointGroup), word(TrainingWord)
     }
@@ -14,6 +14,8 @@ public struct BodyCard: Equatable, Identifiable, Sendable {
     public let text: String
     /// A small way to feel it work, or what keeps a joint stable. Nil for a word of training.
     public let more: String?
+    /// Its first sentence.
+    public var brief: String { text.range(of: ". ").map { String(text[..<$0.lowerBound]) + "." } ?? text }
 
     public var id: Topic { topic }
     public var heading: String { [title, anatomicalName].compactMap(\.self).joined(separator: " · ") }

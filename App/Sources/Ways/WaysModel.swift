@@ -2,31 +2,52 @@ import AppLogic
 import Core
 import Foundation
 
-/// Pages that take a moment to work out, kept until the record or the minute is another one.
+/// What the rooms show, worked out together.
+struct ReadyPages: Sendable {
+    let record: TrainingRecord
+    let at: Date
+    let ways: WaysToTrain
+    let today: TodayPage
+    let progress: ProgressPage
+    let history: HistoryPage
+
+    nonisolated init(_ record: TrainingRecord, _ home: HomeToday, _ now: Date, _ engine: Engine) {
+        (self.record, at) = (record, now)
+        ways = WaysToTrain(record: record, now: now, timeZone: .current, engine: engine)
+        today = TodayPage(home: home, ways: ways, record: record, today: LocalDay(now, in: .current), engine: engine)
+        progress = ProgressPage(record: record, now: now, timeZone: .current, engine: engine)
+        history = HistoryPage(record: record, now: now, timeZone: .current, engine: engine)
+    }
+
+    func isGood(for record: TrainingRecord, at now: Date) -> Bool { self.record == record && Self.isFresh(at, now) }
+
+    /// Some minutes old at most, and of the same day.
+    nonisolated static func isFresh(_ at: Date, _ now: Date) -> Bool {
+        (0..<600).contains(now.timeIntervalSince(at)) && LocalDay(at, in: .current) == LocalDay(now, in: .current)
+    }
+}
+
+/// Pages that take a moment to work out, kept until the record is another one or some minutes have gone by.
 @MainActor final class PageStore {
     private var pages: [String: (record: TrainingRecord, at: Date, page: Any)] = [:]
 
     func page<Page>(_ name: String, _ record: TrainingRecord, _ now: Date, make: () -> Page) -> Page {
-        if let made = pages[name], made.record == record, (0..<60).contains(now.timeIntervalSince(made.at)), let page = made.page as? Page { return page }
+        if let made = pages[name], made.record == record, ReadyPages.isFresh(made.at, now), let page = made.page as? Page { return page }
         let page = make()
         if pages.count > 40 { pages = [:] }
         pages[name] = (record, now, page)
         return page
     }
+
+    func keep(_ name: String, _ record: TrainingRecord, _ now: Date, _ page: Any) { pages[name] = (record, now, page) }
 }
 
-/// What the screens behind the second door ask of the app.
+/// What Train and its pages ask of the app.
 extension AppModel {
     /// The start screen for any way to train.
     func start(_ door: Door) {
         starting = door
         show(.start)
-    }
-
-    /// The second door on the home screen always begins at its first page.
-    func openWays() {
-        waysPage = .all
-        show(.ways)
     }
 
     private func made<Page>(_ name: String, _ now: Date, _ make: (TrainingRecord, Engine) -> Page) -> Page? {
@@ -35,7 +56,6 @@ extension AppModel {
     }
 
     func ways(now: Date) -> WaysToTrain? { made("ways", now) { WaysToTrain(record: $0, now: now, timeZone: .current, engine: $1) } }
-    func doorLine(now: Date) -> String? { made("door", now) { WaysToTrain.doorLine(record: $0, now: now, timeZone: .current, engine: $1) } }
     func programs(now: Date) -> ProgramsPage? { made("programs", now) { ProgramsPage(record: $0, now: now, timeZone: .current, engine: $1) } }
     func rope(now: Date) -> RopePage? { made("rope", now) { RopePage(record: $0, now: now, timeZone: .current, engine: $1) } }
     func history(now: Date) -> HistoryPage? { made("history", now) { HistoryPage(record: $0, now: now, timeZone: .current, engine: $1) } }
@@ -118,7 +138,7 @@ extension AppModel {
 
 #if DEBUG
     extension AppModel {
-        /// The screens behind the second door, with some months of training behind them.
+        /// Train and its pages, with some months of training behind them.
         func openWaysForTests(_ name: String) {
             guard let engine else { return }
             grow("progress-open", engine)
@@ -137,8 +157,9 @@ extension AppModel {
                 if name == "ways-program" { _ = startProgram(.strongKnees) }
                 waysPage = .programs
             case "ways-rope": waysPage = .rope
-            case "ways-body": waysPage = .body
-            case "ways-figure": waysPage = .figure(ProcessInfo.processInfo.arguments.contains("-chest") ? .chest : nil)
+            case "ways-body", "ways-figure", "ways-stretch":
+                (bodyPart, bodyMuscle) = (name == "ways-body" ? .learn : name == "ways-stretch" ? .stretch : .worked, ProcessInfo.processInfo.arguments.contains("-chest") ? .chest : nil)
+                show(.body)
             case "ways-start": start(.chosen(choices: ReadyWorkout.all[0].choices))
             default: break
             }

@@ -1,9 +1,9 @@
 # Checks one part of Völund on one cloud Mac. build.yml calls it.
 #   dark:   makes the app file, then opens, audits and photographs every screen in dark
-#   light:  the same screens in light, and the rules
-#   figure: the screens with the 3D figure, and the walk through the whole app, on a Mac with an Apple chip
+#   light:  the same screens in light
+#   figure: the screens with the 3D figure, the walk through the whole app, and the rules, on a Mac with an Apple chip
 #   probe:  a few tests that measure one open question. probe.yml calls it, on its own branch
-# Dark and light are shared between two Macs each. The app file and the rules belong to the first.
+# Dark and light are shared between two Macs each. The app file belongs to the first.
 name: App
 
 on:
@@ -150,7 +150,7 @@ jobs:
           # then nothing else on that iPhone can be tested. The app itself does nothing at that moment.
           figure="ScreenTests/testHome ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testEffort ScreenTests/testNext ScreenTests/testInterval
             ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testStretch ScreenTests/testStretchAndFinish ScreenTests/testThemes ScreenTests/testDebug ScreenTests/testVoices ScreenTests/testSkins
-            ScreenTests/testChoosingASkin ScreenTests/testFigureToTouch ScreenTests/testTouchingAMuscle SetupTests FigureTests
+            ScreenTests/testChoosingASkin ScreenTests/testFigureToTouch ScreenTests/testTouchingAMuscle ScreenTests/testBody ScreenTests/testEveryRoom SetupTests FigureTests
             ScreenTests/testStartOfAChosenWorkout ScreenTests/testRopeRace ScreenTests/testCountingJumps
             WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises WaysTests/testARopeRace"
           # The app as it is released, installed anew. Nothing in it listens to a test switch.
@@ -191,12 +191,9 @@ jobs:
               restored
               released ;;
             probe)
-              # An Intel Mac cannot draw the figure, so it stops where a session begins.
-              ways="WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises"
-              [ "${{ inputs.mac }}" != macos-26-intel ] || ways=""
-              # The home screen comes first, because an audit of it that never ends would break those after it.
-              tests light 9 ScreenTests/testHome ScreenTests/testInjurySheet ScreenTests/testKnownInjury ScreenTests/testLevel ScreenTests/testMorning \
-                ScreenTests/testNotice ScreenTests/testReminder ScreenTests/testRope ScreenTests/testTestSheet $ways
+              tests dark 9 ScreenTests/testEveryRoom ScreenTests/testHome ScreenTests/testBody ScreenTests/testTouchingAMuscle ScreenTests/testCalm \
+                ScreenTests/testProgress ScreenTests/testWays ScreenTests/testStretches ScreenTests/testHomeAfterTheSession WaysTests/testAChosenWorkoutStartsInFourTaps
+              tests light 9 ScreenTests/testProgress ScreenTests/testWays
               ;;
           esac
           echo "Findings that were let through, with the reason:"
@@ -231,8 +228,8 @@ jobs:
           if-no-files-found: error
 
       - name: Test Core and AppLogic
-        # Last, and only when all else passed: a failed build should show its log at once.
-        if: ${{ inputs.part == 'light' && inputs.share == '1' }}
+        # On the Apple chip, because an Intel Mac needs more than an hour for them. Last, so a failed screen shows its log first.
+        if: ${{ !cancelled() && inputs.part == 'figure' && inputs.mac == 'macos-26' }}
         # The tool loses the end of its own words, so what it wrote down is counted.
         run: |
           swift test -c release -Xswiftc -enable-testing --package-path Core --xunit-output "$RUNNER_TEMP/tests.xml"

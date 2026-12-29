@@ -75,7 +75,7 @@ final class RestoreTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today’s work is done"].exists)
         press("Progress", in: app)
         XCTAssertTrue(app.staticTexts["1 day strong"].waitForExistence(timeout: 10), "the streak is not back")
-        press("Done", in: app)
+        press("Today", in: app)
 
         // Everything, to the last answer. The app goes on writing into the same folder, so its next copy shows what it holds now.
         Thread.sleep(forTimeInterval: 5)
