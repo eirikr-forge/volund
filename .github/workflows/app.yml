@@ -1,9 +1,9 @@
 # Checks one part of Völund on one cloud Mac. build.yml calls it.
 #   dark:   makes the app file, then opens, audits and photographs every screen in dark
-#   light:  the same screens in light, and the rules
-#   figure: the screens with the 3D figure, and the walk through the whole app, on a Mac with an Apple chip
+#   light:  the same screens in light
+#   figure: the screens with the 3D figure, the walk through the whole app, and the rules, on a Mac with an Apple chip
 #   probe:  a few tests that measure one open question. probe.yml calls it, on its own branch
-# Dark and light are shared between two Macs each. The app file and the rules belong to the first.
+# Dark and light are shared between two Macs each. The app file belongs to the first.
 name: App
 
 on:
@@ -231,8 +231,8 @@ jobs:
           if-no-files-found: error
 
       - name: Test Core and AppLogic
-        # Last, and only when all else passed: a failed build should show its log at once.
-        if: ${{ inputs.part == 'light' && inputs.share == '1' }}
+        # On the Apple chip, because an Intel Mac needs more than an hour for them. Last, so a failed screen shows its log first.
+        if: ${{ !cancelled() && inputs.part == 'figure' && inputs.mac == 'macos-26' }}
         # The tool loses the end of its own words, so what it wrote down is counted.
         run: |
           swift test -c release -Xswiftc -enable-testing --package-path Core --xunit-output "$RUNNER_TEMP/tests.xml"

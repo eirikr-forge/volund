@@ -365,9 +365,11 @@ final class ScreenTests: XCTestCase {
     /// Xcode sometimes says of a word that it hardly grows although it does: of all words beside Apple's time wheel, and of single
     /// ones elsewhere. So the heights at the two sizes are compared instead.
     ///
-    /// Xcode gives an audit fifteen seconds. A full page can need all of them on a slow Mac, and an audit that was cut off goes on
-    /// in the background until nothing else can be tested. So it is asked in portions, which together are the whole.
+    /// Xcode gives an audit fifteen seconds. The home screen can need all of them on a slow Mac, and an audit that was cut off goes
+    /// on in the background until nothing else can be tested. So that page is asked in portions, which together are the whole. The
+    /// other pages are done well within the time, and portions would only double it.
     @MainActor private func audit(_ app: XCUIApplication, _ name: String, hasWheel: Bool) throws {
+        guard name.hasPrefix("home") else { return try audit(app, name, for: .all, hasWheel: hasWheel) }
         let portions: [XCUIAccessibilityAuditType] = [.contrast, .elementDetection, .dynamicType, .textClipped]
         let rest = portions.reduce(XCUIAccessibilityAuditType.all) { $0.subtracting($1) }
         for portion in portions + [rest] { try audit(app, name, for: portion, hasWheel: hasWheel) }
