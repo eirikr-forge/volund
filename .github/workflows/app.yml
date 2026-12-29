@@ -191,9 +191,15 @@ jobs:
               restored
               released ;;
             probe)
-              tests dark 9 ScreenTests/testEveryRoom ScreenTests/testHome ScreenTests/testBody ScreenTests/testTouchingAMuscle ScreenTests/testCalm \
-                ScreenTests/testProgress ScreenTests/testWays ScreenTests/testStretches ScreenTests/testHomeAfterTheSession WaysTests/testAChosenWorkoutStartsInFourTaps
-              tests light 9 ScreenTests/testProgress ScreenTests/testWays
+              if [ "${{ inputs.share }}" = 1 ]; then
+                tests dark 9 ScreenTests/testEveryRoom ScreenTests/testHome ScreenTests/testBody ScreenTests/testTouchingAMuscle ScreenTests/testCalm \
+                  ScreenTests/testProgress ScreenTests/testWays ScreenTests/testStretches ScreenTests/testHomeAfterTheSession
+                tests light 9 ScreenTests/testProgress
+              else
+                tests light 9 $(named SetupTests WaysTests) ScreenTests/testLayingOutTheWeek ScreenTests/testMovingASession ScreenTests/testMovingUp \
+                  ScreenTests/testCalmVerse ScreenTests/testHomeWithAWeek ScreenTests/testOneMuscle ScreenTests/testStretchAndFinish ScreenTests/testTechnicalDetails
+                restored
+              fi
               ;;
           esac
           echo "Findings that were let through, with the reason:"

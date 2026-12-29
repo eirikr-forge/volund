@@ -10,6 +10,7 @@ struct ReadyPages: Sendable {
     let today: TodayPage
     let progress: ProgressPage
     let history: HistoryPage
+    let stretches: Session?
 
     nonisolated init(_ record: TrainingRecord, _ home: HomeToday, _ now: Date, _ engine: Engine) {
         (self.record, at) = (record, now)
@@ -17,6 +18,7 @@ struct ReadyPages: Sendable {
         today = TodayPage(home: home, ways: ways, record: record, today: LocalDay(now, in: .current), engine: engine)
         progress = ProgressPage(record: record, now: now, timeZone: .current, engine: engine)
         history = HistoryPage(record: record, now: now, timeZone: .current, engine: engine)
+        stretches = engine.stretches(for: record, after: nil, day: LocalDay(now, in: .current), now: now)
     }
 
     func isGood(for record: TrainingRecord, at now: Date) -> Bool { self.record == record && Self.isFresh(at, now) }
@@ -60,6 +62,11 @@ extension AppModel {
     func rope(now: Date) -> RopePage? { made("rope", now) { RopePage(record: $0, now: now, timeZone: .current, engine: $1) } }
     func history(now: Date) -> HistoryPage? { made("history", now) { HistoryPage(record: $0, now: now, timeZone: .current, engine: $1) } }
     func shelf(now: Date) -> ExerciseShelf? { made("shelf", now) { ExerciseShelf(record: $0, now: now, timeZone: .current, engine: $1) } }
+
+    /// The gentle stretches, as they would be now.
+    func stretches(now: Date) -> Session? {
+        made("stretches", now) { $1.stretches(for: $0, after: nil, day: LocalDay(now, in: .current), now: now) }.flatMap { $0 }
+    }
 
     /// What a way to train would hold on a day without pain.
     func words(for door: Door) -> StartWords? {
@@ -160,6 +167,7 @@ extension AppModel {
             case "ways-body", "ways-figure", "ways-stretch":
                 (bodyPart, bodyMuscle) = (name == "ways-body" ? .learn : name == "ways-stretch" ? .stretch : .worked, ProcessInfo.processInfo.arguments.contains("-chest") ? .chest : nil)
                 show(.body)
+            case "ways-home": show(.home)
             case "ways-start": start(.chosen(choices: ReadyWorkout.all[0].choices))
             default: break
             }

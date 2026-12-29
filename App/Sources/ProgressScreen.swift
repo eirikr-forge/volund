@@ -180,14 +180,16 @@ private struct TwelveWeeks: View {
 /// The test that has grown most, as a line that climbs.
 private struct ClimbCard: View {
     let climb: ProgressPage.Climb
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             Text(climb.title.uppercased()).role(.label, .actionText)
             line.frame(height: 96)
-            HStack(alignment: .firstTextBaseline) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
                 Text(climb.first).role(.small, .textQuiet)
-                Spacer(minLength: Spacing.small)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.small) }
                 Text(climb.last).role(.bodyStrong)
             }
         }

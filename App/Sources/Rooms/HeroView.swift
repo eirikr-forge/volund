@@ -62,8 +62,8 @@ struct HeroView<Deck: View>: View {
                 HeroRings().frame(width: size.width, height: size.height)
                 title.dynamicTypeSize(...DynamicTypeSize.xLarge).frame(maxHeight: .infinity, alignment: .top)
                 HeroFloor(isLit: isLit, isAtWork: hero.mood != .rest)
-                // The figure stands before the words, and never hides more of them than their middle.
-                PosterFigure(exerciseID: hero.exerciseID, height: max(180, size.height - (words.count > 1 ? 104 : 64)), width: size.width)
+                // The figure stands before the words, and hides no more of them than the feet of the last letters.
+                PosterFigure(exerciseID: hero.exerciseID, height: max(180, size.height - (words.count > 1 ? 150 : 72)), width: size.width)
                     .offset(y: isLit ? -Spacing.medium : Spacing.small)
             }
             .animated(.glow, value: isLit)

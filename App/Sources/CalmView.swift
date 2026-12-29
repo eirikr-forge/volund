@@ -55,7 +55,6 @@ extension CalmSettings {
 struct CalmDoor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var stretches: Session?
 
     var body: some View {
         let settings = model.state?.settings.calm ?? CalmSettings()
@@ -71,7 +70,13 @@ struct CalmDoor: View {
                     .accessibilityElement(children: .combine)
                     if !typeSize.isAccessibilitySize {
                         Spacer(minLength: 0)
-                        BreathingSun()
+                        Button {
+                            HapticPlayer.shared.play(.step)
+                            begin(settings.minutes, settings)
+                        } label: { BreathingSun() }
+                            .buttonStyle(PressedStyle())
+                            // The buttons below say the same, and for how long.
+                            .accessibilityHidden(true)
                         PosterFigure(exerciseID: "childs-pose", height: 110, width: 270)
                     }
                     VStack(spacing: Spacing.medium) {
@@ -89,10 +94,10 @@ struct CalmDoor: View {
                 options(settings).padding(Spacing.regular).padding(.bottom, Spacing.large)
             }
             .scrollBounceBehavior(.always)
+            .modifier(ClockShade())
         }
         .background(ForgeGround())
         .environment(\.colorScheme, .dark)
-        .onAppear { stretches = model.stretches(after: nil) }
     }
 
     private func options(_ settings: CalmSettings) -> some View {
@@ -102,7 +107,7 @@ struct CalmDoor: View {
                 SwitchRow(symbol: "book.closed.fill", title: "Open with a verse", detail: "From the King James Version, read once", isOn: settings.hasVerse) { isOn in
                     set { $0.hasVerse = isOn }
                 }
-                if stretches != nil {
+                if model.stretches(now: .now) != nil {
                     SwitchRow(symbol: "figure.flexibility", title: "Stretch first", detail: "A few gentle stretches, about four minutes", isOn: settings.stretchesFirst == true) { isOn in
                         set { $0.stretchesFirst = isOn }
                     }
@@ -115,7 +120,7 @@ struct CalmDoor: View {
 
     private func begin(_ minutes: Int, _ settings: CalmSettings) {
         if minutes != settings.minutes { set { $0.minutes = minutes } }
-        if settings.stretchesFirst == true, stretches != nil { model.stretch(after: nil) } else { model.isBreathing = true }
+        if settings.stretchesFirst == true, model.stretches(now: .now) != nil { model.stretch(after: nil) } else { model.isBreathing = true }
     }
 
     private func set(_ change: (inout CalmSettings) -> Void) {
@@ -125,13 +130,17 @@ struct CalmDoor: View {
     }
 }
 
-/// The sky before sunrise, as high as the first screen of the room. Below its horizon lies the ground.
+/// The sky before sunrise, as high as the first screen of the room. Below its horizon lies the ground, and it goes over into that of the app.
 private struct Dawn: View {
     let top: CGFloat
 
     var body: some View {
-        LinearGradient(stops: RoomLight.dawn.map(\.stop) + [.init(color: ColorToken.ground.color, location: 1)], startPoint: .top, endPoint: .bottom)
-            .padding(.top, -top)
+        VStack(spacing: 0) {
+            LinearGradient(stops: RoomLight.dawn.map(\.stop), startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [(RoomLight.dawn.last?.color ?? RoomLight.onSun).color, ColorToken.ground.color], startPoint: .top, endPoint: .bottom).frame(height: 120)
+        }
+        .padding(.top, -top)
+        .padding(.bottom, -120)
             .accessibilityHidden(true)
     }
 }

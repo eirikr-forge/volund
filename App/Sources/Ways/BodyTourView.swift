@@ -10,11 +10,14 @@ struct BodyTourView: View {
     @State private var card: BodyCard?
     /// Where the finger was at the last picture.
     @State private var last: CGFloat?
+    /// Where the figure stands. It is known before the guide is there.
+    @State private var window = CGRect.zero
     let start: Muscle?
 
     var body: some View {
         VStack(spacing: 0) {
             Text("Turn it. Touch a muscle.").role(.small, .textQuiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.regular)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .opacity(guide?.muscle == nil ? 1 : 0)
                 .accessibilityHidden(true)
             stage
@@ -38,6 +41,7 @@ struct BodyTourView: View {
             let new = BodyGuide(
                 showing: start, week: MuscleMap.heat(engine.musclesWorked(for: record, today: today)), tags: BodyTag.three(for: record, today: today, engine: engine))
             guide = new
+            new.window = window
             new.begin()
         }
         .onDisappear {
@@ -49,7 +53,10 @@ struct BodyTourView: View {
     private var stage: some View {
         Color.clear
             .contentShape(.rect)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { guide?.window = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place in
+                window = place
+                guide?.window = place
+            }
             .gesture(
                 DragGesture(minimumDistance: 6).onChanged { drag in
                     guide?.drag(by: drag.translation.width - (last ?? 0))
@@ -165,21 +172,24 @@ private struct TagLayer: View {
                 let isLeft = shown.tag.side == .left
                 let row = min(max(shown.point.y - 26, 30), space.size.height - 40)
                 let edge = isLeft ? 104.0 : width - 104
-                Path { path in
-                    path.move(to: CGPoint(x: edge, y: row))
-                    path.addLine(to: shown.point)
+                ZStack {
+                    Path { path in
+                        path.move(to: CGPoint(x: edge, y: row))
+                        path.addLine(to: shown.point)
+                    }
+                    .stroke(RoomLight.pointer.color.opacity(0.75), lineWidth: 1)
+                    Circle().fill(RoomLight.pointer.color).frame(width: 6, height: 6).position(shown.point)
+                    VStack(alignment: isLeft ? .leading : .trailing, spacing: 0) {
+                        Text(shown.tag.title).role(.bodyStrong)
+                        Text(shown.tag.detail).role(.small)
+                    }
+                    .multilineTextAlignment(isLeft ? .leading : .trailing)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .frame(width: 90, alignment: isLeft ? .leading : .trailing)
+                    .position(x: isLeft ? 57 : width - 57, y: row + 12)
                 }
-                .stroke(RoomLight.pointer.color.opacity(0.75), lineWidth: 1)
-                Circle().fill(RoomLight.pointer.color).frame(width: 6, height: 6).position(shown.point)
-                VStack(alignment: isLeft ? .leading : .trailing, spacing: 0) {
-                    Text(shown.tag.title).role(.bodyStrong)
-                    Text(shown.tag.detail).role(.small)
-                }
-                .multilineTextAlignment(isLeft ? .leading : .trailing)
-                .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                .frame(width: 90, alignment: isLeft ? .leading : .trailing)
-                .position(x: isLeft ? 57 : width - 57, y: row + 12)
-                .opacity(min(1, max(0, shown.facing * 3)))
+                // Gone only once the muscle has turned away.
+                .opacity(min(1, max(0, 0.6 + shown.facing * 5)))
             }
         }
         .allowsHitTesting(false)

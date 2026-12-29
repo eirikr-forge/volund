@@ -184,6 +184,7 @@ final class AppModel {
         progressMade = (record, now, made.progress)
         pages.keep("ways", record, now, made.ways)
         pages.keep("history", record, now, made.history)
+        pages.keep("stretches", record, now, made.stretches as Any)
     }
 
     /// Nil for a moment after something has changed.
@@ -574,7 +575,7 @@ private enum FrameLogFile {
             draft.noticeReadOn = .now
             for tool in [Equipment.dumbbells, .rope] { draft.toggle(tool) }
             // The page about progress needs a phase that has been going on for some time.
-            let began = ["progress", "restore", "ways", "history"].contains(where: name.hasPrefix) ? Date.now.addingTimeInterval(-86_400 * 200) : .now
+            let began = ["progress", "restore", "ways", "history", "body"].contains(where: name.hasPrefix) ? Date.now.addingTimeInterval(-86_400 * 200) : .now
             draft.ropeMinutes = 10
             if !["rope", "ways-race", "player-rope", "count"].contains(name), let table = engine.tables.tables.first(where: { $0.group == .ankle }) {
                 draft.setInjury(InjuryDraft(joint: .leftAnkle, injuryType: table.injuryType, startingPhase: .rebuild, on: began), engine: engine)
@@ -598,7 +599,7 @@ private enum FrameLogFile {
             case "calm":
                 isBreathing = words.contains("-calm")
                 screen = .calm
-            case "body": screen = .body
+            case "body": openWaysForTests("ways-figure")
             case "progress", "progress-open": grow(name, engine)
             case "restore": lay(engine)
             case "workshop": screen = .workshop

@@ -143,7 +143,8 @@ struct WidePoster: View {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 Spacer(minLength: Spacing.huge)
                 Text(label.uppercased()).role(.label)
-                Text(title).role(.room).lineLimit(typeSize.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.6)
+                // So large already that a long word would break before it grew much.
+                Text(title).role(.room).lineLimit(2).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 Text(detail).role(.small)
             }
             .multilineTextAlignment(.leading)

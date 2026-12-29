@@ -26,6 +26,12 @@ struct BodyRoom: View {
             ForgeGround()
             // Only while it is looked at: the figure stands in one place at a time.
             if model.room == .body, model.bodyPart == .worked {
+                // The same light as behind the figure, so nothing is dark until it stands there.
+                GeometryReader { space in
+                    RadialGradient(gradient: Gradient(stops: RoomLight.body(in: ThemeInUse.shared.theme).map(\.stop)), center: .center, startRadius: 0, endRadius: space.size.height * 0.37)
+                }
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
                 FigureView()
                 BodyTourView(start: model.bodyMuscle)
             }
@@ -44,7 +50,13 @@ struct BodyRoom: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.regular)
         .padding(.bottom, Spacing.tight)
-        .background { if model.bodyPart != .worked { TopLight() } }
+        .background {
+            if model.bodyPart != .worked {
+                TopLight().overlay(alignment: .bottom) {
+                    LinearGradient(colors: [ColorToken.ground.color, ColorToken.ground.color.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Spacing.regular).offset(y: Spacing.regular)
+                }
+            }
+        }
     }
 
     private var page: some View {
@@ -129,7 +141,6 @@ private struct LearnPart: View {
 /// What loosens the body: a whole workout of it, or a few minutes before the breathing.
 private struct StretchPart: View {
     @Environment(AppModel.self) private var model
-    @State private var gentle: Session?
 
     var body: some View {
         Group {
@@ -137,7 +148,7 @@ private struct StretchPart: View {
             if let ready = model.ways(now: .now)?.ready.first(where: { $0.workout.choices.style == .mobility }) {
                 WidePoster(label: "A whole workout", title: ready.workout.title, detail: ready.size, poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
             }
-            if let gentle, let engine = model.engine {
+            if let gentle = model.stretches(now: .now), let engine = model.engine {
                 WidePoster(
                     label: "About four minutes", title: "Gentle stretches", detail: "Then Calm, if you like",
                     poster: Poster(gentle.items.first { $0.exerciseID != "childs-pose" }?.exerciseID ?? "childs-pose", .teal)
@@ -148,7 +159,6 @@ private struct StretchPart: View {
                 }
             }
         }
-        .onAppear { gentle = model.stretches(after: nil) }
     }
 
     private func names(_ session: Session, _ engine: Engine) -> [String] {

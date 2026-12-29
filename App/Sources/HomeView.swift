@@ -25,14 +25,7 @@ struct HomeView: View {
                     }
                 }
                 .ignoresSafeArea(edges: .top)
-                .overlay(alignment: .top) {
-                    // Nothing runs under the clock unseen.
-                    LinearGradient(colors: [ColorToken.ground.color, ColorToken.ground.color.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: space.safeAreaInsets.top + Spacing.small)
-                        .ignoresSafeArea(edges: .top)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                .modifier(ClockShade(height: space.safeAreaInsets.top))
             }
             .background(ForgeGround())
             .environment(\.colorScheme, .dark)

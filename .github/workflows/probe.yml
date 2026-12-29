@@ -1,4 +1,4 @@
-# Shows the pages that are being worked on, on one cloud Mac, without disturbing the real build. Only a push to the branch "probe" starts it.
+# Shows the pages that are being worked on, on cloud Macs, without disturbing the real build. Only a push to the branch "probe" starts it.
 name: Probe
 
 on:
@@ -14,16 +14,34 @@ concurrency:
 
 jobs:
   look:
-    name: Probe
+    name: Pictures
     uses: ./.github/workflows/app.yml
     with:
       part: probe
+      share: "1"
       mac: macos-26
   look2:
-    name: Probe, try 2
+    name: Pictures, try 2
     needs: [look]
     if: ${{ !cancelled() && needs.look.outputs.started != 'true' }}
     uses: ./.github/workflows/app.yml
     with:
       part: probe
+      share: "1"
+      mac: macos-26
+  walk:
+    name: Walk
+    uses: ./.github/workflows/app.yml
+    with:
+      part: probe
+      share: "2"
+      mac: macos-26
+  walk2:
+    name: Walk, try 2
+    needs: [walk]
+    if: ${{ !cancelled() && needs.walk.outputs.started != 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      part: probe
+      share: "2"
       mac: macos-26

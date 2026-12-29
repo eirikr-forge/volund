@@ -43,8 +43,32 @@ struct RoomPage<Content: View, Ground: View>: View {
             .padding(.bottom, Spacing.large)
         }
         .scrollBounceBehavior(.always)
-        .safeAreaInset(edge: .top) { Color.clear.frame(height: 0).background(TopLight()) }
+        .modifier(ClockShade())
         .background { ground.ignoresSafeArea().accessibilityHidden(true) }
+    }
+}
+
+/// Keeps the clock readable: once a page has moved, what runs under it sinks into the ground.
+struct ClockShade: ViewModifier {
+    /// Of the bar with the clock, for a page that begins under it.
+    var height: CGFloat = 0
+    @State private var isMoved = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, now in isMoved = now }
+            .overlay(alignment: .top) {
+                Color.clear.frame(height: height + Spacing.medium)
+                    .background {
+                        let ground = ColorToken.ground.color
+                        LinearGradient(stops: [.init(color: ground, location: 0), .init(color: ground.opacity(0.96), location: 0.7), .init(color: ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .top)
+                    }
+                    .opacity(isMoved ? 1 : 0)
+                    .animated(.turn, value: isMoved)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
     }
 }
 
