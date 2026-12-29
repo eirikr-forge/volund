@@ -32,7 +32,7 @@ public struct MuscleMap: Sendable {
     /// Both sides of the body, in the space of `BodyFigure`.
     public static func patches(_ face: Face) -> [(muscle: Muscle, outline: [DrawingPoint])] {
         (face == .front ? front : back).flatMap { muscle, half in
-            [half, half.map { (-$0.0, $0.1) }].map { points in (muscle, smooth(points.map { DrawingPoint(BodyFigure.size.width / 2 + $0.0, $0.1) })) }
+            [half, half.map { (-$0.0, $0.1) }].map { points in (muscle, DrawingPoint.rounded(points.map { DrawingPoint(BodyFigure.size.width / 2 + $0.0, $0.1) })) }
         }
     }
 
@@ -67,15 +67,6 @@ public struct MuscleMap: Sendable {
         (.hamstrings, [(18, 360), (40, 354), (63, 368), (61, 410), (52, 440), (32, 440), (20, 406)]),
         (.calves, [(28, 464), (52, 462), (61, 494), (54, 528), (36, 528), (27, 498)]),
     ]
-
-    private static func smooth(_ corners: [DrawingPoint]) -> [DrawingPoint] {
-        (0..<3).reduce(corners) { points, _ in
-            points.indices.flatMap { index -> [DrawingPoint] in
-                let (a, b) = (points[index], points[(index + 1) % points.count])
-                return [DrawingPoint(a.x * 0.75 + b.x * 0.25, a.y * 0.75 + b.y * 0.25), DrawingPoint(a.x * 0.25 + b.x * 0.75, a.y * 0.25 + b.y * 0.75)]
-            }
-        }
-    }
 }
 
 /// The muscles that worked, in words: a picture alone would leave out those who cannot see it.

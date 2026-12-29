@@ -64,9 +64,9 @@ public struct FigurePaint: Sendable {
         return steps[index] + (steps[index + 1] - steps[index]) * (place - Float(index))
     }
 
-    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .standard, in theme: Theme) -> Sheet {
+    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .standard, in kit: Kit) -> Sheet {
         let map = SkinMap.of(skin.build)
-        let zones = Skin.Zone.allCases.map { StageColor.of($0).color(in: theme).linear }
+        let zones = Skin.Zone.allCases.map { StageColor.color(of: $0, on: skin, in: kit).linear }
         // For each muscle and each strength on the map: how much of the surface is flushed, with what, and the light that comes out.
         let strengths = 256
         var share = Array(repeating: Float.zero, count: Muscle.allCases.count * strengths)
@@ -109,10 +109,20 @@ public struct FigurePaint: Sendable {
         return Sheet(size: map.size, surface: surface, light: light)
     }
 
-    /// How dull each spot of the skin is, one byte for each: skin shines a little, cloth does not, and an eye is wet.
+    /// How dull each spot of the skin is, one byte for each: skin shines a little, cloth does not, and an eye is wet. Deep in an ear
+    /// or between two toes nothing shines: the light of the room does not get there.
     public static func finish(_ skin: FigureSkin) -> [UInt8] {
-        let zones = Skin.Zone.allCases.map { UInt8((FigureSkin.rough($0) * 255).rounded()) }
-        return SkinMap.of(skin.build).marks.map { zones[Int($0 & 15)] }
+        let map = SkinMap.of(skin.build)
+        let shades = 256
+        var table: [UInt8] = []
+        for zone in Skin.Zone.allCases {
+            for shade in 0..<shades {
+                let rough = FigureSkin.rough(zone)
+                let deep = zone == .skin || zone == .lips ? 1 - Double(min(1, max(0, (SkinMap.lightness(UInt8(shade)) - 0.35) / 0.4))) : 0
+                table.append(UInt8(((rough + (1 - rough) * deep) * 255).rounded()))
+            }
+        }
+        return zip(map.marks, map.shades).map { table[Int($0 & 15) * shades + Int($1)] }
     }
 
     /// From light to the numbers of a picture (sRGB), by a table.

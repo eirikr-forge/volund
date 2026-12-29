@@ -11,6 +11,12 @@ enum Fixture {
     static let library = engine.library
     static let tables = engine.tables
     static let config = engine.config
+    /// A usual week: short on Monday and Thursday, full on Tuesday and Saturday, Friday spare, Sunday gentle.
+    static let usualWeek = WeekPlan(
+        [
+            .monday: DayPlan(.short), .tuesday: DayPlan(.full, .long), .thursday: DayPlan(.short), .saturday: DayPlan(.full, .long),
+            .sunday: DayPlan(.gentle),
+        ], spare: .friday)
     static let utc = TimeZone(identifier: "UTC")!
     /// Monday 4 January 2027, 08:00 UTC.
     static let start = Date(timeIntervalSince1970: 1_799_049_600)

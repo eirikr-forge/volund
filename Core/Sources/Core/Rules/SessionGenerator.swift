@@ -214,14 +214,15 @@ struct SessionGenerator {
         if isLighterWeek { lighten(&core, &rotating, secondsLeft: &left) }
 
         let frame = frame(secondsLeft: left, used: used, random: &random)
-        return [
-            frame.warmUp,
-            Block(kind: .program, items: main),
+        return frame.round([Block(kind: .program, items: main)] + ordered(rotating, core))
+    }
+
+    /// What springs comes first, while the legs are fresh.
+    func ordered(_ rotating: [WorkItem], _ core: [WorkItem]) -> [Block] {
+        [
             Block(kind: .spring, items: rotating.filter(isSpring)),
             Block(kind: .core, items: pairs.arranged(core)),
             Block(kind: .accessory, items: rotating.filter { !isSpring($0) }),
-            frame.filler,
-            frame.balance,
         ]
     }
 
@@ -240,6 +241,8 @@ struct SessionGenerator {
         var warmUp: Block
         var filler: Block
         var balance: Block
+
+        func round(_ main: [Block]) -> [Block] { [warmUp] + main + [filler, balance] }
     }
 
     /// The warm-up, the filler and the balance work. Together they make the session fit its time.

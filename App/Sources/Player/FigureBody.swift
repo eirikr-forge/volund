@@ -96,7 +96,7 @@ final class SkinPainter {
     private(set) var material: any RealityKit.Material
     private let skin: FigureSkin
     private let flush = SkinInUse.flush
-    private let theme: Theme
+    private let kit: Kit
     private let isPlain: Bool
     private var finish: TextureResource?
     /// What is on the skin, and what is wanted on it.
@@ -106,9 +106,10 @@ final class SkinPainter {
     private var failures = 0
 
     /// Until the first sheet is there, the body is of one colour. It can be seen from the first moment.
-    init(_ skin: FigureSkin, in theme: Theme, isPlain: Bool) {
-        (self.skin, self.theme, self.isPlain) = (skin, theme, isPlain)
-        let color = StageColor.shirt.color(in: theme).uiColor
+    init(_ skin: FigureSkin, isPlain: Bool) {
+        (self.skin, self.isPlain) = (skin, isPlain)
+        kit = ThemeInUse.shared.kit(for: skin)
+        let color = kit.shirt.uiColor
         if isPlain {
             var material = UnlitMaterial(applyPostProcessToneMap: false)
             material.color = .init(tint: color)
@@ -146,9 +147,9 @@ final class SkinPainter {
     }
 
     private func lay(_ effort: MuscleEffort) async -> Bool {
-        let (skin, flush, theme, isPlain, needsFinish) = (skin, flush, theme, isPlain, finish == nil && !self.isPlain)
+        let (skin, flush, kit, isPlain, needsFinish) = (skin, flush, kit, isPlain, finish == nil && !self.isPlain)
         let pictures = await Task.detached(priority: .utility) { () -> (surface: CGImage?, light: CGImage?, finish: CGImage?) in
-            let sheet = FigurePaint.sheet(skin, effort, flush: flush, in: theme)
+            let sheet = FigurePaint.sheet(skin, effort, flush: flush, in: kit)
             return (
                 SkinPainter.picture(sheet.surface, sheet.size), isPlain ? nil : SkinPainter.picture(sheet.light, sheet.size),
                 needsFinish ? SkinPainter.grey(FigurePaint.finish(skin), sheet.size) : nil

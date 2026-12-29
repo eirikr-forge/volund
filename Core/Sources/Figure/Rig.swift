@@ -17,7 +17,7 @@ struct Rig {
             let thigh = Frame(frames[0](Vec(Body.hipHalf * side.sign, 0, 0)), leg)
             let shank = Frame(thigh(Vec(0, -Body.thigh, 0)), leg)
             let foot = Frame(shank(Vec(0, -Body.shank, 0)))
-            frames += [upper, fore, Frame(fore(Vec(0, -Body.forearm, 0)), arm), thigh, shank, foot, Frame(foot(Vec(0, -Body.ankleHeight, Body.ball)))]
+            frames += [upper, fore, Frame(fore(Vec(0, -Body.forearm, 0)), arm), thigh, shank, foot, Frame(foot(Vec(0, Body.toeJoint - Body.ankleHeight, Body.ball)))]
         }
         return frames
     }()
@@ -29,6 +29,8 @@ struct Rig {
 
     /// Where each bone takes a point that stood somewhere at rest.
     let moves: [Move]
+    /// By `Flesh.Joint`: where its far piece points, as if the near one stood as it was made, the right side as in a mirror.
+    let ways: [Both<Vec>]
 
     /// A turn and a way: first the one, then the other.
     struct Move {
@@ -74,7 +76,16 @@ struct Rig {
             moves.append(whole(.toes(side)))
         }
         self.moves = moves
+        func way(_ joint: Flesh.Joint, _ side: Side) -> Vec {
+            let (near, far) = joint.parts(side)
+            let way = Rig.rest[near.index].rotation(pose[near].rotation.inverse(pose[far].rotation(-.up))).unit()
+            return Vec(way.x * side.sign, way.y, way.z)
+        }
+        ways = Flesh.Joint.allCases.map { Both(way($0, .left), way($0, .right)) }
     }
+
+    /// How much of each shape the joints have, by `Flesh.Joint`.
+    func mixes(_ flesh: [Flesh]) -> [Both<[Float]>] { zip(flesh, ways).map { Both($0.mix($1.left), $0.mix($1.right)) } }
 
     /// A turn as a roll about `axis` first and then the shortest swing that takes the axis where it goes.
     static func parted(_ turn: Rotation, about axis: Vec) -> (swing: Rotation, roll: Rotation) {

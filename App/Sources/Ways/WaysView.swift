@@ -2,123 +2,86 @@ import AppLogic
 import Core
 import SwiftUI
 
-/// Where the user stands behind the second door. It is kept in the model, so the way back from the start screen leads here again.
+/// What has been opened in Train. It is kept in the model, so the way back from the start screen leads here again.
 enum WaysPage: Hashable {
-    case all, choose(WorkoutChoices), build(WorkoutDraft), programs, rope, body
-    /// The figure to turn and to touch. It may begin with one muscle.
-    case figure(Muscle?)
+    case all, choose(WorkoutChoices), build(WorkoutDraft), programs, rope
 }
 
-/// The second door: every way to train besides today's session.
+/// The pages that open from Train and lie over it.
 struct WaysView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ZStack {
             switch model.waysPage {
-            case .all: WaysList().transition(.opacity)
-            case .choose(let choices): ChooserPage(choices: choices).transition(.opacity)
-            case .build: BuilderPage().transition(.opacity)
-            case .programs: ProgramsView().transition(.opacity)
-            case .rope: RopeTestsView().transition(.opacity)
-            case .body: BodyView().transition(.opacity)
-            case .figure(let muscle): BodyTourView(start: muscle).environment(\.colorScheme, .dark).transition(.opacity)
+            case .all: EmptyView()
+            case .choose(let choices): ChooserPage(choices: choices).transition(.arriving)
+            case .build: BuilderPage().transition(.arriving)
+            case .programs: ProgramsView().transition(.arriving)
+            case .rope: RopeTestsView().transition(.arriving)
             }
         }
-        .animated(.settle, value: model.waysPage.name)
+        .animated(.turn, value: model.waysPage.name)
     }
 }
 
 extension WaysPage {
     /// The page without what is on it: a change of a choice is no change of the page.
-    fileprivate var name: Int {
+    var name: Int {
         switch self {
         case .all: 0
         case .choose: 1
         case .build: 2
         case .programs: 3
         case .rope: 4
-        case .body: 5
-        case .figure: 6
         }
     }
 }
 
-private struct WaysList: View {
+/// Every workout as a poster, and whatever the user makes of their own.
+struct TrainRoom: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var filter = WaysFilter.all
 
     var body: some View {
         if let ways = model.ways(now: .now), let record = model.state?.record {
-            StepScreen(label: "Völund", title: "More ways to train", detail: "Each one follows the same rules as today’s session, and counts just as much.") {
-                EvenGrid(items: ways.ready, columns: typeSize.isAccessibilitySize ? 1 : 2) { ready in Tile(ready: ready) { model.start(.chosen(choices: ready.workout.choices)) } }
-                ForgedRow(symbol: "slider.horizontal.3", title: "Put one together", detail: "Body area, style, time and tools") {
-                    model.waysPage = .choose(record.lastChoices ?? WorkoutChoices(length: .standard))
+            RoomPage(title: "Train") {
+                let filters = WaysFilter.open(for: ways.ready)
+                let chosen = filters.contains(filter) ? filter : .all
+                if filters.count > 1 { FilterLine(all: filters, chosen: chosen, title: \.title) { filter = $0 } }
+                if chosen == .all {
+                    WidePoster(label: ways.program.label, title: ways.program.title, detail: ways.program.line, poster: ways.program.poster) { model.waysPage = .programs }
+                        .accessibilityIdentifier("programs")
                 }
-                heading("Your own workouts")
+                EvenGrid(items: ways.ready.filter(chosen.fits), columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: Spacing.medium) { ready in
+                    PosterTile(title: ready.workout.name, detail: "\(ready.workout.title) · \(ready.minutes) min", poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
+                        .accessibilityIdentifier("ready-\(ready.id)")
+                }
+                .animated(.strike, value: chosen)
+                RoomHeading(title: "Make your own")
                 ChoiceList {
+                    ForgedRow(symbol: "slider.horizontal.3", title: "Put one together", detail: "Body area, style, time and tools") {
+                        model.waysPage = .choose(record.lastChoices ?? WorkoutChoices(length: .standard))
+                    }
                     ForEach(ways.own) { own in OwnRow(own: own) }
-                    ForgedRow(symbol: "plus", title: "Build a workout", detail: own(ways.own.isEmpty)) { model.waysPage = .build(WorkoutDraft(for: record)) }
+                    ForgedRow(symbol: "plus", title: "Build a workout", detail: ways.own.isEmpty ? "Your exercises, in your order. As many as you like" : "As many as you like") {
+                        model.waysPage = .build(WorkoutDraft(for: record))
+                    }
                 }
-                heading("Something to work towards")
-                ChoiceList {
-                    ForgedRow(symbol: "flag.checkered", title: "Programs", detail: ways.programs) { model.waysPage = .programs }
-                    if let rope = ways.rope { ForgedRow(symbol: "stopwatch.fill", title: "Rope tests", detail: rope) { model.waysPage = .rope } }
-                }
-                heading("Quiet")
-                ChoiceList {
-                    ForgedRow(symbol: "wind", title: "Calm", detail: "A verse, then slow breathing. 3 or 5 minutes") { model.openCalm() }
-                    ForgedRow(symbol: "figure.stand", title: "Know your body", detail: "Muscles, joints and the words of training") { model.waysPage = .body }
+                if let rope = ways.rope {
+                    RoomHeading(title: "Test yourself")
+                    ForgedRow(symbol: "stopwatch.fill", title: "Rope tests", detail: rope) { model.waysPage = .rope }
                 }
                 if !ways.waiting.isEmpty {
-                    heading("Not today")
+                    RoomHeading(title: "Not today")
                     ChoiceList { ForEach(ways.waiting) { LockedTest(title: $0.title, reason: $0.reason) } }
                 }
-            } footer: {
-                QuietButton(title: "Back") { model.show(.home) }
+                Text("Each one follows the same rules as today’s session, and counts just as much.").role(.small, .textQuiet)
+            } ground: {
+                ColorToken.ground.color
             }
         }
-    }
-
-    private func own(_ isFirst: Bool) -> String { isFirst ? "Your exercises, in your order. As many as you like" : "As many as you like" }
-
-    private func heading(_ words: String) -> some View { Text(words).role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader) }
-}
-
-/// A ready workout, with the muscles it is for.
-private struct Tile: View {
-    let ready: WaysToTrain.Ready
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            HapticPlayer.shared.play(.tap)
-            action()
-        } label: {
-            HStack(alignment: .center, spacing: Spacing.small) {
-                VStack(alignment: .leading, spacing: Spacing.tight) {
-                    Text(ready.workout.title).role(.bodyStrong)
-                    Text(ready.size.replacingOccurrences(of: " · ", with: "\n")).role(.small, .textQuiet)
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if ready.heat.isEmpty {
-                    Image(systemName: WorkoutStyle.mobility.symbol).font(.system(size: 30)).foregroundStyle(ColorToken.steel.color).frame(width: 42)
-                } else {
-                    MuscleMapView(heat: ready.heat, faces: [ready.face]).frame(height: 84)
-                }
-            }
-            .padding(Spacing.medium)
-            .frame(maxWidth: .infinity, minHeight: 108, maxHeight: .infinity)
-            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressedStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ready.workout.title)
-        .accessibilityValue(ready.size)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("ready-\(ready.id)")
     }
 }
 
@@ -130,17 +93,10 @@ private struct OwnRow: View {
     var body: some View {
         HStack(spacing: Spacing.small) {
             ForgedRow(title: own.workout.name, detail: own.detail) { model.start(.own(id: own.workout.id, name: own.workout.name)) }
-            Button {
+            RowButton(symbol: "pencil", name: "Change \(own.workout.name)") {
                 HapticPlayer.shared.play(.tap)
                 model.waysPage = .build(WorkoutDraft(own.workout))
-            } label: {
-                Image(systemName: "pencil").font(.system(size: 20, weight: .semibold)).foregroundStyle(ColorToken.actionText.color)
-                    .frame(width: Spacing.tapTarget + Spacing.small, height: Spacing.tapTarget + Spacing.small)
-                    .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-                    .contentShape(.rect)
             }
-            .buttonStyle(PressedStyle())
-            .accessibilityLabel("Change \(own.workout.name)")
         }
     }
 }
@@ -154,7 +110,7 @@ private struct ChooserPage: View {
 
     var body: some View {
         if let record = model.state?.record, let words = model.words(for: .chosen(choices: choices)) {
-            StepScreen(label: "More ways to train", title: "Put one together", detail: "Leave anything alone, and it is chosen for you.") {
+            StepScreen(label: "Train", title: "Put one together", detail: "Leave anything alone, and it is chosen for you.") {
                 StartCard(words: words, isTitled: false)
                 part("Body area")
                 Chips(all: BodyArea.allCases, chosen: choices.area ?? .whole, title: \.title) { area in set { $0.area = area == .whole ? nil : area } }
@@ -252,13 +208,14 @@ struct Chips<Item: Hashable & Sendable>: View {
 struct EvenGrid<Item: Identifiable, Tile: View>: View {
     let items: [Item]
     let columns: Int
+    var spacing = Spacing.small
     @ViewBuilder let tile: (Item) -> Tile
 
     var body: some View {
-        VStack(spacing: Spacing.small) {
+        VStack(spacing: spacing) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { first in
                 let row = items[first..<min(first + columns, items.count)]
-                HStack(spacing: Spacing.small) {
+                HStack(spacing: spacing) {
                     ForEach(row) { tile($0) }
                     // Keeps the last ones as wide as those above.
                     ForEach(row.count..<max(columns, row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
@@ -269,7 +226,7 @@ struct EvenGrid<Item: Identifiable, Tile: View>: View {
     }
 }
 
-/// What a workout from the second door holds today, and why it is as it is. A tap shows every exercise.
+/// What a workout from Train holds today, and why it is as it is. A tap shows every exercise.
 struct StartCard: View {
     let words: StartWords
     var isTitled = true

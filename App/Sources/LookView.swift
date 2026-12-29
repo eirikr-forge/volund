@@ -11,9 +11,10 @@ struct LookPicker: View {
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.medium), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Spacing.medium) {
             ForEach(Theme.allCases) { theme in
-                ThemeCard(theme: theme, isOn: theme == settings.theme ?? .midnight) { model.setTheme(theme) }
+                ThemeCard(theme: theme, isOn: settings.isThemeAuto != true && theme == settings.theme ?? .midnight) { model.setTheme(theme) }
             }
         }
+        AutoCard(detail: "Another theme every day.", isOn: settings.isThemeAuto == true) { model.setTheme(nil) }
         Text("Light or dark").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
         ChoiceList {
             ForEach(Appearance.allCases, id: \.self) { one in

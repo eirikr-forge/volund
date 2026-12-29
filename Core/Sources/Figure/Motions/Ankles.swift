@@ -164,14 +164,14 @@ extension Motions {
     private static func kneeToWall(_ moment: Moment) -> Stance {
         let ahead = moment.travel
         // The front shin tips by that much and carries the hips along.
-        let shin = 9.0.mix(34, ahead).radians
+        let shin = (-4.0).mix(37, ahead).radians
         let knee = Vec(0, Body.ankleHeight + cos(shin) * Body.shank, sin(shin) * Body.shank)
-        let z = (-0.12).mix(-0.03, ahead)
+        let z = (-0.17).mix(0.0, ahead)
         let y = knee.y + (Body.thigh * Body.thigh - (knee.z - z) * (knee.z - z)).squareRoot()
-        var stance = Stance(hips: Vec(0.03, y, z), trunk: Trunk(pitch: 5.0.mix(9, ahead), look: 6))
+        var stance = Stance(hips: Vec(0.03, y, z), trunk: Trunk(pitch: 4.0.mix(10, ahead), look: 6))
         stance.plant(.left, x: 0.09, out: 3)
-        stance.plantBall(.right, x: -0.09, z: -0.46, out: 4, rise: 20.0.mix(40, ahead))
-        handsOnFrontWall(&stance, Side.allCases, z: 0.33, y: 1.24, half: 0.2)
+        stance.plantBall(.right, x: -0.09, z: -0.46, out: 4, rise: 16.0.mix(46, ahead))
+        handsOnFrontWall(&stance, Side.allCases, z: 0.335, y: 1.24, half: 0.2)
         return stance
     }
 

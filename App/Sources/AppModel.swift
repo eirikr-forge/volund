@@ -8,14 +8,14 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
     enum Screen: Hashable {
-        case onboarding, home, start, player, finish, checkIn, setup, progress, ways, calm, history, restore, workshop, debugSession
+        case onboarding, home, start, player, finish, checkIn, setup, progress, ways, body, calm, history, restore, workshop, debugSession
         case failed(String)
 
         /// Where the figure is on the screen.
         var isSession: Bool { self == .player || self == .finish }
     }
 
-    private(set) var screen: Screen = .onboarding
+    private(set) var screen: Screen = .onboarding { didSet { tellWhere() } }
     var draft = OnboardingDraft() {
         didSet { if draft.step != oldValue.step { saveDraft() } }
     }
@@ -43,9 +43,16 @@ final class AppModel {
     @ObservationIgnored private var progressMade: (record: TrainingRecord, at: Date, page: ProgressPage)?
     /// Said once on the home screen, after a copy was brought back.
     private(set) var restored: String?
-    /// What the start screen is for, and where the user stands behind the second door.
+    /// What the start screen is for, and which page is open in Train.
     var starting = Door.today
-    var waysPage = WaysPage.all
+    var waysPage = WaysPage.all { didSet { tellWhere() } }
+    /// What the room about the body shows, and the muscle it is asked for.
+    var bodyPart = BodyPart.worked
+    var bodyMuscle: Muscle?
+    /// The breathing has begun, and covers its room.
+    var isBreathing = false
+    /// The pages of the rooms, worked out before they are opened.
+    private(set) var ready: ReadyPages?
     /// Said once, when a program has come to its end.
     var programNews: String?
     @ObservationIgnored let pages = PageStore()
@@ -101,34 +108,90 @@ final class AppModel {
         if case .after(let id) = quiet { session = id }
         update { $0.keepStretches(done, after: session) }
         // Whoever left before the first one wants to go on, not to breathe.
-        if done.isEmpty { endQuiet() } else { screen = .calm }
+        guard !done.isEmpty else { return endQuiet() }
+        isBreathing = true
+        screen = .calm
     }
 
     /// Back to what the quiet minutes belonged to.
     func endQuiet() {
         let was = quiet
         quiet = nil
+        isBreathing = false
         player?.close()
         if case .after = was, finished != nil {
             isAskingNow = true
             screen = .finish
         } else {
-            leaveCalm()
+            show(.calm)
         }
     }
 
     /// The last screen of a session goes straight to its question once the stretches are done.
     private(set) var isAskingNow = false
 
-    /// Where Calm was opened from, for the way back.
-    private var beforeCalm = Screen.home
+    // MARK: The rooms
 
-    func openCalm() {
-        beforeCalm = screen == .ways ? .ways : .home
-        show(.calm)
+    /// The room the user is in. Nil on every page without the bar.
+    var room: Room? {
+        switch screen {
+        case .home: .today
+        case .ways: .train
+        case .body: .body
+        case .progress: .progress
+        case .calm: quiet == nil ? .calm : nil
+        default: nil
+        }
     }
 
-    func leaveCalm() { show(beforeCalm) }
+    /// Something that was opened from a room lies over it.
+    var isRoomCovered: Bool { screen == .ways && waysPage != .all || isBreathing }
+
+    /// Changes only when another page opens, and not from room to room.
+    var place: Int {
+        var hasher = Hasher()
+        hasher.combine(room == nil ? screen : nil)
+        hasher.combine(isBreathing)
+        hasher.combine(screen == .ways ? waysPage.name : 0)
+        return hasher.finalize()
+    }
+
+    func enter(_ room: Room) {
+        waysPage = .all
+        let next: Screen = switch room {
+        case .today: .home
+        case .train: .ways
+        case .body: .body
+        case .progress: .progress
+        case .calm: .calm
+        }
+        if next != screen { show(next) }
+    }
+
+    /// For the notes about slow moments.
+    private func tellWhere() {
+        StallWatch.shared.opened(room.map { isRoomCovered ? "\($0.title), page \(waysPage.name)" : $0.title } ?? "\(screen)".prefix(12).capitalized)
+    }
+
+    /// Works out what the rooms show, away from the screen. A room that is opened before it is done works out its own.
+    func getReady() async {
+        guard let record = state?.record, let engine, let home = home(now: .now) else { return }
+        let now = Date.now
+        if let ready, ready.isGood(for: record, at: now) { return }
+        let made = await Task.detached(priority: .userInitiated) { ReadyPages(record, home, now, engine) }.value
+        guard state?.record == record else { return }
+        ready = made
+        progressMade = (record, now, made.progress)
+        pages.keep("ways", record, now, made.ways)
+        pages.keep("history", record, now, made.history)
+        pages.keep("stretches", record, now, made.stretches as Any)
+    }
+
+    /// Nil for a moment after something has changed.
+    var today: TodayPage? {
+        guard let ready, let record = state?.record, ready.isGood(for: record, at: .now) else { return nil }
+        return ready.today
+    }
 
     /// The page of the setup that was opened from the home screen, and leads back there.
     private(set) var directTopic: SetupEditor.Topic?
@@ -305,7 +368,7 @@ final class AppModel {
 
     func play(_ run: SessionRun, speed: Double? = nil, isKept: Bool = true) {
         guard let engine else { return }
-        Voice.shared.choose(state?.settings.coach ?? .man)
+        Voice.shared.choose(voice)
         player = SessionPlayer(
             run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true,
             trained: MuscleEffort.trained(by: state?.record.sessions ?? [], library: engine.library, before: .now), speed: speed ?? self.speed,
@@ -333,19 +396,34 @@ final class AppModel {
     }
 
     func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
-    func setCoach(_ who: CoachVoice) { update { $0.settings.coach = who } }
+    func setCoach(_ who: CoachVoice?) { update { $0.settings.coach = who } }
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
-    func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
-    func setSkin(_ skin: FigureSkin) { update { $0.settings.skin = skin } }
+    /// Nil: another one every day.
+    func setTheme(_ theme: Theme?) {
+        update {
+            $0.settings.isThemeAuto = theme == nil
+            if let theme { $0.settings.theme = theme }
+        }
+    }
+
+    /// Nil: they take turns.
+    func setSkin(_ skin: FigureSkin?) {
+        update {
+            $0.settings.isTrainerAuto = skin == nil
+            if let skin { $0.settings.skin = skin }
+        }
+    }
+
     func setFlush(_ flush: FigurePaint.Flush) { update { $0.settings.flush = flush } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
 
-    /// The figure stands on the page where it can be turned and touched.
-    var isTouring: Bool { if screen == .ways, case .figure = waysPage { true } else { false } }
+    /// Whose voice is heard today.
+    var voice: CoachVoice { (state?.settings ?? AppSettings()).voice(on: ThemeInUse.shared.day) }
 
-    /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little.
+    /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little. So are the rooms
+    /// that are pictures themselves.
     var style: UIUserInterfaceStyle {
-        if screen.isSession || isTouring { return .dark }
+        if screen.isSession || [.home, .body, .calm].contains(screen) { return .dark }
         return switch state?.settings.appearance ?? .automatic {
         case .automatic: .unspecified
         case .dark: .dark
@@ -353,19 +431,27 @@ final class AppModel {
         }
     }
 
+    /// The pictures of the tests do not depend on the date.
+    private var dayForTests: Int?
+
+    /// Gives the app the theme, the trainer and the clothes of the day.
     private func dress() {
-        let theme = state?.settings.theme ?? .midnight
-        let skin = state?.settings.skin ?? .standard
-        let flush = state?.settings.flush ?? .standard
-        guard theme != ThemeInUse.shared.theme || skin != SkinInUse.skin || flush != SkinInUse.flush else { return }
+        let day = screen.isSession ? ThemeInUse.shared.day : dayForTests ?? Turn.day(.now, in: .current)
+        let settings = state?.settings ?? AppSettings()
+        let (theme, skin) = (settings.theme(on: day), settings.trainer(on: day))
+        let flush = settings.flush ?? .standard
+        guard day != ThemeInUse.shared.day || theme != ThemeInUse.shared.theme || skin != SkinInUse.skin || flush != SkinInUse.flush else { return }
         (SkinInUse.skin, SkinInUse.flush) = (skin, flush)
         if theme != ThemeInUse.shared.theme { ThemeInUse.shared.theme = theme }
+        if day != ThemeInUse.shared.day { ThemeInUse.shared.day = day }
         FigureStage.renew()
     }
 
     /// The app is in front again.
     func returned() {
         if screen == .player { player?.returned() }
+        // It may be another day.
+        dress()
         // What could not be built while the app was away.
         FigureStage.returned()
         if screen == .home { askAboutTheMorning() }
@@ -377,6 +463,7 @@ final class AppModel {
     /// The app is no longer on the screen: the iPhone is locked, or another app is in front.
     func left() {
         saveDraft()
+        StallWatch.shared.save()
         FigureStage.left()
         if screen == .player { player?.hold(.away) }
     }
@@ -395,10 +482,10 @@ final class AppModel {
 
     // MARK: Progress
 
-    /// Made again when the record is another one, and once a minute: pain fades with time, and a test opens with it.
+    /// Made again when the record is another one, and after some minutes: pain fades with time, and a test opens with it.
     func progress(now: Date) -> ProgressPage? {
         guard let record = state?.record, let engine else { return nil }
-        if let made = progressMade, made.record == record, (0..<60).contains(now.timeIntervalSince(made.at)) { return made.page }
+        if let made = progressMade, made.record == record, ReadyPages.isFresh(made.at, now) { return made.page }
         let page = ProgressPage(record: record, now: now, timeZone: .current, engine: engine)
         progressMade = (record, now, page)
         return page
@@ -513,7 +600,7 @@ private enum FrameLogFile {
             draft.noticeReadOn = .now
             for tool in [Equipment.dumbbells, .rope] { draft.toggle(tool) }
             // The page about progress needs a phase that has been going on for some time.
-            let began = ["progress", "restore", "ways", "history"].contains(where: name.hasPrefix) ? Date.now.addingTimeInterval(-86_400 * 200) : .now
+            let began = ["progress", "restore", "ways", "history", "body"].contains(where: name.hasPrefix) ? Date.now.addingTimeInterval(-86_400 * 200) : .now
             draft.ropeMinutes = 10
             if !["rope", "ways-race", "player-rope", "count"].contains(name), let table = engine.tables.tables.first(where: { $0.group == .ankle }) {
                 draft.setInjury(InjuryDraft(joint: .leftAnkle, injuryType: table.injuryType, startingPhase: .rebuild, on: began), engine: engine)
@@ -523,6 +610,9 @@ private enum FrameLogFile {
             draft.days = Set(Weekday.allCases)
             draft.reminder = nil
             finishOnboarding()
+            // Both wear a strong colour on this day, so a figure washed out by too much light is not taken for a white shirt.
+            dayForTests = 48
+            setSkin(.man)
             let words = ProcessInfo.processInfo.arguments
             if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
             if words.contains("-week") { layOutForTests() }
@@ -534,7 +624,10 @@ private enum FrameLogFile {
             case "ways-race", "player-rope", "count": openRopeForTests(name)
             case let name where name.hasPrefix("ways") || name.hasPrefix("history"): openWaysForTests(name)
             case "setup": screen = .setup
-            case "calm": openCalm()
+            case "calm":
+                isBreathing = words.contains("-calm")
+                screen = .calm
+            case "body": openWaysForTests("ways-figure")
             case "progress", "progress-open": grow(name, engine)
             case "restore": lay(engine)
             case "workshop": screen = .workshop

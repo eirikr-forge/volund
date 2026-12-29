@@ -89,7 +89,7 @@ public struct SessionOutline: Hashable, Sendable {
         if let round = block.interval { return "\(round.format.title), round \(round.round) of \(round.rounds)" }
         return switch block.kind {
         case .warmUp: "Warm-up"
-        case .spring: SessionFocus.springs(block.items, library)
+        case .spring: SessionFocus.springs(block.items, library).words
         case .core: "Main work"
         case .accessory: "Extra work"
         case .filler: "To finish"

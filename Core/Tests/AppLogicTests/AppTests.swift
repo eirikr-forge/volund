@@ -144,7 +144,6 @@ import Testing
         for index in 0..<600 where ![100, 200, 201, 202].contains(index) { monitor.frame(at: Double(index) / 60, interval: 1 / 60) }
         #expect(monitor.framesDropped == 4)
         #expect(abs(monitor.longestFrame - 4.0 / 60) < 1e-9)
-        #expect(abs(monitor.droppedShare - 4.0 / 600) < 1e-9)
     }
 
     @Test func leavingTheAppIsNotADrop() {
@@ -152,7 +151,7 @@ import Testing
         monitor.frame(at: 1, interval: 1 / 60)
         monitor.pause()
         monitor.frame(at: 500, interval: 1 / 60)
-        #expect(monitor.framesDropped == 0 && monitor.droppedShare == 0)
+        #expect(monitor.framesDropped == 0)
     }
 
     @Test func theLogKeepsTheNewestSessions() throws {
@@ -323,7 +322,7 @@ import Testing
                 for metal in [Metal.blazing, .burning] { #expect(metal.stops(look, in: theme).map { $0.color.contrast(with: ground) }.max() ?? 0 >= 3) }
             }
             // The figure always stands in the dark. How its working muscles stand out is in `FigurePaintTests`.
-            for part in [StageColor.shirt, .skin] { #expect(part.color(in: theme).contrast(with: ColorToken.ground.color(.dark, in: theme)) >= 4.5) }
+            for part in [StageColor.skin, .fairSkin] { #expect(part.color(in: theme).contrast(with: ColorToken.ground.color(.dark, in: theme)) >= 4.5) }
             #expect(theme.floorLine.contrast(with: theme.floor) > 1.2 && theme.shadow.contrast(with: .init(0xFFFFFF)) > theme.floor.contrast(with: .init(0xFFFFFF)))
         }
         #expect(Set(Theme.allCases.map { ColorToken.ground.color(.dark, in: $0) }).count == Theme.allCases.count)

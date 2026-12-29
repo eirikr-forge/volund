@@ -101,4 +101,27 @@ import Testing
             if motion.focus == nil { #expect(used > (view == motion.view ? 0.84 : 0.65), "\(exercise.id) \(view): only \(used) of the picture") }
         }
     }
+
+    /// Someone who walks round it never sees anything cut off either, and the figure does not shrink to a dot.
+    @Test(arguments: FormTests.library.exercises) func onePictureFitsEverySide(_ exercise: Exercise) throws {
+        let motion = try #require(Motions[exercise.id])
+        let framing = Framing(allRound: exercise.id, tempo: exercise.tempo)
+        var (width, height) = (0.0, 0.0)
+        for moment in 0..<12 {
+            let pose = try #require(Motions.stance(exercise.id, tempo: exercise.tempo, at: Double(moment) / 12 * Motions.loopSeconds(exercise.id, tempo: exercise.tempo))).solved()
+            let shapes = Skin.shapes(in: pose, fists: motion.fists)
+            let points = (motion.focus ?? Part.all).flatMap { part in
+                stride(from: 0, to: shapes[part.index].points.count, by: 7).map { pose[part](Vec(shapes[part.index].points[$0])) - pose.path }
+            }
+            for angle in stride(from: 0.0, to: 360, by: 30) {
+                let lens = Lens(angle: angle)
+                for point in points {
+                    let seen = lens.see(point, centre: framing.centre, reach: framing.reach)
+                    (width, height) = (max(width, abs(seen.x)), max(height, abs(seen.y)))
+                }
+            }
+        }
+        #expect(width <= framing.width * 1.005 && height <= framing.height * 1.005, "\(exercise.id): \(width) of \(framing.width), \(height) of \(framing.height)")
+        if motion.focus == nil { #expect(max(width / framing.width, height / framing.height) > 0.7, "\(exercise.id)") }
+    }
 }

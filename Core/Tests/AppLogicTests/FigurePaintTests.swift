@@ -63,15 +63,14 @@ import Testing
     /// On both of them the main muscle can be told from what is round it, from the first repetition on, and without its colour too.
     @Test(arguments: FigureSkin.allCases) func theWorkingMuscleShowsOnBoth(_ skin: FigureSkin) throws {
         let map = SkinMap.of(skin.build)
-        for theme in Theme.allCases {
-            let still = FigurePaint.sheet(skin, MuscleEffort(levels: [:]), in: theme)
+        for kit in Wardrobe.kits(for: skin) {
+            let still = FigurePaint.sheet(skin, MuscleEffort(levels: [:]), in: kit)
             #expect(still.size == map.size && still.surface.count == map.size * map.size * 4 && still.light.count == still.surface.count)
             #expect(stride(from: 0, to: still.light.count, by: 4_004).allSatisfy { still.light[$0] == 0 })
-            let ground = ColorToken.ground.color(.dark, in: theme)
             for (id, muscle) in [("squat", Muscle.quads), ("push-up", .chest), ("double-leg-calf-raise", .calves)] {
                 let exercise = try #require(library[id])
                 for flush in FigurePaint.Flush.allCases { for done in [0.0, 1] {
-                    let sheet = FigurePaint.sheet(skin, MuscleEffort(exercise, done: done), flush: flush, in: theme)
+                    let sheet = FigurePaint.sheet(skin, MuscleEffort(exercise, done: done), flush: flush, in: kit)
                     var (before, after, count) = (SIMD3<Double>.zero, SIMD3<Double>.zero, 0.0)
                     for spot in stride(from: 0, to: map.marks.count, by: 7) where map.muscles[spot] > 140 && Muscle.allCases[Int(map.marks[spot] >> 4)] == muscle {
                         func light(_ bytes: [UInt8]) -> SIMD3<Double> { SIMD3(RGB.decoded(Double(bytes[spot * 4]) / 255), RGB.decoded(Double(bytes[spot * 4 + 1]) / 255), RGB.decoded(Double(bytes[spot * 4 + 2]) / 255)) }
@@ -83,8 +82,9 @@ import Testing
                     (before, after) = (before / count, after / count)
                     let (one, other) = (RGB(linear: SIMD3<Float>(before)), RGB(linear: SIMD3<Float>(after)))
                     let apart = ((one.red - other.red) * (one.red - other.red) + (one.green - other.green) * (one.green - other.green) + (one.blue - other.blue) * (one.blue - other.blue)).squareRoot()
-                    #expect(apart > (done == 0 ? 0.16 : 0.20), "\(skin) \(theme) \(id) \(flush) at \(done): \(apart)")
-                    if done == 1 { #expect(other.contrast(with: ground) >= 4.5, "\(skin) \(theme) \(id) \(flush): \(other.contrast(with: ground))") }
+                    #expect(apart > (done == 0 ? 0.16 : 0.20), "\(skin) \(kit.name) \(id) \(flush) at \(done): \(apart)")
+                    let least = Theme.allCases.map { other.contrast(with: ColorToken.ground.color(.dark, in: $0)) }.min() ?? 0
+                    if done == 1 { #expect(least >= 4.5, "\(skin) \(kit.name) \(id) \(flush): \(least)") }
                 } }
             }
         }

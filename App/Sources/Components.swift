@@ -191,6 +191,58 @@ struct PressedStyle: ButtonStyle {
     }
 }
 
+/// A round button with nothing but a symbol, for a thumb that does not aim.
+struct EdgedButton: View {
+    let symbol: String
+    let name: String
+    var size: CGFloat = 64
+    var ground = ColorToken.surface
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(ColorToken.actionText.color)
+                .frame(width: size, height: size)
+                .background(ground.color, in: .circle)
+                .overlay { Circle().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+                .contentShape(.circle)
+        }
+        .buttonStyle(PressedStyle())
+        .accessibilityLabel(name)
+    }
+}
+
+/// The square button at the end of a row, as high as the row.
+struct RowButton: View {
+    let symbol: String
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(ColorToken.actionText.color)
+                .frame(width: Spacing.tapTarget + Spacing.small, height: Spacing.tapTarget + Spacing.small)
+                .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressedStyle())
+        .accessibilityLabel(name)
+    }
+}
+
+extension View {
+    /// The long button of a session that is not the main one.
+    func quietCapsule() -> some View {
+        background(ColorToken.raised.color, in: .capsule)
+            .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
+            .contentShape(.capsule)
+    }
+}
+
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 

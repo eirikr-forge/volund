@@ -28,8 +28,6 @@ public struct Rhythm: Hashable, Sendable {
     /// When a rep counts, in seconds from its start: the end of the effort.
     public let countAt: Double
 
-    public var isHold: Bool { parts.isEmpty }
-
     init(tempo: Tempo, order: [TempoPart], words: Words) {
         var at = 0.0
         var parts: [Part] = []

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Goes through the setup and the first sessions as a new user would, on the real store, and closes the app on the way.
-final class SetupTests: XCTestCase {
+final class SetupTests: Walk {
     @MainActor func testANewUserReachesTheEnd() {
         continueAfterFailure = false
         addTeardownBlock { await Self.photographTheEnd() }
@@ -53,8 +53,7 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(reminder.waitForExistence(timeout: 20), "the setup goes on where it stopped")
         XCTAssertEqual(reminder.value as? String, "On")
         press("Continue", in: app)
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        allowReminders()
         press("Two dumbbells", in: app)
         press("Continue", in: app)
         XCTAssertTrue(app.staticTexts["Where are you starting from?"].waitForExistence(timeout: 10), "a hurt ankle skips the rope question")
@@ -81,10 +80,10 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today’s work is done"].waitForExistence(timeout: 10))
 
         // Now there is something to lose, so it asks once about a folder for the copies.
-        for _ in 0..<3 where !app.buttons["Choose a folder"].isHittable { app.swipeUp() }
+        for _ in 0..<6 where !app.buttons["Choose a folder"].isHittable { app.swipeUp() }
         XCTAssertTrue(app.buttons["Choose a folder"].exists, "the backup is not offered")
         // Xcode calls a button hittable that is still under the one at the foot.
-        let (later, foot) = (app.buttons["Not now"].firstMatch, app.descendants(matching: .any)["foot"].firstMatch)
+        let (later, foot) = (app.buttons["Not now"].firstMatch, app.tabBars.firstMatch)
         for _ in 0..<3 where later.frame.maxY > foot.frame.minY { app.swipeUp() }
         press("Not now", in: app)
         XCTAssertTrue(app.buttons["Choose a folder"].waitForNonExistence(timeout: 10))
@@ -96,8 +95,11 @@ final class SetupTests: XCTestCase {
         press("25 minutes", in: app)
         press("Start", in: app)
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
-        // A swipe skips, and one tap takes it back.
+        // A finger that moves across walks round the figure and skips nothing.
         app.descendants(matching: .any)["figure"].firstMatch.swipeLeft()
+        XCTAssertFalse(app.buttons["Undo skip"].waitForExistence(timeout: 1))
+        // One button skips, and one tap takes it back.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip'")).firstMatch.tap()
         press("Undo skip", in: app)
         XCTAssertTrue(app.buttons["Undo skip"].waitForNonExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 3)
@@ -152,13 +154,11 @@ final class SetupTests: XCTestCase {
     }
 
     /// Nothing is answered before the user does it.
-    @MainActor private func answerNoPain(in app: XCUIApplication) {
+    @MainActor override func answerNoPain(in app: XCUIApplication) {
         let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
         XCTAssertEqual(bar.value as? String, "Not answered")
-        // "No pain" is the wide cell at the top.
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
+        super.answerNoPain(in: app)
     }
 
     /// A picture of the end of the walk, or of the place where it stopped.
@@ -169,11 +169,5 @@ final class SetupTests: XCTestCase {
             picture.lifetime = .keepAlways
             activity.add(picture)
         }
-    }
-
-    @MainActor private func press(_ name: String, in app: XCUIApplication) {
-        let button = app.buttons[name].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(name) is missing")
-        button.tap()
     }
 }

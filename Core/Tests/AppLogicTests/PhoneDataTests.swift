@@ -29,24 +29,7 @@ import Testing
     }
 
     @Test func everyValueIsKeptAndNothingIsWrittenAgain() throws {
-        var values = 0
-        func compare(_ old: Any, _ new: Any?, _ path: String) {
-            switch old {
-            case let old as [String: Any]:
-                let new = new as? [String: Any]
-                #expect(new?.count == old.count, "\(path) has another set of fields")
-                for (key, value) in old { compare(value, new?[key], path + "." + key) }
-            case let old as [Any]:
-                guard let new = new as? [Any], new.count == old.count else { Issue.record("\(path) is lost or has another length"); return }
-                if !old.contains(where: { $0 is [String: Any] || $0 is [Any] }) {
-                    return compare(old.map { "\($0)" }.sorted().joined(separator: "|"), new.map { "\($0)" }.sorted().joined(separator: "|"), path)
-                }
-                for (index, value) in old.enumerated() { compare(value, new[index], path + "[\(index)]") }
-            default:
-                values += 1
-                #expect("\(old)" == new.map { "\($0)" }, "\(path): \(old) became \(new ?? "nothing")")
-            }
-        }
+        var kept = Kept()
         let phones = try Self.phones()
         #expect(phones.count == 6)
         var running = 0
@@ -57,14 +40,10 @@ import Testing
             #expect(loaded.damaged.isEmpty, "\(number)")
             if state.run != nil { running += 1 }
             let written = try Storage.changes(from: nil, to: state, on: Setup.now).save
-            #expect(Set(written.map(\.id)) == Set(rows.map(\.id)))
-            for row in rows {
-                let new = try #require(written.first { $0.id == row.id })
-                compare(try JSONSerialization.jsonObject(with: row.payload), try JSONSerialization.jsonObject(with: new.payload), "\(number) \(row.id.kind)")
-            }
+            try kept.compare(rows, written, "\(number)")
             #expect(try Storage.changes(from: state, to: state, on: Setup.now) == Storage.Changes(save: [], delete: []))
         }
-        #expect(running == 3 && values > 3000)
+        #expect(running == 3 && kept.values > 3000)
     }
 
     /// The same streak and the same locks as that version gave. The next session is built by the rules of today, on the core and the

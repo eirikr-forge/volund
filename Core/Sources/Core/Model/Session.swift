@@ -241,13 +241,7 @@ public struct Session: Codable, Hashable, Identifiable, Sendable {
         self.elapsedSeconds = elapsedSeconds
     }
 
-    public var minimumVersion: Bool { length == .minimum }
     public var items: [WorkItem] { blocks.flatMap(\.items) }
-
-    /// Number of exercises from each track.
-    public var trackMix: [Track: Int] {
-        items.reduce(into: [:]) { $0[$1.track, default: 0] += 1 }
-    }
 
     /// Exercises in the rotating part of the session.
     public var accessoryIDs: Set<String> {

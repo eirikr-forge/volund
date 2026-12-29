@@ -10,6 +10,16 @@ public struct DrawingPoint: Hashable, Sendable {
     public init(_ x: Double, _ y: Double) { (self.x, self.y) = (x, y) }
 
     public func distance(to other: DrawingPoint) -> Double { ((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y)).squareRoot() }
+
+    /// Three rounds of cutting corners make a hammered, rounded plate of a few points.
+    static func rounded(_ corners: [DrawingPoint]) -> [DrawingPoint] {
+        (0..<3).reduce(corners) { points, _ in
+            points.indices.flatMap { index -> [DrawingPoint] in
+                let (a, b) = (points[index], points[(index + 1) % points.count])
+                return [DrawingPoint(a.x * 0.75 + b.x * 0.25, a.y * 0.75 + b.y * 0.25), DrawingPoint(a.x * 0.25 + b.x * 0.75, a.y * 0.25 + b.y * 0.75)]
+            }
+        }
+    }
 }
 
 /// One forged blade, the shape on the app icon: a narrow root in the hub, a full belly, a swept tip.
@@ -135,15 +145,6 @@ public struct BodyFigure: Sendable {
             return Plate(outline: places.map { at($0, 1) } + places.reversed().map { at($0, -1) }, ridge: places[4...18].map { at($0, 0.35) })
         }
         func mirrored(_ points: [DrawingPoint]) -> [DrawingPoint] { points.map { DrawingPoint(2 * BodyFigure.middle - $0.x, $0.y) } }
-        func smooth(_ corners: [DrawingPoint]) -> [DrawingPoint] {
-            // Two rounds of cutting corners give a hammered, rounded plate.
-            (0..<3).reduce(corners) { points, _ in
-                points.indices.flatMap { index -> [DrawingPoint] in
-                    let (a, b) = (points[index], points[(index + 1) % points.count])
-                    return [DrawingPoint(a.x * 0.75 + b.x * 0.25, a.y * 0.75 + b.y * 0.25), DrawingPoint(a.x * 0.25 + b.x * 0.75, a.y * 0.25 + b.y * 0.75)]
-                }
-            }
-        }
 
         var plates: [Plate] = []
         for side in Side.allCases {
@@ -153,20 +154,20 @@ public struct BodyFigure: Sendable {
             let knee = point(41, 452), ankle = point(43, 580)
             plates.append(limb(shoulder, elbow, [30, 33, 24], bulge: 0))
             plates.append(limb(elbow, wrist, [25, 27, 15]))
-            plates.append(Plate(outline: smooth([point(84, 332), point(101, 330), point(108, 358), point(101, 384), point(90, 380), point(86, 356)]), ridge: []))
+            plates.append(Plate(outline: DrawingPoint.rounded([point(84, 332), point(101, 330), point(108, 358), point(101, 384), point(90, 380), point(86, 356)]), ridge: []))
             plates.append(limb(point(36, 328), knee, [34, 55, 34], bulge: 3 * out * -1))
             plates.append(limb(knee, ankle, [32, 40, 18], bulge: 3 * out * -1))
-            plates.append(Plate(outline: smooth([point(32, 590), point(55, 590), point(74, 616), point(68, 632), point(34, 632), point(28, 612)]), ridge: []))
+            plates.append(Plate(outline: DrawingPoint.rounded([point(32, 590), point(55, 590), point(74, 616), point(68, 632), point(34, 632), point(28, 612)]), ridge: []))
         }
         // The trunk: chest, waist, pelvis. Then neck and head.
         let chest = [DrawingPoint(160, 112), DrawingPoint(118, 112), DrawingPoint(100, 128), DrawingPoint(106, 178), DrawingPoint(122, 214), DrawingPoint(160, 220)]
         let waist = [DrawingPoint(160, 224), DrawingPoint(126, 220), DrawingPoint(128, 262), DrawingPoint(124, 278), DrawingPoint(160, 282)]
         let pelvis = [DrawingPoint(160, 286), DrawingPoint(116, 282), DrawingPoint(96, 306), DrawingPoint(100, 336), DrawingPoint(136, 344), DrawingPoint(160, 356)]
         for half in [chest, waist, pelvis] {
-            plates.append(Plate(outline: smooth(half + mirrored(half.dropFirst().dropLast().reversed() + [])), ridge: []))
+            plates.append(Plate(outline: DrawingPoint.rounded(half + mirrored(half.dropFirst().dropLast().reversed() + [])), ridge: []))
         }
-        plates.append(Plate(outline: smooth([DrawingPoint(148, 88), DrawingPoint(172, 88), DrawingPoint(178, 110), DrawingPoint(142, 110)]), ridge: []))
-        plates.append(Plate(outline: smooth([DrawingPoint(160, 14), DrawingPoint(134, 20), DrawingPoint(130, 56), DrawingPoint(142, 84), DrawingPoint(160, 92), DrawingPoint(178, 84), DrawingPoint(190, 56), DrawingPoint(186, 20)]), ridge: []))
+        plates.append(Plate(outline: DrawingPoint.rounded([DrawingPoint(148, 88), DrawingPoint(172, 88), DrawingPoint(178, 110), DrawingPoint(142, 110)]), ridge: []))
+        plates.append(Plate(outline: DrawingPoint.rounded([DrawingPoint(160, 14), DrawingPoint(134, 20), DrawingPoint(130, 56), DrawingPoint(142, 84), DrawingPoint(160, 92), DrawingPoint(178, 84), DrawingPoint(190, 56), DrawingPoint(186, 20)]), ridge: []))
         self.plates = plates
         joints = Joint.allCases.map { ($0, BodyFigure.place(of: $0), $0.group == .ankle ? 13 : 15) }
     }

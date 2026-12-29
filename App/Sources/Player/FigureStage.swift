@@ -78,7 +78,12 @@ final class FigureStage {
     /// The ground behind everything, which hangs from the camera.
     private var curtain: ModelEntity?
     private let floor = Entity()
-    private var hasFade = false
+    private var hasFade: Bool { fade != nil }
+    private var fade: ModelEntity?
+    /// On the page about the body it stands in a light of its own, and on no floor.
+    var isInHalo = false { didSet { if isInHalo != oldValue { surround() } } }
+    private var plain: UnlitMaterial?
+    private var halo: UnlitMaterial?
     /// Turns with the camera, so the figure is lit the same from every side.
     private let rig = Entity()
     /// From no shadow to the darkest one.
@@ -105,7 +110,7 @@ final class FigureStage {
 
     /// The camera, the lights and the floor are there before any view is, so a view never opens on an empty stage.
     private init() {
-        painter = SkinPainter(skin, in: theme, isPlain: Steel.isPlain)
+        painter = SkinPainter(skin, isPlain: Steel.isPlain)
         root.addChild(rig)
         root.addChild(floor)
         lights()
@@ -148,15 +153,34 @@ final class FigureStage {
     /// The glow of the room makes the steel finer, but the lamps are enough to see it. So it is only tried twice.
     private var isRoomReady: Bool { hasGround && (hasGlow || glowTries >= 2) }
 
-    /// The home screen builds it already, so it stands there long before a session begins. An Intel Mac cannot draw it at all.
+    /// The first page builds it already, so it stands there long before a session begins. Nobody waits for it then, so it is built in small
+    /// steps, and a finger on the screen is answered in between. An Intel Mac cannot draw it at all.
     static func buildEarly() async {
         #if !(targetEnvironment(simulator) && arch(x86_64))
-            await shared.prepare()
+            guard made?.isWhole != true, made?.building == nil else { return }
+            shared.isAtEase = true
+            await shared.build()
         #endif
     }
 
-    /// Builds everything that is not there yet, and returns when that is done or has been given up.
+    /// For the notes about slow moments.
+    static var isBuilding: Bool { made?.building != nil }
+
+    /// Nobody is waiting for the figure yet.
+    private var isAtEase = false
+
+    /// The screen gets its turn after every step.
+    private func rest() async {
+        if isAtEase { try? await Task.sleep(for: .milliseconds(50)) } else { await Task.yield() }
+    }
+
+    /// Builds everything that is not there yet, as fast as it can, and returns when that is done or has been given up.
     func prepare() async {
+        isAtEase = false
+        await build()
+    }
+
+    private func build() async {
         if building == nil, !isWhole { begin() }
         while building != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
@@ -176,7 +200,7 @@ final class FigureStage {
             if !isWhole, failures < 3 { begin() }
         }
         // One step that never comes back must not keep the figure away for good.
-        let limit = 4.0 + Double(failures) * 2
+        let limit = (isAtEase ? 8.0 : 4.0) + Double(failures) * 2
         Task {
             try? await Task.sleep(for: .seconds(limit))
             guard this == number, building != nil else { return }
@@ -239,9 +263,9 @@ final class FigureStage {
     private func piece(_ part: Part, _ hand: Skin.Hand, _ this: Int) async -> SkinPiece? {
         await Fault.wait("-stuck-part")
         guard this == number, !Fault.losesPart() else { return nil }
-        // Each piece takes a moment, and the screen gets its turn after every one.
+        // Each piece takes a moment.
         let made = SkinPiece(part, hand, of: skin.build, isSimple: Steel.isPlain, material: painter.material)
-        await Task.yield()
+        await rest()
         guard this == number, let made else { return nil }
         if Fault.isOn("-dull"), !Steel.isPlain { made.entity.components.set(OpacityComponent(opacity: 0)) }
         root.addChild(made.entity)
@@ -281,10 +305,10 @@ final class FigureStage {
         await Fault.wait("-late-room")
         guard this == number else { return }
         // The floor and the ground first. The light takes longest, and until then the lamps alone do.
-        ground()
-        guard !hasGlow else { return }
+        await ground(this)
+        guard this == number, !hasGlow else { return }
         glowTries += 1
-        if !Fault.isOn("-no-glow"), let picture = Pictures.surroundings(theme),
+        if !Fault.isOn("-no-glow"), let picture = await drawn({ Pictures.surroundings($0) }),
             let resource = try? await EnvironmentResource(equirectangular: picture, withName: "forge")
         {
             guard this == number else { return }
@@ -297,29 +321,33 @@ final class FigureStage {
         }
     }
 
-    private func ground() {
+    private func ground(_ this: Int) async {
         let order = ModelSortGroup(depthPass: nil)
         // The curtain is the ground of every screen, a little lighter at the top. It hangs behind everything the camera sees.
-        if curtain == nil, let picture = texture(Pictures.curtain(theme), "curtain") {
+        if curtain == nil, let picture = await texture("curtain", { Pictures.curtain($0) }) {
+            guard this == number else { return }
             let entity = ModelEntity(mesh: .generatePlane(width: 60, height: 60), materials: [Self.flat(picture)])
             entity.position.z = -26
             camera.addChild(entity)
-            curtain = entity
+            (curtain, plain) = (entity, Self.flat(picture))
         }
         // The floor is made of tiles, so it is easy to see when the figure walks and when a foot stands.
-        if floor.children.isEmpty, let tile = texture(Pictures.tile(theme), "tile"), let mesh = Self.floorMesh() {
+        if floor.children.isEmpty, let tile = await texture("tile", { Pictures.tile($0) }), let mesh = Self.floorMesh() {
+            guard this == number else { return }
             floor.addChild(ModelEntity(mesh: mesh, materials: [Self.flat(tile)]))
         }
         floor.position.y = -0.006
         // It ends in the colour of the ground.
-        if !hasFade, let fade = texture(Pictures.fade(theme), "fade") {
-            hasFade = true
+        if !hasFade, let fade = await texture("fade", { Pictures.fade($0) }) {
+            guard this == number else { return }
             let entity = ModelEntity(mesh: .generatePlane(width: 7.2, depth: 7.2), materials: [Self.flat(fade, opacity: 1)])
             entity.position.y = -0.005
             entity.components.set(ModelSortGroupComponent(group: order, order: 0))
             root.addChild(entity)
+            self.fade = entity
         }
-        guard shadowSteps.isEmpty, let blob = texture(Pictures.blob(theme), "blob") else { return }
+        surround()
+        guard shadowSteps.isEmpty, let blob = await texture("blob", { Pictures.blob($0) }), this == number else { return }
         shadowSteps = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
         let mesh = MeshResource.generatePlane(width: 2, depth: 2)
         func shadow() -> ModelEntity {
@@ -334,11 +362,35 @@ final class FigureStage {
         propShadows = [shadow(), shadow()]
     }
 
+    /// The forge, or the light behind the figure that is turned and touched.
+    private func surround() {
+        for entity in [floor, fade] { entity?.isEnabled = !isInHalo }
+        guard isInHalo else {
+            if let plain { curtain?.model?.materials = [plain] }
+            return
+        }
+        guard let halo else {
+            Task {
+                guard halo == nil, let picture = await texture("halo", { Pictures.halo($0) }) else { return }
+                halo = Self.flat(picture)
+                if isInHalo { surround() }
+            }
+            return
+        }
+        curtain?.model?.materials = [halo]
+    }
+
     private static let shadowLevels = 40
 
-    private func texture(_ picture: CGImage?, _ name: String) -> TextureResource? {
-        guard let picture else { return nil }
-        return try? TextureResource(image: picture, withName: name, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
+    /// Drawn away from the screen.
+    private func drawn(_ draw: @escaping @Sendable (Theme) -> CGImage?) async -> CGImage? {
+        let theme = theme
+        return await Task.detached(priority: .userInitiated) { draw(theme) }.value
+    }
+
+    private func texture(_ name: String, _ draw: @escaping @Sendable (Theme) -> CGImage?) async -> TextureResource? {
+        guard let picture = await drawn(draw) else { return nil }
+        return try? await TextureResource(image: picture, withName: name, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll))
     }
 
     /// Shows a picture in its own colours, whatever the light does.
@@ -965,6 +1017,16 @@ private enum Pictures {
         return draw(16, 1_024) { context in
             context.drawLinearGradient(
                 gradient([(0, ground), (0.56, ground), (0.80, top), (1, top)]), start: .zero, end: CGPoint(x: 0, y: 1_024), options: [])
+        }
+    }
+
+    /// The part of the curtain that is seen is its middle third.
+    static func halo(_ theme: Theme) -> CGImage? {
+        let stops = RoomLight.body(in: theme)
+        return draw(1_024, 1_024) { context in
+            let middle = CGPoint(x: 512, y: 530)
+            context.drawRadialGradient(
+                gradient(stops.map { ($0.place, color($0.color)) }), startCenter: middle, startRadius: 0, endCenter: middle, endRadius: 190, options: .drawsAfterEndLocation)
         }
     }
 

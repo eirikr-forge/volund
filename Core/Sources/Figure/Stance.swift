@@ -59,7 +59,7 @@ public struct Leg: Sendable {
 
     /// The same foot with the heel lifted by `rise` degrees. The ball stays exactly where it is and the toes stay flat.
     static func onBall(_ side: Side, _ place: Vec, out: Double = 8, rise: Double) -> Leg {
-        tipped(side, place, out: out, pitch: rise, about: Vec(0, 0, Body.ball), toes: rise)
+        tipped(side, place, out: out, pitch: rise, about: Vec(0, Body.toeJoint, Body.ball), toes: rise)
     }
 
     /// The same foot with the toes lifted. The heel stays exactly where it is.
@@ -174,7 +174,7 @@ public struct Stance: Sendable {
     /// A closed fist round a bar or handle at `grip`. `along` runs through the fist to the thumb, `out` from the wrist to the knuckles.
     mutating func hold(_ side: Side, _ grip: Vec, along: Vec, out: Vec, elbow: Vec) {
         let hand = Rotation(y: -out, z: along)
-        arms[side] = Arm(wrist: grip + hand(Vec(0, Body.fist, 0)), hand: hand, elbow: elbow)
+        arms[side] = Arm(wrist: grip - hand(Body.grip(side)), hand: hand, elbow: elbow)
     }
 
     /// The flat hand on a surface that faces `normal`, with the fingers pointing that way along it.
@@ -200,7 +200,7 @@ public struct Stance: Sendable {
         let height = Stance.kneeHeight
         let tuck = Rotation(70, about: .left)
         // Tucked under, the foot stands on its ball.
-        let ankleY = isTucked ? -tuck(Vec(0, -Body.ankleHeight, Body.ball)).y : 0.066
+        let ankleY = isTucked ? Body.toeJoint - tuck(Vec(0, Body.toeJoint - Body.ankleHeight, Body.ball)).y : 0.069
         let back = (Body.shank * Body.shank - (ankleY - height) * (ankleY - height)).squareRoot()
         let ankle = Vec(knee.x - inward * side.sign, ankleY, knee.z - (back * back - inward * inward).squareRoot())
         let foot = isTucked ? tuck : Rotation(142, about: .left)

@@ -12,20 +12,21 @@ extension Motions {
     }
 
     private static func hipStretch(_ moment: Moment) -> Stance {
-        let b = breath(moment)
-        // The hips tucked under and a little ahead of the knee.
-        var stance = halfKneeling(ahead: 0.135 + 0.006 * b, front: 0.53, pitch: -5)
-        stance.trunk = Trunk(pitch: -5, curl: 6, look: 0)
+        let (b, deep) = (breath(moment), sinking(moment))
+        // The hips tuck under first and then go ahead of the knee.
+        var stance = halfKneeling(ahead: 0.08.mix(0.137, deep) + 0.004 * b, front: 0.53)
+        stance.trunk = Trunk(pitch: 2.0.mix(-5, stage(deep, 0, 0.5)), curl: 6 * stage(deep, 0, 0.5), look: 0)
         stance.handsOnHips()
         return stance
     }
 
     /// The left shin upright against a wall.
     private static func couchStretch(_ moment: Moment) -> Stance {
-        let b = breath(moment)
-        let lean = 24 + 0.5 * b
+        let (b, deep) = (breath(moment), sinking(moment))
+        // The hips go forward, then the chest comes up tall.
+        let lean = 22.5.mix(24.4, deep) + 0.3 * b
         let line = Vec(0, cos(lean.radians), sin(lean.radians)) * Body.thigh
-        var stance = Stance(hips: Vec(0, 0.062, 0) + line, trunk: Trunk(pitch: 0, curl: 2))
+        var stance = Stance(hips: Vec(0, 0.062, 0) + line, trunk: Trunk(pitch: 30.0.mix(0, deep), curl: 10.0.mix(2, deep), look: -8.0.mix(0, deep)))
         let shin = Rotation(172, about: .left)
         stance.legs.left = Leg(ankle: Vec(0.09, 0.062, 0) + shin(Vec(0, -Body.shank, 0)), foot: shin * Rotation(56, about: .left), knee: .towards(Vec(0, -1, 0.3)))
         stance.planted = [.knee(.left)]
@@ -69,6 +70,7 @@ extension Motions {
                 high.hang(side, raise: 173, out: 5, bend: 5)
                 stance.arms[side] = floorHand(side, hands)
                 stance.sweep(side, to: high.arms[side], stage(up, 0, 0.94))
+                stance.shrug(side)
                 if up <= 0 { stance.planted.append(.palm(side)) }
             }
             return stance
@@ -119,6 +121,7 @@ extension Motions {
             }
             if back == 0 { stance.planted += Anchor.wholeFoot(side) } else if back == 1 { stance.planted += Anchor.frontFoot(side) }
             stance.pressFloor(side, z: hands)
+            stance.shrug(side)
         }
         return stance
     }
@@ -148,8 +151,8 @@ extension Motions {
     }
 
     static let stretches: [String: Motion] = [
-        "half-kneeling-hip-stretch": Motion(.side) { hipStretch($0) },
-        "couch-stretch": Motion(.side, free: false) { couchStretch($0) },
+        "half-kneeling-hip-stretch": Motion(.side, loop: 20) { hipStretch($0) },
+        "couch-stretch": Motion(.side, loop: 20, free: false) { couchStretch($0) },
         "hip-switches": Motion(.front, free: false) { hipSwitch($0) },
         "sun-salutation": Motion(.side, free: false) { sunSalutation($0) },
     ]

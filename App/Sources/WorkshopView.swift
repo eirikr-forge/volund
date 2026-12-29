@@ -34,6 +34,23 @@ struct WorkshopView: View {
                     }
                 }
             }
+            let stalls = StallWatch.shared.log.lines
+            if !stalls.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        Text("Slow moments").role(.heading).accessibilityAddTraits(.isHeader)
+                        Text("When Völund could not answer a finger at once, and on which page.").role(.small, .textQuiet)
+                    }
+                    ForEach(stalls.prefix(8)) { line in
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            Text(line.place).role(.bodyStrong)
+                            Text(line.words).role(.small, .textQuiet)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .accessibilityIdentifier("stalls")
+            }
             if !diary.notes.isEmpty {
                 Card {
                     Text("The figure").role(.heading).accessibilityAddTraits(.isHeader)
@@ -67,7 +84,7 @@ struct WorkshopView: View {
             frames.start()
             diary = FigureDiaryFile.read()
         }
-        .task { voice = await Voice.name(model.state?.settings.coach ?? .man, model.engine?.library) }
+        .task { voice = await Voice.name(model.voice, model.engine?.library) }
         .onDisappear { frames.stop() }
         .onChange(of: phase) { if phase != .active { frames.pause() } }
     }

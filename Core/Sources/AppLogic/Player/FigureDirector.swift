@@ -45,10 +45,13 @@ public struct FigureDirector: Sendable {
     private var scene: Scene?
     private struct Look: Hashable {
         var exerciseID: String
-        var view: Motion.View
+        /// Degrees round the figure, as if its left side never worked. Nil while the user walks round it.
+        var angle: Double?
     }
 
     private var framings: [Look: Framing] = [:]
+    /// The exercise it is doing, worked out as far as it has gone.
+    private var track: (exerciseID: String, tempo: Tempo, poses: MotionTrack)?
     /// The way into the scene it is in, and the tools it had before.
     private var crossing: Crossing?
     private var fromProps: [Prop] = []
@@ -60,7 +63,10 @@ public struct FigureDirector: Sendable {
     private var breath = 0.0
     private var heat: [Muscle: Double] = [:]
     private var afterglow: [Muscle: Double]?
-    private var angle = Glide(Motion.View.side.angle)
+    private var turntable = Turntable(Motion.View.side.angle)
+    /// The user walks round it with a finger. The next exercise begins from its best side again.
+    private var isFree = false
+    private var wasTurned = false
     private var centre = (x: Glide(0), y: Glide(0.9), z: Glide(0))
     private var size = (width: Glide(1), height: Glide(1))
 
@@ -78,19 +84,18 @@ public struct FigureDirector: Sendable {
         let new = Scene(exerciseID: run.isFinished ? "" : item.exerciseID, isMirrored: !run.isFinished && step.side == .left, part: FigureDirector.part(of: run))
         breath += seconds
 
-        var target = stance(new, run)
+        let target = target(new, run)
         // A walk goes on for as long as it lasts; the ground runs back under it.
         if new == scene { ground += target.path - path }
         path = target.path
-        target = target.onTheSpot
-
-        let goal = target.solved()
+        let goal = target.onTheSpot
 
         let isFirst = scene == nil
         if new != scene {
             crossing = shown.map { Crossing(from: $0, to: goal) }
             fromProps = shown?.props ?? []
             onItsWay = 0
+            if scene?.exerciseID != new.exerciseID || scene?.isMirrored != new.isMirrored { isFree = false }
             scene = new
         }
         onItsWay += seconds
@@ -113,9 +118,11 @@ public struct FigureDirector: Sendable {
 
         // The camera glides after it.
         let best = run.isFinished ? .front : motion?.view ?? .side
-        let view = isTurned ? best.other : best
-        angle.go(to: view.angle * (new.isMirrored ? -1 : 1), seconds, isFirst)
-        let framing = framing(Look(exerciseID: new.exerciseID, view: view), tempo: item.tempo)
+        if isTurned != wasTurned { (isFree, wasTurned) = (false, isTurned) }
+        let view = (isTurned ? best.other : best).angle
+        if !isFree { turntable.turn(to: view * (new.isMirrored ? -1 : 1)) }
+        turntable.go(seconds, isFirst)
+        let framing = framing(Look(exerciseID: new.exerciseID, angle: isFree ? nil : view), tempo: item.tempo)
         let middle = new.isMirrored ? framing.centre.mirrored : framing.centre
         centre.x.go(to: middle.x, seconds, isFirst)
         centre.y.go(to: middle.y, seconds, isFirst)
@@ -125,15 +132,25 @@ public struct FigureDirector: Sendable {
         warm(run, seconds, isFirst)
 
         return FigureShot(
-            pose: pose, fists: run.isFinished ? Both(false) : fists(motion, new.isMirrored), props: props, ground: ground, heat: heat, angle: angle.value,
+            pose: pose, fists: run.isFinished ? Both(false) : fists(motion, new.isMirrored), props: props, ground: ground, heat: heat, angle: turntable.angle,
             centre: Vec(centre.x.value, centre.y.value, centre.z.value), width: size.width.value, height: size.height.value)
     }
 
     /// Whether the figure stands beside the number. It depends on the exercise alone, so nothing moves between a set and its rest,
     /// or when the figure is turned.
     public mutating func isUpright(in run: SessionRun) -> Bool {
-        framing(Look(exerciseID: run.item.exerciseID, view: Motions[run.item.exerciseID]?.view ?? .side), tempo: run.item.tempo).isUpright
+        framing(Look(exerciseID: run.item.exerciseID, angle: (Motions[run.item.exerciseID]?.view ?? .side).angle), tempo: run.item.tempo).isUpright
     }
+
+    // MARK: Walking round it
+
+    /// The finger moved so many points across the figure.
+    public mutating func drag(by points: Double) {
+        isFree = true
+        turntable.drag(by: points)
+    }
+
+    public mutating func letGo(_ points: Double) { turntable.letGo(points) }
 
     // MARK: What it does
 
@@ -153,13 +170,14 @@ public struct FigureDirector: Sendable {
         return (room / rhythm).rounded(.down) * rhythm
     }
 
-    private func stance(_ scene: Scene, _ run: SessionRun) -> Stance {
+    private mutating func target(_ scene: Scene, _ run: SessionRun) -> Pose {
         let calm = sin(breath * 2 * .pi / 4.2)
-        guard scene.part != .isDone else { return Stance.standing.breathing(calm) }
-        let seconds = scene.part == .waits ? 0 : run.elapsed
-        guard var stance = Motions.stance(scene.exerciseID, tempo: run.item.tempo, at: seconds) else { return Stance.standing.breathing(calm) }
-        if scene.part == .waits { stance = stance.breathing(calm) }
-        return scene.isMirrored ? stance.mirrored : stance
+        let (id, tempo) = (run.item.exerciseID, run.item.tempo)
+        guard scene.part != .isDone, let start = Motions.stance(id, tempo: tempo, at: 0) else { return Stance.standing.breathing(calm).solved() }
+        guard scene.part != .waits else { return (scene.isMirrored ? start.breathing(calm).mirrored : start.breathing(calm)).solved() }
+        if track?.exerciseID != id || track?.tempo != tempo { track = MotionTrack(id, tempo: tempo).map { (id, tempo, $0) } }
+        let pose = track?.poses.pose(at: run.elapsed) ?? start.solved()
+        return scene.isMirrored ? pose.mirrored : pose
     }
 
     private func fists(_ motion: Motion?, _ isMirrored: Bool) -> Both<Bool> {
@@ -169,7 +187,7 @@ public struct FigureDirector: Sendable {
 
     private mutating func framing(_ look: Look, tempo: Tempo) -> Framing {
         if let known = framings[look] { return known }
-        let made = Framing(look.exerciseID, tempo: tempo, angle: look.view.angle)
+        let made = look.angle.map { Framing(look.exerciseID, tempo: tempo, angle: $0) } ?? Framing(allRound: look.exerciseID, tempo: tempo)
         framings[look] = made
         return made
     }
@@ -234,4 +252,29 @@ struct Glide: Sendable {
         value = goal + (away + rise) * left
         speed = (speed - Glide.pull * rise) * left
     }
+}
+
+/// The figure turns with the finger, and a little further when it lets go.
+struct Turntable: Sendable {
+    /// A finger that crosses the figure's height once, turns it by about half.
+    static let degreesPerPoint = 0.45
+
+    /// Degrees round the figure. It keeps counting past a full turn, so it never spins back.
+    private(set) var goal: Double
+    private var glide: Glide
+    var angle: Double { glide.value }
+
+    init(_ angle: Double) { (goal, glide) = (angle, Glide(angle)) }
+
+    /// The skin under the finger goes where the finger goes.
+    mutating func drag(by points: Double) { self = Turntable(angle - points * Turntable.degreesPerPoint) }
+
+    mutating func letGo(_ points: Double) { goal = angle - min(200, max(-200, points)) * Turntable.degreesPerPoint }
+
+    /// By the shorter way round.
+    mutating func turn(to angle: Double) { goal += (angle - goal).remainder(dividingBy: 360) }
+
+    mutating func stop() { goal = angle }
+
+    mutating func go(_ seconds: Double, _ atOnce: Bool = false) { glide.go(to: goal, seconds, atOnce) }
 }

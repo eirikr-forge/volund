@@ -9,6 +9,8 @@ struct PlayerView: View {
     @Environment(AppModel.self) private var model
     let player: SessionPlayer
     @State private var isSwapping = false
+    /// How far across the finger was at its last word.
+    @State private var dragged: CGFloat?
 
     var body: some View {
         let face = player.face
@@ -50,14 +52,19 @@ struct PlayerView: View {
         #endif
     }
 
-    /// Where the figure is. A tap turns it, a swipe skips.
+    /// Where the figure is. A tap shows its other side, a finger that moves across walks round it.
     private var touchable: some View {
         Color.clear
             .contentShape(.rect)
             .onTapGesture { player.turn() }
             .gesture(
-                DragGesture(minimumDistance: 40).onEnded { drag in
-                    if drag.translation.width < -70, abs(drag.translation.width) > abs(drag.translation.height) * 2 { player.skip() }
+                DragGesture(minimumDistance: 10).onChanged { drag in
+                    player.drag(by: drag.translation.width - (dragged ?? 0))
+                    dragged = drag.translation.width
+                }
+                .onEnded { drag in
+                    dragged = nil
+                    player.letGo(drag.predictedEndTranslation.width - drag.translation.width)
                 }
             )
     }
@@ -279,9 +286,7 @@ private struct UndoButton: View {
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, Spacing.large)
                 .frame(minHeight: 56)
-                .background(ColorToken.raised.color, in: .capsule)
-                .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
-                .contentShape(.capsule)
+                .quietCapsule()
         }
         .buttonStyle(PressedStyle())
         .padding(.horizontal, Spacing.regular)
@@ -340,14 +345,12 @@ private struct PlayerButtons: View {
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
-            if stop == nil, maySwap { round("arrow.triangle.2.circlepath", "Swap exercise", swap) }
+            if stop == nil, maySwap { EdgedButton(symbol: "arrow.triangle.2.circlepath", name: "Swap exercise", action: swap) }
             Button(action: pause) {
                 Group { if let stop { Text(stop).role(.farTitle).lineLimit(1).minimumScaleFactor(0.6) } else { Image(systemName: "pause.fill").font(.system(size: 28, weight: .bold)) } }
                     .foregroundStyle(ColorToken.text.color)
                     .frame(maxWidth: .infinity, minHeight: 72)
-                    .background(ColorToken.raised.color, in: .capsule)
-                    .overlay { Capsule().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
-                    .contentShape(.capsule)
+                    .quietCapsule()
             }
             .buttonStyle(PressedStyle())
             .accessibilityLabel(stop ?? "Pause")
@@ -368,26 +371,12 @@ private struct PlayerButtons: View {
                 .accessibilityLabel("20 seconds more rest")
                 .transition(.opacity)
             }
-            if stop == nil { round("forward.end.fill", isWork ? "Skip this set" : "Skip rest", skip) }
+            if stop == nil { EdgedButton(symbol: "forward.end.fill", name: isWork ? "Skip this set" : "Skip rest", action: skip) }
         }
         .padding(.horizontal, Spacing.regular)
         .padding(.top, Spacing.regular)
         .padding(.bottom, Spacing.small)
         .background(ColorToken.ground.color.opacity(0.92).ignoresSafeArea())
-    }
-
-    private func round(_ symbol: String, _ name: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(ColorToken.actionText.color)
-                .frame(width: 64, height: 64)
-                .background(ColorToken.surface.color, in: .circle)
-                .overlay { Circle().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
-                .contentShape(.circle)
-        }
-        .buttonStyle(PressedStyle())
-        .accessibilityLabel(name)
     }
 }
 

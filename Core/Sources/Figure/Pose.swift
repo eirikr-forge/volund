@@ -19,8 +19,8 @@ public struct Anchor: Hashable, Sendable {
     public var point: Vec
 
     static func heel(_ side: Side) -> Anchor { Anchor(part: .foot(side), point: Vec(0, -Body.ankleHeight, Body.heel)) }
-    static func ball(_ side: Side) -> Anchor { Anchor(part: .foot(side), point: Vec(0, -Body.ankleHeight, Body.ball)) }
-    static func toes(_ side: Side) -> Anchor { Anchor(part: .toes(side), point: Vec(0, 0, Body.toeTip - Body.ball)) }
+    static func ball(_ side: Side) -> Anchor { Anchor(part: .toes(side), point: Vec(0, -Body.toeJoint, 0)) }
+    static func toes(_ side: Side) -> Anchor { Anchor(part: .toes(side), point: Vec(0, -Body.toeJoint, Body.toeTip - Body.ball)) }
     static func knee(_ side: Side) -> Anchor { Anchor(part: .shank(side), point: .zero) }
     static func palm(_ side: Side) -> Anchor { Anchor(part: .hand(side), point: Vec(0, -0.05, 0)) }
     static func elbow(_ side: Side) -> Anchor { Anchor(part: .forearm(side), point: .zero) }
@@ -42,7 +42,7 @@ public struct Pose: Sendable {
     public private(set) var path: Vec
     public private(set) var load: Vec?
     /// As in the stance: what the surface of the body shows and no joint.
-    public private(set) var breath: Double
+    public internal(set) var breath: Double
     public private(set) var ease: Both<Double>
 
     public subscript(part: Part) -> Frame { frames[part.index] }
@@ -118,6 +118,55 @@ public struct Pose: Sendable {
         miss = 0
     }
 
+    // MARK: Between several poses
+
+    /// The pose between some that are close to each other in time. The trunk takes the turns between theirs; every hand and foot goes to
+    /// the place between theirs, and the elbows and knees follow. `way` moves one of them as a whole.
+    init(_ near: [(pose: Pose, share: Double, way: Vec)]) {
+        let all = near
+        func sum(_ get: (Pose) -> Vec) -> Vec { all.reduce(Vec.zero) { $0 + get($1.pose) * $1.share } }
+        func sum(_ get: (Pose) -> Double) -> Double { all.reduce(0.0) { $0 + get($1.pose) * $1.share } }
+        func turn(_ get: (Pose) -> Rotation) -> Rotation { .between(all.map { (get($0.pose), $0.share) }) }
+        let way = all.reduce(Vec.zero) { $0 + $1.way * $1.share }
+
+        self = all.max { $0.share < $1.share }!.pose
+        miss = 0
+        planted = planted.filter { anchor in all.allSatisfy { $0.pose.planted.contains(anchor) } }
+        breath = sum(\.breath)
+        ease = Both(sum(\.ease.left), sum(\.ease.right))
+        path = sum(\.path) + way
+        if all.allSatisfy({ $0.pose.load != nil }) { load = sum { $0.load ?? .zero } + way }
+        for index in props.indices where all.allSatisfy({ $0.pose.props.count == props.count }) {
+            guard var prop = Prop.between(all.map { ($0.pose.props[index], $0.share) }) else { continue }
+            prop.frame.place += way
+            props[index] = prop
+        }
+
+        frames[Part.pelvis.index] = Frame(sum { $0[.pelvis].place } + way, turn { $0[.pelvis].rotation })
+        for part in [Part.waist, .chest, .neck, .head] {
+            let below = self[part.parent!]
+            frames[part.index] = Frame(below(sum { $0.hang(of: part) }), below.rotation * turn { $0.turn(of: part) })
+        }
+        for side in Side.allCases {
+            let toes = turn { $0.turn(of: .toes(side)) }
+            // The knee is ahead of the leg and the elbow behind the arm.
+            let knee = sum { $0[.thigh(side)].rotation.z + $0[.shank(side)].rotation.z }
+            solveLeg(Leg(ankle: sum { $0[.foot(side)].place } + way, foot: turn { $0[.foot(side)].rotation }, knee: .towards(knee)), side, pelvis: self[.pelvis])
+            frames[Part.toes(side).index].rotation = self[.foot(side)].rotation * toes
+            let elbow = sum { $0[.upperArm(side)].rotation.z + $0[.forearm(side)].rotation.z }
+            let girdle = sum { $0.hang(of: .upperArm(side)) } - Vec(Body.shoulderHalf * side.sign, Body.shoulderUp, 0)
+            solveArm(Arm(wrist: sum { $0[.hand(side)].place } + way, hand: turn { $0[.hand(side)].rotation }, elbow: -elbow, girdle: girdle), side, chest: self[.chest])
+        }
+    }
+
+    /// A walk on the spot: the ground moves under the figure by `path` instead.
+    public var onTheSpot: Pose {
+        guard path != .zero else { return self }
+        var still = moved(by: -path)
+        still.path = .zero
+        return still
+    }
+
     // MARK: The trunk
 
     static func trunkFrames(_ stance: Stance) -> (pelvis: Frame, waist: Frame, chest: Frame, neck: Frame, head: Frame) {
@@ -159,7 +208,7 @@ public struct Pose: Sendable {
         frames[Part.shank(side).index] = Frame(knee, Rotation(y: knee - ankle, z: hinge.cross(knee - ankle)))
         let foot = Frame(ankle, leg.foot)
         frames[Part.foot(side).index] = foot
-        frames[Part.toes(side).index] = Frame(foot(Vec(0, -Body.ankleHeight, Body.ball)), leg.foot * Rotation(-leg.toes, about: .left))
+        frames[Part.toes(side).index] = Frame(foot(Vec(0, Body.toeJoint - Body.ankleHeight, Body.ball)), leg.foot * Rotation(-leg.toes, about: .left))
     }
 
     /// The knee can only move on a circle round the line from hip to ankle. This finds the place on it that lies in the upright

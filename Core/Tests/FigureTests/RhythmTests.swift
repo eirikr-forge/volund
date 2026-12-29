@@ -12,7 +12,7 @@ import Testing
             #expect(abs(rhythm.seconds - exercise.tempo.secondsPerRep) < 1e-9, "\(exercise.id)")
             if exercise.defaultDose.unit != .seconds {
                 #expect(rhythm.countAt > 0 && rhythm.countAt <= rhythm.seconds, "\(exercise.id)")
-                #expect(!rhythm.isHold, "\(exercise.id)")
+                #expect(!rhythm.parts.isEmpty, "\(exercise.id)")
             }
             for (a, b) in zip(rhythm.parts, rhythm.parts.dropFirst()) { #expect(abs(a.end - b.start) < 1e-9) }
         }

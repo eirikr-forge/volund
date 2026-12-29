@@ -3,7 +3,7 @@ import XCTest
 
 /// The figure stands there every time a session begins, whatever happened before. Each session is begun as a person does it: from
 /// the home screen, with the question about pain, and Start.
-final class FigureTests: XCTestCase {
+final class FigureTests: Walk {
     private enum Way: Equatable, CustomStringConvertible {
         /// Start is pressed as soon as it can be.
         case quick
@@ -185,10 +185,7 @@ final class FigureTests: XCTestCase {
     /// lines are far darker, and neither the number nor a word reaches this place.
     @MainActor private func look(_ app: XCUIApplication, _ name: String, least: Int = 270) throws -> Int {
         let picture = app.screenshot()
-        let attachment = XCTAttachment(screenshot: picture)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        keep(picture, as: name)
         let whole = try XCTUnwrap(picture.image.cgImage)
         let (width, height) = (Double(whole.width), Double(whole.height))
         let part = try XCTUnwrap(whole.cropping(to: CGRect(x: width * 0.48, y: height * 0.34, width: width * 0.42, height: height * 0.30)))
@@ -204,35 +201,6 @@ final class FigureTests: XCTestCase {
         var light = 0
         for at in stride(from: 0, to: bytes.count, by: 4) where Int(bytes[at]) + Int(bytes[at + 1]) + Int(bytes[at + 2]) > least { light += 1 }
         return light * 1_000 / (part.width * part.height)
-    }
-
-    // MARK: The way there
-
-    /// A hurt ankle, one dumbbell, and every day kept as it is offered.
-    @MainActor private func answerTheSetup(in app: XCUIApplication) {
-        for name in ["Begin", "I have read this", "Bounce", "Continue", "Some training", "Continue", "Left ankle", "Rebuild", "Save"] { press(name, in: app) }
-        Thread.sleep(forTimeInterval: 1.5)
-        press("Continue", in: app)
-        XCTAssertTrue(app.buttons["Monday"].waitForExistence(timeout: 10))
-        press("Continue", in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["Remind me"].firstMatch.waitForExistence(timeout: 10))
-        press("Continue", in: app)
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
-        for name in ["Two dumbbells", "Continue", "Later", "Begin training"] { press(name, in: app) }
-        XCTAssertTrue(app.buttons["train"].waitForExistence(timeout: 20), "the setup does not end")
-    }
-
-    @MainActor private func answerNoPain(in app: XCUIApplication) {
-        let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-    }
-
-    @MainActor private func press(_ name: String, in app: XCUIApplication) {
-        let button = app.buttons[name].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(name) is missing")
-        button.tap()
     }
 }
 

@@ -139,7 +139,7 @@ extension Motions {
         } },
         "split-squat-heel-elevated": Motion(.side) { split($0, bottom: 0.47, front: 0.29, lean: 3, heel: 13) },
         "split-squat-full": Motion(.side) { split($0, top: 0.74, bottom: 0.375, start: -0.29, front: 0.19, back: -0.86, lean: 17, rises: (42, 71)) },
-        "dumbbell-split-squat": Motion(.side, fists: Both(true)) { split($0) { stance, _ in stance.holdAtChest() } },
+        "dumbbell-split-squat": Motion(.side) { split($0) { stance, _ in stance.holdAtChest() } },
         "reverse-lunge": Motion(.side, free: false) { reverseLunge($0) },
         "step-up-low": Motion(.angled) { stepUp($0) },
         "heel-elevated-step-up": Motion(.angled) { heelTap($0) },

@@ -6,7 +6,7 @@ public struct Framing: Hashable, Sendable {
     /// The eye stands this many times as far away as the picture is large, so the figure looks the same in every exercise.
     public static let distance = 5.2
     /// Empty room round the figure, as a share of its size.
-    static let margin = 0.035
+    static let margin = 0.042
 
     public var centre: Vec
     /// Half the width and height of what has to be seen, in metres, at the distance of the centre.
@@ -20,16 +20,47 @@ public struct Framing: Hashable, Sendable {
 
     /// - Parameter angle: degrees round the figure: 0 from its front, 90 from its left.
     public init(_ exerciseID: String, tempo: Tempo, angle: Double) {
+        self.init(Framing.points(exerciseID, tempo: tempo), angle: angle, least: Framing.least(exerciseID))
+    }
+
+    /// One picture for every side, for someone who walks round the figure: it keeps its size while it turns.
+    public init(allRound exerciseID: String, tempo: Tempo) {
+        let points = Framing.points(exerciseID, tempo: tempo)
+        var (low, high) = (points.first ?? .zero, points.first ?? .zero)
+        for point in points {
+            low = Vec(min(low.x, point.x), min(low.y, point.y), min(low.z, point.z))
+            high = Vec(max(high.x, point.x), max(high.y, point.y), max(high.z, point.z))
+        }
+        let centre = (low + high) / 2
+        let half = (high.y - low.y) / 2
+        var widest = 0.0
+        for point in points {
+            let x = point.x - centre.x
+            let z = point.z - centre.z
+            widest = max(widest, x * x + z * z)
+        }
+        let radius = widest.squareRoot()
+        // The eye looks down a little, and what is nearer to it looks larger.
+        let lens = Lens(angle: 0)
+        let away = Framing.distance * max(radius, half)
+        let near = away / (away - radius)
+        let grow = max(1 + Framing.margin, Framing.least(exerciseID) / max(radius, half))
+        self.centre = centre
+        width = radius * away / (away * away - radius * radius).squareRoot() * grow
+        height = (half * lens.above.y + radius * lens.toEye.y) * near * grow
+    }
+
+    private static func least(_ exerciseID: String) -> Double { Motions[exerciseID]?.focus == nil ? 0.5 : 0.3 }
+
+    /// Everything the exercise needs room for, from the first rep to the last.
+    private static func points(_ exerciseID: String, tempo: Tempo) -> [Vec] {
         let motion = Motions[exerciseID]
         let loop = Motions.loopSeconds(exerciseID, tempo: tempo)
-        var points: [Vec] = []
         // Often enough to catch the arms of a jump at their highest.
         let count = motion == nil ? 1 : max(24, Int(loop / 0.07))
-        for index in 0..<count {
-            let stance = Motions.stance(exerciseID, tempo: tempo, at: Double(index) / Double(count) * loop) ?? .standing
-            points += Framing.points(of: stance.solved(), focus: motion?.focus)
+        return (0..<count).flatMap { index in
+            points(of: (Motions.stance(exerciseID, tempo: tempo, at: Double(index) / Double(count) * loop) ?? .standing).solved(), focus: motion?.focus)
         }
-        self.init(points, angle: angle, least: motion?.focus == nil ? 0.5 : 0.3)
     }
 
     private init(_ points: [Vec], angle: Double, least: Double) {
@@ -39,8 +70,12 @@ public struct Framing: Hashable, Sendable {
         // the eye goes only half of the way: a long body seen from its head would send it to and fro.
         var reach = Double.infinity
         for _ in 0..<24 {
-            let seen = points.map { lens.see($0, centre: centre, reach: reach) }
-            guard let left = seen.map(\.x).min(), let right = seen.map(\.x).max(), let low = seen.map(\.y).min(), let high = seen.map(\.y).max() else { break }
+            var (left, right, low, high) = (Double.infinity, -Double.infinity, Double.infinity, -Double.infinity)
+            for point in points {
+                let seen = lens.see(point, centre: centre, reach: reach)
+                (left, right, low, high) = (min(left, seen.x), max(right, seen.x), min(low, seen.y), max(high, seen.y))
+            }
+            guard left <= right else { break }
             // In short steps: Apple's compiler gives up on one long line of vectors.
             let across: Double = (left + right) / 2
             let upward: Double = (low + high) / 2
@@ -49,6 +84,7 @@ public struct Framing: Hashable, Sendable {
             width = (right - left) / 2
             height = (high - low) / 2
             let now = max(width, height)
+            if abs(reach - now) < 1e-5 { break }
             reach = reach.isFinite ? (reach + now) / 2 : now
         }
         let grow = max(1 + Framing.margin, least / max(width, height))
@@ -102,7 +138,7 @@ public struct Framing: Hashable, Sendable {
             }
             return ways.map { (way: SIMD3<Float>) -> Vec in
                 let far = points.max { ($0 * way).sum() < ($1 * way).sum() } ?? .zero
-                return Vec(far + way * 0.008)
+                return Vec(far + way * 0.012)
             }
         }
     }()

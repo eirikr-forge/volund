@@ -2,6 +2,16 @@ import AppLogic
 import Observation
 import QuartzCore
 
+extension CADisplayLink {
+    /// Calls once for every picture the screen shows, as often as the iPhone can.
+    static func running(_ target: Any, _ tick: Selector) -> CADisplayLink {
+        let link = CADisplayLink(target: target, selector: tick)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        return link
+    }
+}
+
 /// Feeds the frame monitor from the screen's own clock.
 @MainActor @Observable
 final class FrameWatch: NSObject {
@@ -16,10 +26,7 @@ final class FrameWatch: NSObject {
     func start() {
         guard link == nil else { return }
         counting = FrameMonitor()
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
-        link.add(to: .main, forMode: .common)
-        self.link = link
+        link = .running(self, #selector(tick))
     }
 
     func stop() {

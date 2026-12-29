@@ -114,7 +114,8 @@ enum Render {
                 let sheen = (mirror + (SIMD3(repeating: 1) - mirror) * edge) * Float(narrow * hidden * .pi)
                 sum += (base * (1 - metal) + sheen) * lamp.light * Float(toLamp / .pi) * (index == 0 ? 0.15 + 0.85 * sunny(p) : 1)
             }
-            let edge = Float(pow(1 - facing, 5)) * (1 - rough)
+            // What bends away from the eye, as in a crease, has no bright edge.
+            let edge = Float(pow(1 - facing, 5) * min(1, max(0, 1 + normal.dot(toEye) * 5))) * (1 - rough)
             sum += mirrored(normal * (2 * normal.dot(toEye)) - toEye) * (mirror + SIMD3(repeating: edge)) * 0.9 + mirrored(normal) * base * (1 - metal) * 0.45
             return sum
         }
@@ -132,7 +133,8 @@ enum Render {
                     let v = ((r.x - fx) * (p.y - fy) - (r.y - fy) * (p.x - fx)) / area
                     let w = 1 - u - v
                     guard u >= 0, v >= 0, w >= 0 else { continue }
-                    let z = u * p.z + v * q.z + w * r.z
+                    // How far it is does not change evenly over the picture. On a long bar that would put the hand on the wrong side of it.
+                    let z = 1 / (u / p.z + v / q.z + w / r.z)
                     let index = y * side + x
                     guard z < depth[index] else { continue }
                     depth[index] = z
@@ -143,7 +145,7 @@ enum Render {
                     if let spots {
                         let all = Float(ku + kv + kw)
                         let spot = (spots.0 * Float(ku) + spots.1 * Float(kv) + spots.2 * Float(kw)) / all
-                        colors[index] = shade(paint.surface(spot), normal, place, metal: 0, rough: rough, isFloor: false) + paint.light(spot)
+                        colors[index] = shade(paint.surface(spot), normal, place, metal: 0, rough: paint.rough(spot), isFloor: false) + paint.light(spot)
                     } else {
                         colors[index] = shade(ca * u + cb * v + cc * w, normal, place, metal: metal, rough: rough, isFloor: isFloor)
                     }
@@ -166,7 +168,7 @@ enum Render {
             let normals = shape.normals.map { frame.rotation(Vec($0)) }
             for face in 0..<piece.corners.count / 3 {
                 let (a, b, c) = (Int(piece.corners[face * 3]), Int(piece.corners[face * 3 + 1]), Int(piece.corners[face * 3 + 2]))
-                body.append { triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], .zero, .zero, .zero, rough: Float(FigureSkin.rough(piece.zones[a])), spots: (piece.spots[a], piece.spots[b], piece.spots[c])) }
+                body.append { triangle(points[a], points[b], points[c], normals[a], normals[b], normals[c], .zero, .zero, .zero, spots: (piece.spots[a], piece.spots[b], piece.spots[c])) }
                 cast(points[a], points[b], points[c])
             }
         }
@@ -180,7 +182,7 @@ enum Render {
                 quad(Vec(a, 0, b), Vec(a, 0, b + 0.25), Vec(a + 0.25, 0, b + 0.25), Vec(a + 0.25, 0, b), base)
             }
         }
-        for prop in pose.props {
+        for prop in pose.props where !(isBare && prop.shape == .wall) {
             for (mesh, stuff) in PropMesh.all(prop) {
                 let base = StageColor.of(stuff).color(in: theme).linear
                 let points = mesh.points.map { prop.frame(Vec($0)) }
@@ -220,7 +222,7 @@ enum Render {
             for angle in angles {
                 let framing = Framing(id, tempo: exercise.tempo, angle: angle)
                 let pictures = together(count) { index in
-                    let pose = Motions.stance(id, tempo: exercise.tempo, at: Double(index) / rate)!.solved()
+                    let pose = Motions.pose(id, tempo: exercise.tempo, at: Double(index) / rate)!
                     return draw(
                         pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach, paint: Paint(exercise, done: 1))
                 }
@@ -295,6 +297,38 @@ enum Render {
         exit(0)
     }
 
+    /// The figure without a room: four numbers for each spot, the last one how solid it is. And beside it, in `-cloth`, how much light each
+    /// spot has from the shirt, and below that from the shorts, for `Dye`. Light adds up: what is missing in black clothes is theirs.
+    private static func cutOut(_ file: String, _ size: Int, _ draw: (Kit?) -> Picture) {
+        // With `KIT` or `DAY` it is only to be looked at.
+        let isShown = ProcessInfo.processInfo.environment["KIT"] != nil || ProcessInfo.processInfo.environment["DAY"] != nil
+        let picture = draw(isShown ? nil : .drawn)
+        let ground = ColorToken.ground.color(.dark, in: theme).linear
+        func code(_ light: Float) -> UInt8 { UInt8(max(0, min(255, pow(max(0, light), 1 / 2.2) * 255))) }
+        func write(_ name: String, _ kind: String, _ height: Int, _ body: Data) {
+            let head = "P7\nWIDTH \(size)\nHEIGHT \(height)\nDEPTH \(kind == "GRAYSCALE" ? 1 : 4)\nMAXVAL 255\nTUPLTYPE \(kind)\nENDHDR\n"
+            do { try (Data(head.utf8) + body).write(to: URL(fileURLWithPath: name + ".pam")) } catch { fail("\(error)") }
+        }
+        var data = Data()
+        for (pixel, cover) in zip(picture.pixels, picture.cover) {
+            // The dark of the room is taken out of the edge again.
+            let own = cover > 0 ? (pixel - ground * (1 - cover)) / cover : .zero
+            data.append(contentsOf: [code(own.x), code(own.y), code(own.z), UInt8(min(255, cover * 255))])
+        }
+        write(file, "RGB_ALPHA", size, data)
+        guard !isShown else { return }
+        var cloth = Data()
+        let (kit, black) = (Kit.drawn, RGB(0))
+        for (bare, color) in [(Kit(name: "", shirt: black, shorts: kit.shorts), kit.shirt), (Kit(name: "", shirt: kit.shirt, shorts: black), kit.shorts)] {
+            let without = draw(bare)
+            for (index, cover) in picture.cover.enumerated() {
+                let gone = cover > 0 ? (picture.pixels[index] - without.pixels[index]) / (color.linear * cover) : .zero
+                cloth.append(code((gone.x + gone.y + gone.z) / 3 / Dye.most))
+            }
+        }
+        write(file + "-cloth", "GRAYSCALE", size * 2, cloth)
+    }
+
     /// portraits folder: every skin as it stands, for the cards in the setup. Four numbers for each spot, the last one how solid it is.
     static func portraits(_ words: [String]) -> Never {
         guard let folder = words.first, let hold = try? Engine.bundled().library["suitcase-hold"] else { fail("Give a folder.") }
@@ -303,16 +337,28 @@ enum Render {
         stance.breath = 0.4
         let pose = stance.solved()
         for skin in FigureSkin.allCases {
-            let picture = draw(pose, fists: Both(false), size: size, angle: 24, centre: Vec(0, 0.935, 0), reach: 0.985, paint: Paint(hold, done: 0.9, skin: skin), isBare: true)
-            var data = Data("P7\nWIDTH \(size)\nHEIGHT \(size)\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".utf8)
-            let ground = ColorToken.ground.color(.dark, in: theme).linear
-            for (pixel, cover) in zip(picture.pixels, picture.cover) {
-                // The dark of the room is taken out of the edge again.
-                let own = cover > 0 ? (pixel - ground * (1 - cover)) / cover : .zero
-                for value in [own.x, own.y, own.z] { data.append(UInt8(max(0, min(255, pow(max(0, value), 1 / 2.2) * 255)))) }
-                data.append(UInt8(cover * 255))
+            cutOut(folder + "/\(skin.rawValue)", size) { kit in
+                draw(pose, fists: Both(false), size: size, angle: 24, centre: Vec(0, 0.935, 0), reach: 0.985, paint: Paint(hold, done: 0.9, skin: skin, kit: kit), isBare: true)
             }
-            do { try data.write(to: URL(fileURLWithPath: folder + "/\(skin.rawValue).pam")) } catch { fail("\(error)") }
+        }
+        exit(0)
+    }
+
+    /// posters list folder [size]: the figure alone in the middle of an exercise, for the pictures the pages are made of. The list has
+    /// `id@angle@moment` with commas between; the moment is a share of one round, from 0 to 1. With `-` for the angle it is seen as in
+    /// the app, but turned a little, so an arm or a leg comes towards the eye.
+    static func posters(_ words: [String]) -> Never {
+        guard words.count >= 2, let library = try? Engine.bundled().library else { fail("Give the list and a folder.") }
+        let size = words.count > 2 ? Int(words[2]) ?? 700 : 700
+        let wanted = words[0].split(separator: ",").map { $0.split(separator: "@").map(String.init) }
+        for one in wanted {
+            guard one.count == 3, let exercise = library[one[0]], let motion = Motions[one[0]], let angle = Double(one[1]) ?? (one[1] == "-" ? min(62, max(22, motion.view.angle)) : nil), let moment = Double(one[2]) else { fail("\(one) is not an exercise, an angle and a moment.") }
+            let time = moment * Motions.loopSeconds(exercise.id, tempo: exercise.tempo)
+            guard let pose = Motions.stance(exercise.id, tempo: exercise.tempo, at: time)?.solved() else { fail("\(one[0]) has no pose.") }
+            let framing = Framing(exercise.id, tempo: exercise.tempo, angle: angle)
+            cutOut(words[1] + "/\(one[0])_\(one[1])_\(one[2])", size) { kit in
+                draw(pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach, paint: Paint(exercise, done: 1, kit: kit), isBare: true)
+            }
         }
         exit(0)
     }
@@ -363,8 +409,9 @@ enum Render {
         let still = pose(0)
         time("one pose", 2_000) { _ = pose($0) }
         for build in Skin.Build.allCases { time("the skin of the \(build)", 300) { _ in _ = Skin.shapes(of: build, in: still, fists: Both(false)) } }
+        time("one that fits every side", 20) { _ in _ = Framing(allRound: "squat", tempo: squat.tempo) }
         time("the frame of the camera", 20) { _ in _ = Framing("squat", tempo: squat.tempo, angle: 40) }
-        time("one coat of paint", 20) { _ in _ = FigurePaint.sheet(.man, MuscleEffort(squat, done: 1), in: .midnight) }
+        time("one coat of paint", 20) { _ in _ = FigurePaint.sheet(.man, MuscleEffort(squat, done: 1), in: .drawn) }
         exit(0)
     }
 
@@ -376,16 +423,20 @@ enum Render {
 
         let skin: FigureSkin
         private let sheet: FigurePaint.Sheet
+        private let finish: [UInt8]
 
-        init(_ exercise: Exercise, done: Double, skin: FigureSkin? = nil) {
+        init(_ exercise: Exercise, done: Double, skin: FigureSkin? = nil, kit: Kit? = nil) {
             let skin = skin ?? FigureSkin(rawValue: Paint.words["SKIN"] ?? "") ?? .standard
             let effort = Paint.words["ALL"] == nil ? MuscleEffort(exercise, done: Paint.done ?? done, trained: Paint.words["TRAINED"] == nil ? [:] : Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, 1) })) : MuscleEffort(levels: Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, Paint.done ?? 1) }))
-            self.init(effort, skin: skin)
+            self.init(effort, skin: skin, kit: kit)
         }
 
-        init(_ effort: MuscleEffort, skin: FigureSkin) {
+        init(_ effort: MuscleEffort, skin: FigureSkin, kit: Kit? = nil) {
+            // `KIT=0` to `KIT=6` is one of the wardrobe, and `DAY` the one of that day.
+            let own = Paint.words["KIT"].flatMap(Int.init).map { Wardrobe.kits(for: skin)[$0] } ?? Wardrobe.kit(for: skin, in: Render.theme, on: Paint.words["DAY"].flatMap(Int.init) ?? 0)
             self.skin = skin
-            sheet = FigurePaint.sheet(skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: Render.theme)
+            finish = FigurePaint.finish(skin)
+            sheet = FigurePaint.sheet(skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: kit ?? own)
         }
 
         private static let light = (0...255).map { Float(RGB.decoded(Double($0) / 255)) }
@@ -404,6 +455,72 @@ enum Render {
 
         func surface(_ spot: SIMD2<Float>) -> SIMD3<Float> { read(sheet.surface, spot) }
         func light(_ spot: SIMD2<Float>) -> SIMD3<Float> { read(sheet.light, spot) }
+        func rough(_ spot: SIMD2<Float>) -> Float {
+            let place = spot * Float(sheet.size)
+            return Float(finish[min(sheet.size - 1, max(0, Int(place.y))) * sheet.size + min(sheet.size - 1, max(0, Int(place.x)))]) / 255
+        }
+    }
+
+    /// ways: where the far piece of every joint points in all the exercises, as the near one sees it, the right side mirrored.
+    static func ways() -> Never {
+        func joints(_ side: Side) -> [(name: String, near: Part, far: Part)] {
+            [("shoulder", .chest, .upperArm(side)), ("elbow", .upperArm(side), .forearm(side)), ("hip", .pelvis, .thigh(side)), ("knee", .thigh(side), .shank(side)), ("ankle", .shank(side), .foot(side))]
+        }
+        for exercise in try! Engine.bundled().library.exercises where Motions.knows(exercise.id) {
+            for index in 0..<24 {
+                let pose = Motions.pose(exercise.id, tempo: exercise.tempo, at: Double(index) / 24 * Motions.loopSeconds(exercise.id, tempo: exercise.tempo))!
+                for side in Side.allCases {
+                    for joint in joints(side) {
+                        let way = pose[joint.near].rotation.inverse(pose[joint.far].rotation(-.up))
+                        print(exercise.id, joint.name, way.x * (side == .left ? 1 : -1), way.y, way.z)
+                    }
+                }
+            }
+        }
+        exit(0)
+    }
+
+    /// smooth: of every exercise how far its joints go, and where a piece changes its speed the most, in metres and radians a second twice.
+    static func smooth() -> Never {
+        for exercise in try! Engine.bundled().library.exercises where Motions.knows(exercise.id) {
+            let loop = Motions.loopSeconds(exercise.id, tempo: exercise.tempo), step = 1.0 / 120
+            let count = Int(loop / step)
+            var track = MotionTrack(exercise.id, tempo: exercise.tempo)!
+            // As it is written, or as the app plays it.
+            let isRaw = ProcessInfo.processInfo.environment["RAW"] != nil
+            let poses = (0...count + 1).map { isRaw ? Motions.stance(exercise.id, tempo: exercise.tempo, at: loop + Double($0) * step)!.solved() : track.pose(at: loop + Double($0) * step) }
+            var worst = (size: 0.0, part: "", time: 0.0), turned = worst
+            for index in 1...count {
+                for part in Part.all {
+                    let (a, b, c) = (poses[index - 1], poses[index], poses[index + 1])
+                    let change = ((c[part].place - c.path) - (b[part].place - b.path) * 2 + (a[part].place - a.path)).length / (step * step)
+                    if change > worst.size { worst = (change, "\(part)", Double(index) * step) }
+                    let (one, two) = (b[part].rotation * a[part].rotation.inverse, c[part].rotation * b[part].rotation.inverse)
+                    let bent = one.angle(to: two) * .pi / 180 / (step * step)
+                    if bent > turned.size { turned = (bent, "\(part)", Double(index) * step) }
+                }
+            }
+            func reach(_ get: (JointAngles) -> Double) -> String {
+                let all = poses.flatMap { pose in Side.allCases.map { get(pose.angles($0)) } }
+                return "\(Int(all.min()!.rounded()))..\(Int(all.max()!.rounded()))"
+            }
+            func say(_ one: (size: Double, part: String, time: Double)) -> String { "\(Int(one.size)) \(one.part) @\((one.time * 100).rounded() / 100)" }
+            print([exercise.id, "loop \((loop * 10).rounded() / 10)", say(worst), say(turned), "knee \(reach(\.knee))", "ankle \(reach(\.ankle))", "hip \(reach(\.hipFlexion))", "elbow \(reach(\.elbow))", "shoulder \(reach(\.shoulder))"].joined(separator: " | "))
+        }
+        exit(0)
+    }
+
+    /// `CLOSE=shoulders`, `hips`, `knee`, `foot`, `elbow`, `hand`: only that part of the body.
+    private static func close(_ pose: Pose) -> (centre: Vec, reach: Double)? {
+        switch ProcessInfo.processInfo.environment["CLOSE"] {
+        case "shoulders": (pose[.chest](Vec(0, 0.2, 0)), 0.42)
+        case "hips": (pose[.pelvis](.zero), 0.36)
+        case "knee": (pose[.shank(.left)].place, 0.28)
+        case "foot": (pose[.foot(.left)](Vec(0, -0.03, 0.05)), 0.20)
+        case "elbow": (pose[.forearm(.left)].place, 0.24)
+        case "hand": (pose[.hand(.left)](Vec(0, -0.07, 0)), 0.17)
+        default: nil
+        }
     }
 
     /// Moments of one rep side by side: the top row from the side, the bottom row from the front.
@@ -412,15 +529,15 @@ enum Render {
         let loop = Motions.loopSeconds(exercise.id, tempo: exercise.tempo)
         let rep = Rhythm(exercise).seconds > 0 ? Rhythm(exercise).seconds : loop
         let times = times ?? (0..<moments).map { Double($0) / Double(moments) * rep }
-        let poses = times.compactMap { Motions.stance(exercise.id, tempo: exercise.tempo, at: $0)?.solved() }
+        let poses = times.compactMap { Motions.pose(exercise.id, tempo: exercise.tempo, at: $0) }
         let paints = times.indices.map { Paint(exercise, done: times.count < 2 ? 1 : Double($0) / Double(times.count - 1)) }
         var sheet = Picture(size * times.count, size * angles.count, .zero)
         for (row, angle) in angles.enumerated() {
             let framing = Framing(exercise.id, tempo: exercise.tempo, angle: angle)
             for (column, pose) in poses.enumerated() {
                 let picture = draw(
-                    pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach,
-                    paint: paints[column])
+                    pose, fists: motion.fists, size: size, angle: angle, centre: close(pose)?.centre ?? framing.centre + pose.path,
+                    reach: close(pose)?.reach ?? framing.reach, paint: paints[column])
                 sheet.paste(picture, x: column * size, y: row * size)
             }
         }

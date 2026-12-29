@@ -150,7 +150,7 @@ jobs:
           # then nothing else on that iPhone can be tested. The app itself does nothing at that moment.
           figure="ScreenTests/testHome ScreenTests/testStart ScreenTests/testWork ScreenTests/testWide ScreenTests/testRest ScreenTests/testEffort ScreenTests/testNext ScreenTests/testInterval
             ScreenTests/testHeld ScreenTests/testSwap ScreenTests/testFinish ScreenTests/testStretch ScreenTests/testStretchAndFinish ScreenTests/testThemes ScreenTests/testDebug ScreenTests/testVoices ScreenTests/testSkins
-            ScreenTests/testChoosingASkin ScreenTests/testFigureToTouch ScreenTests/testTouchingAMuscle SetupTests FigureTests
+            ScreenTests/testChoosingASkin ScreenTests/testFigureToTouch ScreenTests/testTouchingAMuscle ScreenTests/testBody ScreenTests/testEveryRoom SetupTests FigureTests
             ScreenTests/testStartOfAChosenWorkout ScreenTests/testRopeRace ScreenTests/testCountingJumps
             WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises WaysTests/testARopeRace"
           # The app as it is released, installed anew. Nothing in it listens to a test switch.
@@ -191,12 +191,15 @@ jobs:
               restored
               released ;;
             probe)
-              # An Intel Mac cannot draw the figure, so it stops where a session begins.
-              ways="WaysTests/testAChosenWorkoutStartsInFourTaps WaysTests/testAnOwnWorkoutOfSixExercises"
-              [ "${{ inputs.mac }}" != macos-26-intel ] || ways=""
-              # The home screen comes first, because an audit of it that never ends would break those after it.
-              tests light 9 ScreenTests/testHome ScreenTests/testInjurySheet ScreenTests/testKnownInjury ScreenTests/testLevel ScreenTests/testMorning \
-                ScreenTests/testNotice ScreenTests/testReminder ScreenTests/testRope ScreenTests/testTestSheet $ways
+              if [ "${{ inputs.share }}" = 1 ]; then
+                tests dark 9 ScreenTests/testEveryRoom ScreenTests/testHome ScreenTests/testBody ScreenTests/testTouchingAMuscle ScreenTests/testCalm \
+                  ScreenTests/testProgress ScreenTests/testWays ScreenTests/testStretches ScreenTests/testHomeAfterTheSession
+                tests light 9 ScreenTests/testProgress
+              else
+                tests light 9 $(named SetupTests WaysTests) ScreenTests/testLayingOutTheWeek ScreenTests/testMovingASession ScreenTests/testMovingUp \
+                  ScreenTests/testCalmVerse ScreenTests/testHomeWithAWeek ScreenTests/testOneMuscle ScreenTests/testStretchAndFinish ScreenTests/testTechnicalDetails
+                restored
+              fi
               ;;
           esac
           echo "Findings that were let through, with the reason:"

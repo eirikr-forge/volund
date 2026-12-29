@@ -5,6 +5,7 @@ import SwiftUI
 /// How far the user has come: the days, the way of each injury, the monthly tests, and what is still locked.
 struct ProgressScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var test: BaselineTest?
     @State private var showsLocks = false
     /// The joint a clinician's yes is being given for.
@@ -46,9 +47,15 @@ struct ProgressScreen: View {
 
     private func overview(_ page: ProgressPage) -> some View {
         let open = page.paths.first(where: \.isOpen)
-        return StepScreen(label: "Völund", title: "Progress") {
+        return RoomPage(title: "Progress") {
             if let news { NoteCard(symbol: "arrow.up.circle.fill", tint: .actionText, title: "One phase up", text: news) }
-            StreakCard(page: page)
+            StreakNumber(streak: page.streak)
+            if let open { MainButton(title: "Move up to \(open.next.title)") { moveUp(open) } }
+            if page.streak.total > 0 { TwelveWeeks(page: page) }
+            if let climb = page.climb { ClimbCard(climb: climb) }
+            if let bests = model.history(now: .now)?.bests.prefix(2), !bests.isEmpty {
+                EvenGrid(items: Array(bests), columns: typeSize > .xLarge ? 1 : 2, spacing: Spacing.medium) { BestCard(best: $0) }
+            }
             ForEach(page.paths) { path in PathCard(path: path, take: { test = $0 }, clear: { clear(path, $0) }) }
             if let readiness = page.readiness {
                 Card {
@@ -76,12 +83,11 @@ struct ProgressScreen: View {
                     symbol: "lock.fill", title: page.lockedCount == 1 ? "1 locked exercise" : "\(page.lockedCount) locked exercises",
                     detail: "See what opens each of them") { showsLocks = true }
             }
-        } footer: {
-            if let open {
-                MainButton(title: "Move up to \(open.next.title)") { moveUp(open) }
-                QuietButton(title: "Done") { model.show(.home) }
-            } else {
-                MainButton(title: "Done") { model.show(.home) }
+        } ground: {
+            // Gold is the colour of the story, and this is the page that tells it.
+            ZStack {
+                ColorToken.ground.color
+                RadialGradient(colors: [ColorToken.gold.color.opacity(0.2), .clear], center: UnitPoint(x: 0.85, y: 0), startRadius: 0, endRadius: 420)
             }
         }
     }
@@ -97,55 +103,141 @@ struct ProgressScreen: View {
     }
 }
 
-/// The streak, and the last four weeks as four rows of bearings.
-private struct StreakCard: View {
+/// The one number that says it all, and what it means.
+private struct StreakNumber: View {
+    let streak: StreakWords
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let words = streak.comeback ?? streak.detail
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            if let count = streak.count {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .center, spacing: Spacing.regular))
+                layout {
+                    Text("\(count)").font(TypeRole.giant.font).lineLimit(1).minimumScaleFactor(0.5)
+                        // Liquid metal in the dark. On a light ground it would be too pale to read.
+                        .foregroundStyle(LinearGradient(colors: scheme == .dark ? [ColorToken.gold.color, ColorToken.effort.color] : [ColorToken.gold.color, ColorToken.gold.color], startPoint: .top, endPoint: .bottom))
+                        .dynamicTypeSize(...DynamicTypeSize.large)
+                        .padding(.vertical, -Spacing.large)
+                    Text(streak.unit).role(.statement)
+                }
+            } else {
+                Text(streak.title).role(.title)
+            }
+            Text(words).role(.body, .textQuiet)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(streak.title)
+        .accessibilityValue(words)
+        .accessibilityAddTraits([.isHeader, .isStaticText])
+    }
+}
+
+/// Twelve weeks as a stack of ingots: a column for each week, Monday at the top. A trained day is gold, and today burns until it is.
+private struct TwelveWeeks: View {
     let page: ProgressPage
 
     var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(page.streak.title).role(.title).accessibilityAddTraits(.isHeader)
-                Text(page.streak.comeback ?? page.streak.detail).role(.body, .textQuiet)
-            }
-            if page.streak.total > 0 {
-                VStack(spacing: Spacing.small) {
-                    // A row of its own: in one lazy grid the letters and the first seven days would share their identities, and one of them stays empty.
-                    if !typeSize.isAccessibilitySize {
-                        HStack(spacing: Spacing.small) {
-                            ForEach(page.days.prefix(7)) { Text(String($0.day.weekday.title.prefix(1))).role(.small, .textQuiet).frame(maxWidth: .infinity) }
-                        }
-                    }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 7), spacing: Spacing.small) {
-                        ForEach(page.days) { DayBearing(day: $0) }
-                    }
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            Text("TWELVE WEEKS IN THE FORGE").role(.label, .actionText).accessibilityHidden(true)
+            grid
+            Text("\(page.streak.total == 1 ? "1 day" : "\(page.streak.total) days") trained in all, and the longest streak is \(page.streak.longest).").role(.small, .textQuiet)
+        }
+        .padding(Spacing.regular)
+        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your days")
+        .accessibilityValue("\(page.daysInWords). \(page.streak.total) in all, and the longest streak is \(page.streak.longest).")
+    }
+
+    private var grid: some View {
+        // Taken before the drawing starts: it may happen on another thread, where the theme cannot be asked.
+        let (empty, ahead, today) = (ColorToken.raised.color, ColorToken.line.color, ColorToken.actionText.color)
+        let gold = Gradient(colors: [ColorToken.gold.color, ColorToken.effort.color])
+        let days = page.days
+        return Canvas { @Sendable context, size in
+            let (gap, columns) = (5.0, days.count / 7)
+            let (width, height) = ((Double(size.width) - gap * Double(columns - 1)) / Double(columns), (Double(size.height) - gap * 6) / 7)
+            for (index, day) in days.enumerated() {
+                let place = CGRect(x: Double(index / 7) * (width + gap), y: Double(index % 7) * (height + gap), width: width, height: height)
+                let shape = RoundedRectangle(cornerRadius: 4).path(in: place)
+                if day.isTrained {
+                    context.fill(shape, with: .linearGradient(gold, startPoint: place.origin, endPoint: CGPoint(x: place.maxX, y: place.maxY)))
+                } else if day.isAhead {
+                    context.stroke(shape, with: .color(ahead), lineWidth: 1)
+                } else {
+                    context.fill(shape, with: .color(empty))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Your days")
-                .accessibilityValue(page.daysInWords)
-                Text("\(page.streak.total == 1 ? "1 day" : "\(page.streak.total) days") trained in all, and the longest streak is \(page.streak.longest).").role(.small, .textQuiet)
+                if day.isToday { context.stroke(shape, with: .color(today), lineWidth: 2) }
             }
+        }
+        .frame(height: 122)
+    }
+}
+
+/// The test that has grown most, as a line that climbs.
+private struct ClimbCard: View {
+    let climb: ProgressPage.Climb
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            Text(climb.title.uppercased()).role(.label, .actionText)
+            line.frame(height: 96)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
+                Text(climb.first).role(.small, .textQuiet)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.small) }
+                Text(climb.last).role(.bodyStrong)
+            }
+        }
+        .padding(Spacing.regular)
+        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(climb.title)
+        .accessibilityValue("\(climb.first), \(climb.last)")
+        .accessibilityIdentifier("climb")
+    }
+
+    private var line: some View {
+        let (amber, end) = (ColorToken.effort.color, ColorToken.gold.color)
+        // From the lowest to the highest, so the way up is seen.
+        let heights = climb.points.map(\.y)
+        let (low, high) = (heights.min() ?? 0, heights.max() ?? 1)
+        let places = climb.points.map { (x: $0.x, y: high > low ? ($0.y - low) / (high - low) : 0.5) }
+        return Canvas { @Sendable context, size in
+            let (width, height) = (Double(size.width) - 12, Double(size.height) - 20)
+            let points = places.map { CGPoint(x: 4 + $0.x * width, y: 8 + (1 - $0.y) * height) }
+            guard let first = points.first, let last = points.last else { return }
+            var area = Path()
+            area.addLines([CGPoint(x: first.x, y: size.height)] + points + [CGPoint(x: last.x, y: size.height)])
+            area.closeSubpath()
+            context.fill(area, with: .linearGradient(Gradient(colors: [amber.opacity(0.45), amber.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            var way = Path()
+            way.addLines(points)
+            context.stroke(way, with: .color(amber), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+            context.fill(Path(ellipseIn: CGRect(x: last.x - 6, y: last.y - 6, width: 12, height: 12)), with: .color(end))
         }
     }
 }
 
-/// One day: a trained one is a finished bearing with a mark, every other one plain steel.
-private struct DayBearing: View {
-    let day: ProgressPage.Day
+private struct BestCard: View {
+    let best: HistoryPage.Best
 
     var body: some View {
-        ZStack {
-            if day.isTrained {
-                Circle().fill(ColorToken.effort.color)
-                Circle().strokeBorder(ColorToken.onEffort.color, lineWidth: 1.5)
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(ColorToken.onEffort.color)
-            } else {
-                Circle().strokeBorder((day.isToday ? ColorToken.actionText : day.isAhead ? .line : .edge).color, lineWidth: day.isToday ? 2.5 : 1.5)
-                if !day.isAhead, !day.isToday { Circle().fill(ColorToken.edge.color).scaleEffect(0.22) }
-            }
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            Text(best.title.uppercased()).role(.label, .actionText)
+            Text(best.value).role(.tile)
+            Text(best.day).role(.small, .textQuiet)
         }
-        .frame(width: 26, height: 26)
-        .frame(maxWidth: .infinity)
+        .padding(Spacing.regular)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(best.title)
+        .accessibilityValue("\(best.value), \(best.day)")
     }
 }
 

@@ -263,7 +263,7 @@ enum DoorCheck {
         let stored = record
         let request = Fixture.request(.short, checkIn: Fixture.checkIn(regions, 0))
         let check = Fixture.engine.check(workout, for: record, request: request)
-        #expect(check.canBeSaved && check.needsWarmUp && check.swaps.map(\.from) == ["pogo-hops"] && check.swaps.map(\.to) == ["snap-down"])
+        #expect(check.problems.isEmpty && check.needsWarmUp && check.swaps.map(\.from) == ["pogo-hops"] && check.swaps.map(\.to) == ["snap-down"])
         #expect(check.swaps[0].reason.text == "Swapped: landing load too high for your left ankle this phase")
 
         let made = try #require(Fixture.engine.makeSession(for: record, own: workout, request: request).made)
@@ -282,7 +282,6 @@ enum DoorCheck {
         func problems(_ name: String, _ entries: [OwnWorkout.Entry]) -> Int {
             let check = Fixture.engine.check(
                 OwnWorkout(name: name, entries: entries), for: Fixture.record(), request: Fixture.request(.short, checkIn: CheckIn(painByRegion: [:])))
-            #expect(check.canBeSaved == check.problems.isEmpty)
             return check.problems.count
         }
         func squat(_ sets: Int, _ amount: Int, _ unit: Dose.Unit = .reps) -> OwnWorkout.Entry {

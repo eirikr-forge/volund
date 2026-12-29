@@ -26,8 +26,7 @@ public enum FigureSkin: String, CaseIterable, Codable, Sendable {
         case .white, .iris, .pupil: 0.12
         case .skin, .lips: 0.52
         case .hair: 0.85
-        case .shoe, .sole: 0.6
-        case .shirt, .shorts, .sock: 0.92
+        case .shirt, .shorts: 0.92
         }
     }
 }

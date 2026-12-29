@@ -20,6 +20,8 @@ public struct HomeToday: Hashable, Sendable {
         /// The exercises that carry it.
         public let main: [String]
         public let tools: [Equipment]
+        /// It has jumps or the rope in it. The figure is barefoot, and so may the user be, but not for these.
+        public let wantsShoes: Bool
         /// Why it is gentler than usual, after pain or an unpleasant session. Nil when it is not.
         public let gentler: String?
         /// Every exercise, for the page behind the card.
@@ -33,14 +35,15 @@ public struct HomeToday: Hashable, Sendable {
             size = "\(session.length.minutes) min · " + (count == 1 ? "1 exercise" : "\(count) exercises")
             main = SessionStart.highlights(of: session, library: engine.library)
             tools = SessionStart.tools(for: session, library: engine.library)
+            wantsShoes = session.items.contains { engine.library[$0.exerciseID]?.hasLandings == true }
             gentler = made.advice?.text ?? made.notes.first { $0.kind == .adaptation || $0.kind == .feeling }?.text
             outline = SessionOutline(made, engine: engine)
         }
 
-        /// "Have ready: dumbbell and band."
+        /// "Have ready: rope, band and shoes for the jumps."
         public var toolWords: String {
-            guard !tools.isEmpty else { return "No equipment needed." }
-            let names = tools.map { $0.title.lowercased() }
+            let names = tools.map { $0.title.lowercased() } + (wantsShoes ? ["shoes for the jumps"] : [])
+            guard !names.isEmpty else { return "No equipment needed." }
             return "Have ready: " + (names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]) + "."
         }
     }
@@ -65,7 +68,9 @@ public struct HomeToday: Hashable, Sendable {
     public let journey: String?
     /// This week, Monday to Sunday.
     public let week: [Weekday: BladeState]
-    private let today: Weekday
+    let today: Weekday
+    /// After a gap: what stays, and the easy way back. Nil when there was no gap, and on a day without training.
+    public let wayBack: String?
     public var sessionsThisWeek: Int { week.values.filter { $0 == .done }.count }
 
     public init(record: TrainingRecord, now: Date, timeZone: TimeZone, engine: Engine) {
@@ -96,6 +101,8 @@ public struct HomeToday: Hashable, Sendable {
         let isLate = record.profile.rhythm?.isLate((clock.hour ?? 0) * 60 + (clock.minute ?? 0)) == true
         offersCalm = [.rest, .gentle, .eased].contains(week[today.weekday]) || week[today.weekday] == .done && isLate
         previewLabel = isOpen ? nil : wait.map { $0 == 1 ? "Next, tomorrow" : "Next, on \((today + $0).weekday.title)" }
+        let back = isOpen ? HomeToday.wayBack(engine.streak(for: record, today: today), today: today) : nil
+        wayBack = back
         switch week[today.weekday] {
         case .done:
             headline = "Today’s work is done"
@@ -103,7 +110,7 @@ public struct HomeToday: Hashable, Sendable {
             action = "Do one more session"
         case .today:
             headline = preview?.title ?? "Training day"
-            detail = HomeToday.wayBack(engine.streak(for: record, today: today), today: today) ?? "Short on time? Seven minutes already count."
+            detail = back ?? "Short on time? Seven minutes already count."
             action = "Start today’s session"
         case .gentle:
             headline = "Gentle day"
@@ -120,7 +127,6 @@ public struct HomeToday: Hashable, Sendable {
         }
     }
 
-    /// After a gap: what stays, and the easy way back. Nil when there was no gap.
     private static func wayBack(_ streak: StreakStatus, today: LocalDay) -> String? {
         guard streak.current == 0, streak.total > 0 else { return nil }
         let words = StreakWords(streak, today: today)
@@ -158,39 +164,118 @@ public struct HomeToday: Hashable, Sendable {
 
 /// What a session is for, in a few plain words.
 public enum SessionFocus {
+    /// The parts of a session, each in the words of three places: in a list, on a poster, and in a sentence.
+    public enum Part: Hashable, Sendable {
+        case ropeTest, rope, speed, landings, jumps, legs, upper, middle, strength, stamina
+
+        var words: String {
+            switch self {
+            case .ropeTest: "A rope test"
+            case .rope: "Rope"
+            case .speed: "Speed"
+            case .landings: "Soft landings"
+            case .jumps: "Jumps"
+            case .legs: "Strong legs"
+            case .upper: "A strong upper body"
+            case .middle: "A strong middle"
+            case .strength: "Strength"
+            case .stamina: "Stamina"
+            }
+        }
+
+        /// So short that it can stand as large as the screen allows.
+        public var poster: String {
+            switch self {
+            case .ropeTest: "Rope test"
+            case .speed: "Quick feet"
+            case .upper: "Upper body"
+            case .middle: "Strong core"
+            default: words
+            }
+        }
+
+        /// Its names from the forge, which take turns, for the large words of Today. The sentence below them says it plainly. Two words at
+        /// most, and none longer than eight letters.
+        public var names: [String] {
+            switch self {
+            case .ropeTest: ["Race yourself"]
+            case .rope: ["Skylark", "Air light"]
+            case .speed: ["Burst", "Hot coals", "Quick fire"]
+            case .landings: ["Cat feet", "Feather fall", "Soft steel"]
+            case .jumps: ["Take flight", "Spring steel", "Skyward"]
+            case .legs: ["Pillars", "Iron roots", "Bedrock"]
+            case .upper: ["Wings", "Flex", "Hammer arm"]
+            case .middle: ["The keel", "Iron core"]
+            case .strength: ["Forged", "Full steel"]
+            case .stamina: ["Bellows", "Long burn", "Second wind"]
+            }
+        }
+
+        public func name(on day: Int) -> String { names[(day % names.count + names.count) % names.count] }
+
+        /// When it is all there is today.
+        var alone: String {
+            switch self {
+            case .ropeTest: "Count your jumps, and race your own best."
+            case .rope: "Skipping, light and steady."
+            case .speed: "Quick feet that stay close to the floor."
+            case .landings: "Come down quietly, and stay in control."
+            case .jumps: "Up high, and softly down again."
+            case .legs: "Slow and strong, from the hips to the feet."
+            case .upper: "Push and pull, for chest, shoulders and back."
+            case .middle: "A strong middle holds everything together."
+            case .strength: "Strength for the whole body."
+            case .stamina: "Short rounds for the heart and the lungs."
+            }
+        }
+    }
+
     public static func words(for session: Session, library: ExerciseLibrary) -> String {
-        func items(_ kinds: Set<Block.Kind>) -> [WorkItem] { session.blocks.filter { kinds.contains($0.kind) }.flatMap(\.items) }
-        if session.blocks.contains(where: { $0.kind == .ropeTest }) { return "A rope test" }
-        var parts: [String] = []
-        let spring = items([.spring])
-        if !spring.isEmpty { parts.append(springs(spring, library)) }
-        if let strength = strength(items([.core, .accessory, .program, .own]), library) { parts.append(strength) }
-        if session.blocks.contains(where: { $0.interval != nil }) { parts.append("Stamina") }
+        let parts = parts(of: session, library: library)
         guard let first = parts.first else { return "Easy movement" }
-        if parts == ["Strength"] { return "Strength for the whole body" }
-        return ([first] + parts.dropFirst().map { $0.prefix(1).lowercased() + $0.dropFirst() }).joined(separator: " and ")
+        if parts == [.strength] { return "Strength for the whole body" }
+        return ([first.words] + parts.dropFirst().map { lowered($0.words) }).joined(separator: " and ")
+    }
+
+    /// "Soft landings first, then strong legs and stamina."
+    public static func sentence(_ parts: [Part]) -> String {
+        guard let first = parts.first else { return "Easy movement, and the day still counts." }
+        guard parts.count > 1 else { return first.alone }
+        return "\(first == .speed ? first.poster : first.words) first, then \(parts.dropFirst().map { lowered($0.words) }.joined(separator: " and "))."
+    }
+
+    private static func lowered(_ words: String) -> String { words.prefix(1).lowercased() + words.dropFirst() }
+
+    public static func parts(of session: Session, library: ExerciseLibrary) -> [Part] {
+        func items(_ kinds: Set<Block.Kind>) -> [WorkItem] { session.blocks.filter { kinds.contains($0.kind) }.flatMap(\.items) }
+        if session.blocks.contains(where: { $0.kind == .ropeTest }) { return [.ropeTest] }
+        let spring = items([.spring])
+        return [
+            spring.isEmpty ? nil : springs(spring, library), strength(items([.core, .accessory, .program, .own]), library),
+            session.blocks.contains { $0.interval != nil } ? .stamina : nil,
+        ].compactMap { $0 }
     }
 
     /// Quick work by how hard it lands. It is called jumps only when the feet leave the floor.
-    static func springs(_ items: [WorkItem], _ library: ExerciseLibrary) -> String {
-        if items.allSatisfy({ $0.track == .rope }) { return "Rope" }
+    static func springs(_ items: [WorkItem], _ library: ExerciseLibrary) -> Part {
+        if items.allSatisfy({ $0.track == .rope }) { return .rope }
         return switch items.compactMap({ library[$0.exerciseID]?.loads[.impact] }).max() ?? 0 {
-        case 0: "Speed"
-        case 1: "Soft landings"
-        default: "Jumps"
+        case 0: .speed
+        case 1: .landings
+        default: .jumps
         }
     }
 
     /// Where most of the sets go. Nil without strength work.
-    private static func strength(_ items: [WorkItem], _ library: ExerciseLibrary) -> String? {
+    private static func strength(_ items: [WorkItem], _ library: ExerciseLibrary) -> Part? {
         var sets: [BodyArea: Int] = [:]
         for item in items { if let area = library[item.exerciseID]?.muscles.primary.first?.area { sets[area, default: 0] += item.dose.sets } }
         let all = Double(sets.values.reduce(0, +))
         guard all > 0 else { return nil }
         func share(_ area: BodyArea) -> Double { Double(sets[area] ?? 0) / all }
-        if share(.lower) >= 0.6 { return "Strong legs" }
-        if share(.upper) >= 0.6 { return "A strong upper body" }
-        if share(.core) >= 0.6 { return "A strong middle" }
-        return "Strength"
+        if share(.lower) >= 0.6 { return .legs }
+        if share(.upper) >= 0.6 { return .upper }
+        if share(.core) >= 0.6 { return .middle }
+        return .strength
     }
 }

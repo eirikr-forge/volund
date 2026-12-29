@@ -1,7 +1,7 @@
 import XCTest
 
 /// The promises of Stage 4B, counted and timed on the real screens.
-final class WaysTests: XCTestCase {
+final class WaysTests: Walk {
     private static let folder = URL(fileURLWithPath: "/tmp/volund-export", isDirectory: true)
     private var taps = 0
 
@@ -9,7 +9,7 @@ final class WaysTests: XCTestCase {
     @MainActor func testAChosenWorkoutStartsInFourTaps() {
         continueAfterFailure = false
         let app = open(["-screen", "home"])
-        press("More ways to train", in: app)
+        press("Train", in: app)
         press("ready-Legs", in: app)
         answerNoPain(in: app)
         press("Start", in: app)
@@ -22,9 +22,9 @@ final class WaysTests: XCTestCase {
     @MainActor func testAnOwnWorkoutOfSixExercises() {
         continueAfterFailure = false
         let app = open(["-screen", "home"])
-        XCTAssertTrue(app.buttons["More ways to train"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Train"].firstMatch.waitForExistence(timeout: 20))
         let began = Date.now
-        press("More ways to train", in: app)
+        press("Train", in: app)
         press("Build a workout", in: app)
         XCTAssertTrue(app.buttons["picked"].firstMatch.waitForExistence(timeout: 10), "the exercises do not open by themselves")
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'"))
@@ -56,7 +56,7 @@ final class WaysTests: XCTestCase {
         XCTAssertTrue(app.buttons["Save and start"].waitForExistence(timeout: 10))
         press("Delete this workout", in: app)
         confirm("Delete", in: app)
-        XCTAssertTrue(app.staticTexts["More ways to train"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Save and start"].waitForNonExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Change Before work"].exists)
     }
 
@@ -100,7 +100,7 @@ final class WaysTests: XCTestCase {
         press("Bring it back", in: app)
         let news = NSPredicate(format: "label CONTAINS '\(sessions) sessions'")
         XCTAssertTrue(app.descendants(matching: .any).matching(news).firstMatch.waitForExistence(timeout: 20), "the training is not back")
-        press("More ways to train", in: app)
+        press("Train", in: app)
         XCTAssertTrue(app.buttons["Change Before work"].firstMatch.waitForExistence(timeout: 10), "the own workout is not back")
     }
 
@@ -142,29 +142,29 @@ final class WaysTests: XCTestCase {
         return app
     }
 
-    @MainActor private func answerNoPain(in app: XCUIApplication) {
-        let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+    @MainActor override func answerNoPain(in app: XCUIApplication) {
+        super.answerNoPain(in: app)
         taps += 1
-        XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
     }
 
     /// Answers the iPhone's own question, which lies over the page.
     @MainActor private func confirm(_ name: String, in app: XCUIApplication) {
-        let button = app.buttons[name].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(name) is missing")
-        button.tap()
+        super.press(name, in: app)
         taps += 1
     }
 
     /// Moves the page only when the button is not in sight. The iPhone's own word on that will not do:
     /// iOS 27 also calls a row pressable that lies wholly behind the foot, where the touch lands on the foot.
-    @MainActor private func press(_ name: String, in app: XCUIApplication) {
+    @MainActor override func press(_ name: String, in app: XCUIApplication) {
         let button = app.buttons[name].firstMatch
         let feet = app.descendants(matching: .any).matching(identifier: "foot")
+        /// Of the buttons at the foot of a page, or of the bar that leads from room to room.
+        func covered() -> CGFloat {
+            if feet.firstMatch.exists { return feet.firstMatch.frame.minY }
+            return app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : .infinity
+        }
         for _ in 0..<10 {
-            if button.waitForExistence(timeout: 3), !feet.firstMatch.exists || button.frame.midY < feet.firstMatch.frame.minY || feet.buttons[name].exists { break }
+            if button.waitForExistence(timeout: 3), button.frame.midY < covered() || feet.buttons[name].exists || app.tabBars.buttons[name].exists { break }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.015, dy: 0.35)))
             Thread.sleep(forTimeInterval: 0.7)
         }
@@ -176,9 +176,6 @@ final class WaysTests: XCTestCase {
 
     @MainActor private func keep(_ app: XCUIApplication, as name: String) {
         // Of the whole screen: asking the app itself can take a minute while a page of the iPhone lies over it.
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = "\(name)-\(ProcessInfo.processInfo.environment["LOOK"] ?? "light")"
-        picture.lifetime = .keepAlways
-        add(picture)
+        keep(XCUIScreen.main.screenshot(), as: "\(name)-\(ProcessInfo.processInfo.environment["LOOK"] ?? "light")")
     }
 }

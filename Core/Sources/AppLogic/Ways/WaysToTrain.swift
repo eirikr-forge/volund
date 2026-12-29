@@ -65,25 +65,28 @@ extension WorkoutChoices {
 
 /// A workout that needs no choosing: a name for a few choices that go well together.
 public struct ReadyWorkout: Hashable, Identifiable, Sendable {
+    /// Its name from the forge: an ember glows without a sound, and spring steel is what bounces.
+    public let name: String
+    /// What it is, in plain words. It always stands with the name.
     public let title: String
     public let choices: WorkoutChoices
     public var id: String { title }
 
     public static let all: [ReadyWorkout] = [
-        ReadyWorkout(title: "Legs", choices: WorkoutChoices(area: .lower, style: .strength, length: .standard)),
-        ReadyWorkout(title: "Upper body", choices: WorkoutChoices(area: .upper, style: .strength, length: .standard)),
-        ReadyWorkout(title: "Core", choices: WorkoutChoices(area: .core, style: .strength, length: .short)),
-        ReadyWorkout(title: "Intervals", choices: WorkoutChoices(style: .intervals, length: .short)),
-        ReadyWorkout(title: "Long and strong", choices: WorkoutChoices(style: .strength, length: .long)),
-        ReadyWorkout(title: "Quiet at home", choices: WorkoutChoices(length: .short, isQuiet: true)),
-        ReadyWorkout(title: "Bounce", choices: WorkoutChoices(style: .bounce, length: .standard)),
-        ReadyWorkout(title: "Rope", choices: WorkoutChoices(style: .rope, length: .standard)),
-        ReadyWorkout(title: "Loosen up", choices: WorkoutChoices(style: .mobility, length: .short)),
-        ReadyWorkout(title: "Seven minutes", choices: WorkoutChoices(length: .minimum)),
+        ReadyWorkout(name: "Pillars", title: "Legs", choices: WorkoutChoices(area: .lower, style: .strength, length: .standard)),
+        ReadyWorkout(name: "Wings", title: "Upper body", choices: WorkoutChoices(area: .upper, style: .strength, length: .standard)),
+        ReadyWorkout(name: "The keel", title: "Core", choices: WorkoutChoices(area: .core, style: .strength, length: .short)),
+        ReadyWorkout(name: "Bellows", title: "Intervals", choices: WorkoutChoices(style: .intervals, length: .short)),
+        ReadyWorkout(name: "Full steel", title: "Long and strong", choices: WorkoutChoices(style: .strength, length: .long)),
+        ReadyWorkout(name: "Ember", title: "Quiet at home", choices: WorkoutChoices(length: .short, isQuiet: true)),
+        ReadyWorkout(name: "Spring steel", title: "Bounce", choices: WorkoutChoices(style: .bounce, length: .standard)),
+        ReadyWorkout(name: "Skylark", title: "Rope", choices: WorkoutChoices(style: .rope, length: .standard)),
+        ReadyWorkout(name: "Molten", title: "Loosen up", choices: WorkoutChoices(style: .mobility, length: .short)),
+        ReadyWorkout(name: "Spark", title: "Seven minutes", choices: WorkoutChoices(length: .minimum)),
     ]
 }
 
-/// The page behind the second door: everything besides today's session, worked out from the record alone.
+/// What Train holds: everything besides today's session, worked out from the record alone.
 public struct WaysToTrain: Hashable, Sendable {
     public struct Ready: Hashable, Identifiable, Sendable {
         public let workout: ReadyWorkout
@@ -96,7 +99,22 @@ public struct WaysToTrain: Hashable, Sendable {
             func warmth(_ face: MuscleMap.Face) -> Double { Set(MuscleMap.patches(face).map(\.muscle)).reduce(0) { $0 + (heat[$1] ?? 0) } }
             return warmth(.back) > warmth(.front) ? .back : .front
         }
+        public let minutes: Int
+        /// The picture it is shown by: an exercise that is in it today.
+        public let poster: Poster
+        public let tools: Set<Equipment>
+        /// No jumps and no rope in it.
+        public let isQuiet: Bool
         public var id: String { workout.id }
+    }
+
+    /// The program that runs, or the invitation to one.
+    public struct Program: Hashable, Sendable {
+        /// "Program · Week 2 of 8"
+        public let label: String
+        public let title: String
+        public let line: String
+        public let poster: Poster
     }
 
     /// What cannot be had as asked today, and why.
@@ -116,8 +134,7 @@ public struct WaysToTrain: Hashable, Sendable {
     public let ready: [Ready]
     public let waiting: [Waiting]
     public let own: [Own]
-    /// The line under "Programs".
-    public let programs: String
+    public let program: Program
     /// The line under "Rope tests". Nil without a rope.
     public let rope: String?
 
@@ -133,8 +150,14 @@ public struct WaysToTrain: Hashable, Sendable {
             if let loosened = made.notes.first(where: { $0.kind == .choice }) {
                 waiting.append(Waiting(title: workout.title, reason: WaysToTrain.why(loosened.text)))
             } else {
+                let ids = Set(made.session.items.map(\.exerciseID))
+                let used = Set(ready.map(\.poster.exerciseID))
                 ready.append(Ready(
-                    workout: workout, size: WaysToTrain.size(of: made.session), heat: MuscleMap.heat(engine.musclesPlanned(in: made.session))))
+                    workout: workout, size: WaysToTrain.size(of: made.session), heat: MuscleMap.heat(engine.musclesPlanned(in: made.session)),
+                    minutes: max(1, Int((made.session.plannedSeconds / 60).rounded())),
+                    poster: Poster(Poster.lead(of: made.session, library: engine.library, area: workout.choices.area, besides: used) ?? "squat", workout.light),
+                    tools: ids.reduce(into: []) { $0.formUnion(engine.library[$1]?.equipment ?? []) },
+                    isQuiet: ids.allSatisfy { (engine.library[$0]?.loads[.impact] ?? 0) == 0 && engine.library[$0]?.equipment.contains(.rope) != true }))
             }
         }
         (self.ready, self.waiting) = (ready, waiting)
@@ -147,9 +170,10 @@ public struct WaysToTrain: Hashable, Sendable {
             }
         }
         if let status = engine.programStatus(for: record, day: day, now: now) {
-            programs = ProgramsPage.line(for: status, engine: engine)
+            let template = engine.programs[status.run.kind]
+            program = Program(label: "Program · \(ProgramsPage.words(for: status))", title: template.title, line: template.promise, poster: status.run.kind.poster)
         } else {
-            programs = "8 to 12 weeks to one goal you can measure"
+            program = Program(label: "Something to work towards", title: "Programs", line: "8 to 12 weeks to one goal you can measure", poster: Poster("dumbbells-overhead-press", .gold))
         }
         if record.profile.equipment.contains(.rope) {
             let open = RopeRun.Kind.allCases.filter {
@@ -174,14 +198,6 @@ public struct WaysToTrain: Hashable, Sendable {
     private static func swapped(_ session: Session) -> String {
         let count = session.items.filter { $0.swap != nil }.count
         return count == 0 ? "" : " · \(count) swapped today"
-    }
-
-    /// Under the second door on the home screen. A program that runs is what matters there.
-    public static func doorLine(record: TrainingRecord, now: Date, timeZone: TimeZone, engine: Engine) -> String {
-        guard let status = engine.programStatus(for: record, day: LocalDay(now, in: timeZone), now: now) else {
-            return "Choose a workout, build your own, or follow a program"
-        }
-        return ProgramsPage.line(for: status, engine: engine)
     }
 }
 

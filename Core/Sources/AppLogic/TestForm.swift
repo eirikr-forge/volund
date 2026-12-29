@@ -31,8 +31,6 @@ public struct TestForm: Hashable, Sendable {
     /// Pain is always asked, so it is never unknown.
     public var isComplete: Bool { test.sides.allSatisfy { values[$0] == nil || pains[$0] != nil } }
 
-    public var hasResult: Bool { !values.isEmpty }
-
     /// More pain than any gate accepts.
     public var hurts: Bool { pains.values.contains { $0 > 2 } }
 }

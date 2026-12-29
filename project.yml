@@ -14,7 +14,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.7"
+    MARKETING_VERSION: "0.8"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     # The app is signed when it is installed, not here.
@@ -30,7 +30,7 @@ targets:
       - App/Assets.xcassets
       - path: App/Fonts
         buildPhase: resources
-      - path: App/Skins
+      - path: App/Posters
         buildPhase: resources
       # Kept as a folder, because both voices use the same names.
       - path: App/Voices

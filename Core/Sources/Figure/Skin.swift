@@ -1,4 +1,5 @@
 import Core
+import Dispatch
 import Foundation
 
 /// The skin of the figure: one closed surface over the whole body, cut into the pieces of `Part` so that each can be watched and built
@@ -10,7 +11,7 @@ public enum Skin {
     public enum Build: String, CaseIterable, Sendable { case man, woman }
 
     /// What a bit of the surface is made of, in the order of `Sculpt/human.py`.
-    public enum Zone: UInt8, CaseIterable, Sendable { case skin, hair, white, iris, pupil, lips, shirt, shorts, sock, shoe, sole }
+    public enum Zone: UInt8, CaseIterable, Sendable { case skin, hair, white, iris, pupil, lips, shirt, shorts }
 
     /// How a hand is: every other piece has only one state.
     public enum Hand: Sendable { case open, closed }
@@ -27,7 +28,10 @@ public enum Skin {
         /// Where on the `SkinMap` each point lies, 0 to 1 from its first corner. The right half shares the left half's place.
         public fileprivate(set) var spots: [SIMD2<Float>] = []
         fileprivate var breath: [Float] = []
+        /// By `Flesh.Joint`: the points round it, and their rows there.
+        fileprivate var settling = Flesh.Joint.allCases.map { _ in Both<[(point: Int, row: Int)]>([]) }
         public fileprivate(set) var zones: [Zone] = []
+        fileprivate var flesh: [Flesh] = []
         /// Three for each triangle.
         public fileprivate(set) var corners: [UInt32] = []
     }
@@ -40,16 +44,14 @@ public enum Skin {
         public init(points: [SIMD3<Float>], normals: [SIMD3<Float>]) { (self.points, self.normals) = (points, normals) }
 
         /// Flesh and cloth lie flat where they rest on the ground. `frame` is where the piece is.
-        fileprivate func resting(_ frame: Frame) -> Shape {
+        fileprivate mutating func rest(_ frame: Frame) {
             let up = SIMD3<Float>(frame.rotation.inverse(.up))
             let height = Float(frame.place.y)
-            var shape = self
             for index in points.indices {
                 let over = (points[index] * up).sum() + height
                 // Not quite flat, so that what was the outside stays the outside.
-                if over < 0 { shape.points[index] -= up * (over * 0.98) }
+                if over < 0 { points[index] -= up * (over * 0.98) }
             }
-            return shape
         }
     }
 
@@ -60,23 +62,39 @@ public enum Skin {
     }
 
     /// The piece as it is in this pose, seen from its own frame: what moves with it as a whole does not show here.
-    public static func shape(_ part: Part, _ hand: Hand = .open, of build: Build = .man, in pose: Pose) -> Shape { shape(piece(part, hand, of: build), part, Rig(pose), pose).resting(pose[part]) }
+    public static func shape(_ part: Part, _ hand: Hand = .open, of build: Build = .man, in pose: Pose) -> Shape {
+        let (piece, rig) = (piece(part, hand, of: build), Rig(pose))
+        var shape = shape(piece, part, rig, rig.mixes(piece.flesh), pose)
+        shape.rest(pose[part])
+        return shape
+    }
 
     /// Every piece at once, which needs the bones only once.
     public static func shapes(of build: Build = .man, in pose: Pose, fists: Both<Bool>) -> [Shape] {
-        zip(Part.all, floating(of: build, in: pose, fists: fists)).map { $1.resting(pose[$0]) }
+        floating(of: build, in: pose, fists: fists, rests: true)
     }
 
     /// The same, as if there were no floor. The tests look here how much has to give way.
-    static func floating(of build: Build = .man, in pose: Pose, fists: Both<Bool>) -> [Shape] {
+    static func floating(of build: Build = .man, in pose: Pose, fists: Both<Bool>, rests: Bool = false) -> [Shape] {
         let rig = Rig(pose)
-        return Part.all.map { part in
-            let isFist = if case .hand(let side) = part { fists[side] } else { false }
-            return shape(piece(part, isFist ? .closed : .open, of: build), part, rig, pose)
+        // The joints are the same for every piece, so they are worked out once.
+        let mixes = rig.mixes(piece(.chest, of: build).flesh)
+        var shapes = Array(repeating: Shape(points: [], normals: []), count: Part.all.count)
+        shapes.withUnsafeMutableBufferPointer { buffer in
+            // Safe, because no two of them write to the same place.
+            nonisolated(unsafe) let shapes = buffer
+            // Every piece for itself, on as many cores as are free: the screen waits for this.
+            DispatchQueue.concurrentPerform(iterations: shapes.count) { index in
+                let part = Part.all[index]
+                let isFist = if case .hand(let side) = part { fists[side] } else { false }
+                shapes[index] = shape(piece(part, isFist ? .closed : .open, of: build), part, rig, mixes, pose)
+                if rests { shapes[index].rest(pose[part]) }
+            }
         }
+        return shapes
     }
 
-    private static func shape(_ piece: Piece, _ part: Part, _ rig: Rig, _ pose: Pose) -> Shape {
+    private static func shape(_ piece: Piece, _ part: Part, _ rig: Rig, _ mixes: [Both<[Float]>], _ pose: Pose) -> Shape {
         let count = piece.points.count
         let frame = pose[part]
         let home = frame.rotation.inverse
@@ -93,6 +111,11 @@ public enum Skin {
         // The ribs widen by a few millimetres: enough to live, too little to wobble.
         let breath = Float(pose.breath) * 0.0045
         var shape = Shape(points: piece.points, normals: piece.normals)
+        for (joint, flesh) in piece.flesh.enumerated() {
+            for side in Side.allCases where !piece.settling[joint][side].isEmpty {
+                flesh.settle(piece.settling[joint][side], mixes[joint][side], mirrored: side == .right, &shape.points, &shape.normals)
+            }
+        }
         x.withUnsafeBufferPointer { x in y.withUnsafeBufferPointer { y in z.withUnsafeBufferPointer { z in w.withUnsafeBufferPointer { w in
             shape.points.withUnsafeMutableBufferPointer { points in shape.normals.withUnsafeMutableBufferPointer { normals in
                 piece.bones.withUnsafeBufferPointer { bones in piece.shares.withUnsafeBufferPointer { shares in piece.breath.withUnsafeBufferPointer { breaths in
@@ -122,25 +145,27 @@ public enum Skin {
     // MARK: Reading
 
     static func file(_ build: Build) -> URL? { Bundle.module.url(forResource: build.rawValue, withExtension: "bin") }
+    static func fleshFile(_ build: Build) -> URL? { Bundle.module.url(forResource: build.rawValue, withExtension: "flesh") }
 
     /// By `Part.index`, then the two closed hands.
     private static let man = load(.man)
     private static let woman = load(.woman)
 
     private static func load(_ build: Build) -> [Piece] {
-        guard let file = file(build), let data = try? Data(contentsOf: file), let read = read(data) else {
+        guard let file = file(build), let data = try? Data(contentsOf: file), let flesh = fleshFile(build).flatMap({ try? Data(contentsOf: $0) }), let read = read(data, flesh) else {
             fatalError("The skin of the figure is missing or broken.")
         }
         return read
     }
 
     /// Nil when the file is not what it should be.
-    static func read(_ data: Data) -> [Piece]? {
+    static func read(_ data: Data, _ flesh: Data) -> [Piece]? {
         let bytes = [UInt8](data)
         guard bytes.count > 16, bytes[0..<4].elementsEqual(Array("VSKN".utf8)) else { return nil }
         func number(_ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 | Int(bytes[at + 2]) << 16 | Int(bytes[at + 3]) << 24 }
         let (version, count, triangles) = (number(4), number(8), number(12))
         guard version == 4, bytes.count == 16 + count * (12 + 6 + 8 + 2 + 4) + triangles * 8 else { return nil }
+        guard let flesh = Flesh.read(flesh, points: count) else { return nil }
         var at = 16
         func places() -> [SIMD3<Float>] {
             defer { at += count * 6 }
@@ -196,6 +221,11 @@ public enum Skin {
             pieces[piece].zones.append(zones[index])
             let number = UInt32(pieces[piece].points.count - 1)
             numbers[piece][key] = number
+            for (joint, one) in flesh.enumerated() {
+                guard let row = one.rows[index] else { continue }
+                pieces[piece].settling[joint][side].append((Int(number), row))
+                pieces[piece].flesh = flesh
+            }
             return number
         }
         for triangle in 0..<triangles {

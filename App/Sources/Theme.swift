@@ -17,6 +17,9 @@ extension Look {
 @MainActor @Observable final class ThemeInUse {
     static let shared = ThemeInUse()
     var theme = Theme.midnight
+    /// The day whose clothes the trainer wears. A session keeps the day it began on.
+    var day = Turn.day(.now, in: .current)
+    func kit(for skin: FigureSkin) -> Kit { Wardrobe.kit(for: skin, in: theme, on: day) }
     /// Made once for each theme, so a colour stays the same thing for as long as it looks the same.
     @ObservationIgnored fileprivate var made: [Theme: [Color]] = [:]
 }

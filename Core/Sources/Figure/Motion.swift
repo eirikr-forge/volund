@@ -106,6 +106,12 @@ public enum Motions {
         return motion.stance(Moment(seconds: seconds, rhythm: Rhythm(id: exerciseID, tempo: tempo), loop: motion.loop))
     }
 
+    /// The same as the app plays it, for one picture. To play it, keep a `MotionTrack`.
+    public static func pose(_ exerciseID: String, tempo: Tempo, at seconds: Double) -> Pose? {
+        var track = MotionTrack(exerciseID, tempo: tempo)
+        return track?.pose(at: seconds)
+    }
+
     /// Seconds until the motion repeats itself exactly: one rep, or two when the sides take turns.
     public static func loopSeconds(_ exerciseID: String, tempo: Tempo) -> Double {
         let rhythm = Rhythm(id: exerciseID, tempo: tempo)

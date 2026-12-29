@@ -106,7 +106,7 @@ extension Motions {
             let way = (grip - Pose.shoulder(side, chest: chest)).square(to: .left)
             stance.hold(side, grip, along: Vec(-side.sign, 0, 0), out: way.y > 0.35 ? way : mix(.up, way, max(0, way.y / 0.35)), elbow: Vec(elbow.x * side.sign, elbow.y, elbow.z))
             stance.shrug(side)
-            stance.planted.append(Anchor(part: .hand(side), point: Vec(0, -Body.fist, 0)))
+            stance.planted.append(Anchor(part: .hand(side), point: Body.grip(side)))
         }
         stance.props.append(Prop("bar", .bar(1.2), bar))
     }
@@ -131,7 +131,7 @@ extension Motions {
 
     private static func hangFrom(_ bar: Vec, up: Double) -> Stance {
         var stance = Stance(hips: .zero, trunk: Trunk(pitch: -10 * up, look: -6 * up))
-        stance.rest(.chest, Vec(0, Body.shoulderUp, 0), at: Vec(0, bar.y - 0.688.mix(0.175, up), bar.z - 0.03.mix(0.15, up)))
+        stance.rest(.chest, Vec(0, Body.shoulderUp, 0), at: Vec(0, bar.y - 0.688.mix(0.190, up), bar.z - 0.03.mix(0.15, up)))
         grab(&stance, bar: bar, half: 0.25, elbow: Vec(0.5, -1, 0.35))
         return stance
     }

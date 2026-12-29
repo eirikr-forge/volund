@@ -13,7 +13,7 @@ struct ProgramsView: View {
     var body: some View {
         if let page = model.programs(now: .now) {
             StepScreen(
-                label: "More ways to train", title: "Programs",
+                label: "Train", title: "Programs",
                 detail: page.current == nil ? "One goal you can measure. Today’s session follows the program, and every safety rule stays." : "Today’s session follows your program."
             ) {
                 if let news = model.programNews { NoteCard(symbol: "flag.checkered", tint: .actionText, title: "Your program is over", text: news) }
@@ -158,7 +158,7 @@ struct RopeTestsView: View {
 
     var body: some View {
         if let page = model.rope(now: .now) {
-            StepScreen(label: "More ways to train", title: "Rope tests", detail: "After the first one you race your own best: the figure skips at its pace.") {
+            StepScreen(label: "Train", title: "Rope tests", detail: "After the first one you race your own best: the figure skips at its pace.") {
                 if let shared = page.sharedLock {
                     ForEach(page.tests) { one in Card { about(one, more: one.how) } }
                     Text("What opens them").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)

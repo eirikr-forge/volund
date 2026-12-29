@@ -37,7 +37,7 @@ import Testing
             for side in Side.allCases {
                 let leg = Leg.onBall(side, Vec(0.1, 0, 0.3), out: 10, rise: rise)
                 let flat = Leg.flat(side, Vec(0.1, 0, 0.3), out: 10)
-                let ball = Vec(0, -Body.ankleHeight, Body.ball)
+                let ball = Vec(0, Body.toeJoint - Body.ankleHeight, Body.ball)
                 #expect((leg.ankle + leg.foot(ball)).distance(to: flat.ankle + flat.foot(ball)) < 1e-9)
                 #expect((leg.ankle + leg.foot(Vec(0, -Body.ankleHeight, Body.heel))).y >= -1e-9)
             }

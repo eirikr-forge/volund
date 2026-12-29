@@ -26,11 +26,6 @@ public struct FrameMonitor: Codable, Hashable, Sendable {
 
     /// Call when the app leaves the screen: the gap until it returns is not a dropped frame.
     public mutating func pause() { last = nil }
-
-    public var droppedShare: Double {
-        let due = framesShown + framesDropped
-        return due == 0 ? 0 : Double(framesDropped) / Double(due)
-    }
 }
 
 /// How smoothly the last sessions ran on this phone. It says nothing about the training itself.
