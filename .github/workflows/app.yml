@@ -104,9 +104,11 @@ jobs:
         timeout-minutes: 205
         run: |
           set -o pipefail
+          within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          # A group that has not ended after 75 minutes never will.
           run() {
             log=$1; shift
-            xcodebuild "$@" -project Volund.xcodeproj -scheme Volund -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/debug" 2>&1 \
+            within 4500 xcodebuild "$@" -project Volund.xcodeproj -scheme Volund -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/debug" 2>&1 \
               | tee "$RUNNER_TEMP/$log.log" | xcbeautify --quiet || { grep -E "error:|warning:.*App/" "$RUNNER_TEMP/$log.log" | sort -u; return 1; }
           }
           run build build-for-testing
@@ -115,24 +117,25 @@ jobs:
           # After half an hour the simulated iPhone can lose its home screen, and then every test fails. So it starts anew for each
           # group, and never waits for one that no longer answers.
           fresh() {
-            within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
             within 90 xcrun simctl shutdown "$SIMULATOR" || killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
             within 300 xcrun simctl bootstatus "$SIMULATOR" -b > /dev/null || echo "The iPhone starts slowly"
             xcrun simctl ui "$SIMULATOR" appearance "$1"
           }
+          # A test that hangs is stopped after 20 minutes and named; the longest takes ten.
+          limits="-test-timeouts-enabled YES -default-test-execution-time-allowance 1200 -maximum-test-execution-time-allowance 1200"
           # group LOOK NAME TEST...: what fails gets one more try, on a fresh iPhone and with the app installed anew. A crash of the
           # app still makes the build red, because crashes.py looks at every report.
           group() {
             local look=$1 name=$1-$2; shift 2
             fresh "$look"
-            TEST_RUNNER_LOOK=$look run "$name" test-without-building $(list only "$@") -resultBundlePath "$RUNNER_TEMP/$name.xcresult" && return
+            TEST_RUNNER_LOOK=$look run "$name" test-without-building $limits $(list only "$@") -resultBundlePath "$RUNNER_TEMP/$name.xcresult" && return
             local again
             again=$(grep -a -oE "Test Case '-\[VolundUITests\.[A-Za-z]+ [A-Za-z0-9]+\]' failed" "$RUNNER_TEMP/$name.log" | sed -E "s/.*VolundUITests\.([A-Za-z]+) ([A-Za-z0-9]+).*/\1\/\2/" | sort -u || true)
             echo "Once more, on a fresh iPhone:" ${again:-$@}
             ps -Ao pcpu,comm -r 2> /dev/null | head -8 || true
             fresh "$look"
             xcrun simctl uninstall "$SIMULATOR" dev.eirikr.volund || true
-            TEST_RUNNER_LOOK=$look run "${name}x" test-without-building $(list only ${again:-$@}) -resultBundlePath "$RUNNER_TEMP/${name}x.xcresult" || result=1
+            TEST_RUNNER_LOOK=$look run "${name}x" test-without-building $limits $(list only ${again:-$@}) -resultBundlePath "$RUNNER_TEMP/${name}x.xcresult" || result=1
           }
           tests() {
             local look=$1 size=$2 number=10; shift 2
@@ -182,7 +185,7 @@ jobs:
               # Every second one, so both Macs have the same work.
               all=$(named ScreenTests WaysTests | without $figure | awk -v share=${{ inputs.share }} 'NR % 2 == share % 2')
               echo "$(echo "$all" | wc -l) tests in this half"
-              tests "${{ inputs.part }}" 9 $all ;;
+              tests "${{ inputs.part }}" 5 $all ;;
             figure)
               # The walk needs a new user, so it comes first. The cold starts belong to the released app below.
               tests light 9 $(named SetupTests) $(named FigureTests | without FigureTests/testAfterEveryColdStart) \
@@ -192,13 +195,11 @@ jobs:
               released ;;
             probe)
               if [ "${{ inputs.share }}" = 1 ]; then
-                tests dark 9 ScreenTests/testEveryRoom ScreenTests/testHome ScreenTests/testBody ScreenTests/testTouchingAMuscle ScreenTests/testCalm \
-                  ScreenTests/testProgress ScreenTests/testWays ScreenTests/testStretches ScreenTests/testHomeAfterTheSession
-                tests light 9 ScreenTests/testProgress
+                tests light 5 ScreenTests/testHomeWithAWeek ScreenTests/testLockedExercises ScreenTests/testCalm ScreenTests/testStretches ScreenTests/testPickingExercises \
+                  ScreenTests/testPastSession ScreenTests/testTechnicalDetails ScreenTests/testLayingOutTheWeek $(named WaysTests)
               else
-                tests light 9 $(named SetupTests WaysTests) ScreenTests/testLayingOutTheWeek ScreenTests/testMovingASession ScreenTests/testMovingUp \
-                  ScreenTests/testCalmVerse ScreenTests/testHomeWithAWeek ScreenTests/testOneMuscle ScreenTests/testStretchAndFinish ScreenTests/testTechnicalDetails
-                restored
+                tests light 4 ScreenTests/testPrograms ScreenTests/testKnowYourBody ScreenTests/testOneMuscle ScreenTests/testOpenRopeTests ScreenTests/testProgressWithAnOpenGate \
+                  ScreenTests/testMonthlyTest ScreenTests/testOneDayOfTheWeek
               fi
               ;;
           esac

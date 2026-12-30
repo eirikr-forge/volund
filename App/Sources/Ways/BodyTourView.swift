@@ -77,6 +77,8 @@ struct BodyTourView: View {
                     TagLayer(tags: guide.shown).transition(.opacity)
                     Text("Turn it. Touch a muscle.").role(.small, .textQuiet).padding(.horizontal, Spacing.regular)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        // Above the head, never across the body.
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                         .transition(.opacity)

@@ -9,11 +9,15 @@ struct RoomsView: View {
 
     var body: some View {
         TabView(selection: Binding { model.room ?? .today } set: { model.enter($0) }) {
-            Tab(Room.today.title, systemImage: Room.today.symbol, value: Room.today) { HomeView().modifier(Covered()) }
-            Tab(Room.train.title, systemImage: Room.train.symbol, value: Room.train) { TrainRoom().modifier(Covered()) }
-            Tab(Room.body.title, systemImage: Room.body.symbol, value: Room.body) { BodyRoom().modifier(Covered()) }
-            Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen().modifier(Covered()) }
-            Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor().modifier(Covered()) }
+            Tab(Room.today.title, systemImage: Room.today.symbol, value: Room.today) { HomeView() }
+            Tab(Room.train.title, systemImage: Room.train.symbol, value: Room.train) { TrainRoom() }
+            Tab(Room.body.title, systemImage: Room.body.symbol, value: Room.body) { BodyRoom() }
+            Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen() }
+            Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor() }
+        }
+        // While a page lies over the rooms, VoiceOver finds only that page.
+        .task(id: model.isRoomCovered) {
+            for _ in 0..<20 where !Self.silence(model.isRoomCovered) { guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return } }
         }
         // The other rooms are worked out while the user looks at this one, so each of them opens at once.
         .task(id: model.state?.record) { await model.getReady() }
@@ -24,13 +28,16 @@ struct RoomsView: View {
             await FigureStage.buildEarly()
         }
     }
-}
 
-/// While a page lies over the room, VoiceOver finds only that page. Said inside each room, because Apple's bar does not hand it on.
-private struct Covered: ViewModifier {
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View { content.accessibilityHidden(model.isRoomCovered) }
+    /// Said to Apple's own controller of the bar: `accessibilityHidden` does not reach through it, and said inside the rooms its "false"
+    /// would name every drawing that is hidden there. False if the bar does not stand yet.
+    private static func silence(_ isCovered: Bool) -> Bool {
+        func bars(in controller: UIViewController) -> [UIViewController] { (controller is UITabBarController ? [controller] : []) + controller.children.flatMap(bars) }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let found = windows.compactMap(\.rootViewController).flatMap(bars)
+        for bar in found { bar.view.accessibilityElementsHidden = isCovered }
+        return !found.isEmpty
+    }
 }
 
 /// The frame of a room: its name, and what is in it.

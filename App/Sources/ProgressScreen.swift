@@ -17,7 +17,7 @@ struct ProgressScreen: View {
         if let page = model.progress(now: .now) {
             ZStack {
                 if showsLocks {
-                    LocksPage(page: page) { showsLocks = false }.transition(.opacity)
+                    LocksPage(page: page) { showsLocks = false }.background(ForgeGround()).transition(.opacity)
                 } else {
                     // Begins at its top again when there is news.
                     overview(page).id(news).transition(.opacity)
