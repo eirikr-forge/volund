@@ -40,6 +40,30 @@ public struct BodyTag: Hashable, Identifiable, Sendable {
         return tags.sorted { a, b in place(a.muscle) < place(b.muscle) }
     }
 
+    /// How high the words of one tag are at the most, with the air under them.
+    public static let height = 72.0
+
+    /// How high up the middle of each tag stands, in a space of this height: beside its muscle, but never on another tag of the same
+    /// side, and under the line of advice at the top.
+    public static func rows(of tags: [(side: Side, muscle: Double)], in space: Double) -> [Double] {
+        var rows = tags.map(\.muscle)
+        for side in Side.allCases {
+            let order = tags.indices.filter { tags[$0].side == side }.sorted { (tags[$0].muscle, $0) < (tags[$1].muscle, $1) }
+            var free = 24 + height / 2
+            for tag in order {
+                rows[tag] = max(free, tags[tag].muscle - 14)
+                free = rows[tag] + height
+            }
+            // What went too far down pushes the others up again.
+            var last = space - height / 2
+            for tag in order.reversed() {
+                rows[tag] = min(rows[tag], last)
+                last = rows[tag] - height
+            }
+        }
+        return rows
+    }
+
     private static func place(_ muscle: Muscle) -> Int { seen.firstIndex { $0.muscle == muscle } ?? seen.count }
 
     private init(_ muscle: Muscle, _ detail: String) {

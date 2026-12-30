@@ -193,6 +193,30 @@ import Testing
         #expect(tags.contains { $0.detail.hasSuffix("this week") } && tags.contains { $0.detail == "worked today" } && tags.contains { $0.detail == "rested, ready" })
     }
 
+    @Test func noLabelLiesOnAnother() {
+        // The page as high as at the standard size, and as low as at the largest.
+        for space in [520.0, 330] {
+            let places = stride(from: 0.0, through: space, by: 11)
+            for one in places {
+                for two in places {
+                    for three in places {
+                        for sides in [[Side.right, .right, .right], [.left, .right, .right], [.left, .right, .left]] {
+                            let tags = Array(zip(sides, [one, two, three])).map { (side: $0, muscle: $1) }
+                            let rows = BodyTag.rows(of: tags, in: space)
+                            let isClear = rows.indices.allSatisfy { a in
+                                let isInside = rows[a] >= 24 + BodyTag.height / 2 && rows[a] <= space - BodyTag.height / 2
+                                return isInside && rows.indices.allSatisfy { b in a == b || sides[a] != sides[b] || abs(rows[a] - rows[b]) >= BodyTag.height }
+                            }
+                            #expect(isClear, "\(tags) \(rows)")
+                        }
+                    }
+                }
+            }
+        }
+        // One alone stands beside its muscle.
+        #expect(BodyTag.rows(of: [(.left, 300)], in: 520) == [286])
+    }
+
     @Test func aLabelFindsItsMuscleOnTheScreen() throws {
         let (size, window) = (CGSize(width: 390, height: 844), CGRect(x: 0, y: 120, width: 390, height: 520))
         for skin in FigureSkin.allCases {

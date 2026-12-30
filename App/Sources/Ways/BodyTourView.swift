@@ -167,13 +167,13 @@ private struct TagLayer: View {
     var body: some View {
         GeometryReader { space in
             let width = space.size.width
-            ForEach(tags) { shown in
+            let rows = BodyTag.rows(of: tags.map { ($0.tag.side, Double($0.point.y)) }, in: space.size.height)
+            ForEach(Array(zip(tags, rows)), id: \.0.id) { shown, row in
                 let isLeft = shown.tag.side == .left
-                let row = min(max(shown.point.y - 26, 30), space.size.height - 40)
                 let edge = isLeft ? 104.0 : width - 104
                 ZStack {
                     Path { path in
-                        path.move(to: CGPoint(x: edge, y: row))
+                        path.move(to: CGPoint(x: edge, y: row - 12))
                         path.addLine(to: shown.point)
                     }
                     .stroke(RoomLight.pointer.color.opacity(0.75), lineWidth: 1)
@@ -185,7 +185,7 @@ private struct TagLayer: View {
                     .multilineTextAlignment(isLeft ? .leading : .trailing)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .frame(width: 90, alignment: isLeft ? .leading : .trailing)
-                    .position(x: isLeft ? 57 : width - 57, y: row + 12)
+                    .position(x: isLeft ? 57 : width - 57, y: row)
                 }
                 // Gone only once the muscle has turned away.
                 .opacity(min(1, max(0, 0.6 + shown.facing * 5)))
