@@ -59,11 +59,7 @@ import Testing
 /// A usual week on real days: short on Monday and Thursday, full on Tuesday and Saturday, Friday spare, Sunday gentle.
 @Suite struct TrainingScheduleTests {
     private static let monday = LocalDay(year: 2027, month: 1, day: 4)!
-    private static let week = WeekPlan(
-        [
-            .monday: DayPlan(.short), .tuesday: DayPlan(.full, .long), .thursday: DayPlan(.short), .saturday: DayPlan(.full, .long),
-            .sunday: DayPlan(.gentle),
-        ], spare: .friday)
+    private static let week = Fixture.usualWeek
     private func day(_ number: Int) -> LocalDay { Self.monday + number }
     private var schedule: TrainingSchedule { TrainingSchedule(from: Self.monday, week: Self.week) }
 

@@ -149,14 +149,7 @@ extension SessionGenerator {
         if isLighterWeek { lighten(&core, &rotating, secondsLeft: &left) }
 
         let frame = frame(secondsLeft: left, used: used, random: &random)
-        return ([
-            frame.warmUp,
-            Block(kind: .spring, items: rotating.filter(isSpring)),
-            Block(kind: .core, items: pairs.arranged(core)),
-            Block(kind: .accessory, items: rotating.filter { !isSpring($0) }),
-            frame.filler,
-            frame.balance,
-        ], notes)
+        return (frame.round(ordered(rotating, core)), notes)
     }
 
     private func groundedConditioning() -> [Exercise] {

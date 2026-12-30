@@ -368,7 +368,7 @@ final class AppModel {
 
     func play(_ run: SessionRun, speed: Double? = nil, isKept: Bool = true) {
         guard let engine else { return }
-        Voice.shared.choose(state?.settings.coach ?? .man)
+        Voice.shared.choose(voice)
         player = SessionPlayer(
             run, engine: engine, isVoiceOff: state?.settings.isVoiceOff == true, isSoundOff: state?.settings.isSoundOff == true,
             trained: MuscleEffort.trained(by: state?.record.sessions ?? [], library: engine.library, before: .now), speed: speed ?? self.speed,
@@ -396,12 +396,29 @@ final class AppModel {
     }
 
     func setVoice(isOff: Bool) { update { $0.settings.isVoiceOff = isOff } }
-    func setCoach(_ who: CoachVoice) { update { $0.settings.coach = who } }
+    func setCoach(_ who: CoachVoice?) { update { $0.settings.coach = who } }
     func setSounds(isOff: Bool) { update { $0.settings.isSoundOff = isOff } }
-    func setTheme(_ theme: Theme) { update { $0.settings.theme = theme } }
-    func setSkin(_ skin: FigureSkin) { update { $0.settings.skin = skin } }
+    /// Nil: another one every day.
+    func setTheme(_ theme: Theme?) {
+        update {
+            $0.settings.isThemeAuto = theme == nil
+            if let theme { $0.settings.theme = theme }
+        }
+    }
+
+    /// Nil: they take turns.
+    func setSkin(_ skin: FigureSkin?) {
+        update {
+            $0.settings.isTrainerAuto = skin == nil
+            if let skin { $0.settings.skin = skin }
+        }
+    }
+
     func setFlush(_ flush: FigurePaint.Flush) { update { $0.settings.flush = flush } }
     func setAppearance(_ appearance: Appearance) { update { $0.settings.appearance = appearance } }
+
+    /// Whose voice is heard today.
+    var voice: CoachVoice { (state?.settings ?? AppSettings()).voice(on: ThemeInUse.shared.day) }
 
     /// A session is always in the dark: on a light ground the figure and the plate of the number stand out far too little. So are the rooms
     /// that are pictures themselves.
@@ -414,19 +431,27 @@ final class AppModel {
         }
     }
 
+    /// The pictures of the tests do not depend on the date.
+    private var dayForTests: Int?
+
+    /// Gives the app the theme, the trainer and the clothes of the day.
     private func dress() {
-        let theme = state?.settings.theme ?? .midnight
-        let skin = state?.settings.skin ?? .standard
-        let flush = state?.settings.flush ?? .standard
-        guard theme != ThemeInUse.shared.theme || skin != SkinInUse.skin || flush != SkinInUse.flush else { return }
+        let day = screen.isSession ? ThemeInUse.shared.day : dayForTests ?? Turn.day(.now, in: .current)
+        let settings = state?.settings ?? AppSettings()
+        let (theme, skin) = (settings.theme(on: day), settings.trainer(on: day))
+        let flush = settings.flush ?? .standard
+        guard day != ThemeInUse.shared.day || theme != ThemeInUse.shared.theme || skin != SkinInUse.skin || flush != SkinInUse.flush else { return }
         (SkinInUse.skin, SkinInUse.flush) = (skin, flush)
         if theme != ThemeInUse.shared.theme { ThemeInUse.shared.theme = theme }
+        if day != ThemeInUse.shared.day { ThemeInUse.shared.day = day }
         FigureStage.renew()
     }
 
     /// The app is in front again.
     func returned() {
         if screen == .player { player?.returned() }
+        // It may be another day.
+        dress()
         // What could not be built while the app was away.
         FigureStage.returned()
         if screen == .home { askAboutTheMorning() }
@@ -585,6 +610,9 @@ private enum FrameLogFile {
             draft.days = Set(Weekday.allCases)
             draft.reminder = nil
             finishOnboarding()
+            // Both wear a strong colour on this day, so a figure washed out by too much light is not taken for a white shirt.
+            dayForTests = 48
+            setSkin(.man)
             let words = ProcessInfo.processInfo.arguments
             if let place = words.firstIndex(of: "-theme"), words.indices.contains(place + 1), let theme = Theme(rawValue: words[place + 1]) { setTheme(theme) }
             if words.contains("-week") { layOutForTests() }

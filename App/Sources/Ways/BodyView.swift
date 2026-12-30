@@ -146,7 +146,7 @@ private struct StretchPart: View {
         Group {
             Text("Stretching helps you move freely, and it is a good way to end a day.").role(.body, .textQuiet)
             if let ready = model.ways(now: .now)?.ready.first(where: { $0.workout.choices.style == .mobility }) {
-                WidePoster(label: "A whole workout", title: ready.workout.title, detail: ready.size, poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
+                WidePoster(label: "A whole workout", title: ready.workout.name, detail: "\(ready.workout.title) · \(ready.size)", poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
             }
             if let gentle = model.stretches(now: .now), let engine = model.engine {
                 WidePoster(

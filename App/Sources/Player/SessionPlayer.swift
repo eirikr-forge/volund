@@ -132,10 +132,7 @@ final class SessionPlayer: NSObject {
     }
 
     private func startClock() {
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
-        link.add(to: .main, forMode: .common)
-        self.link = link
+        link = .running(self, #selector(tick))
     }
 
     /// The last screen: the figure stands there, and what worked today still glows.
@@ -264,7 +261,7 @@ final class SessionPlayer: NSObject {
         voice.start()
     }
 
-    /// The very last set is not skipped by a swipe: that would end the session, so it stops and asks.
+    /// The very last set is not skipped: that would end the session, so it stops and asks.
     func skip() {
         let before = run
         var after = run
@@ -328,6 +325,10 @@ final class SessionPlayer: NSObject {
         HapticPlayer.shared.play(.tap)
         isTurned.toggle()
     }
+
+    /// The figure turns with the finger, to be seen from every side.
+    func drag(by points: CGFloat) { director.drag(by: Double(points)) }
+    func letGo(_ points: CGFloat) { director.letGo(Double(points)) }
 
     /// What may stand in for the exercise in progress, best match first.
     func alternatives(for record: TrainingRecord) -> [Exercise] {

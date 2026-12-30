@@ -17,7 +17,7 @@ struct ProgressScreen: View {
         if let page = model.progress(now: .now) {
             ZStack {
                 if showsLocks {
-                    LocksPage(page: page) { showsLocks = false }.transition(.opacity)
+                    LocksPage(page: page) { showsLocks = false }.background(ForgeGround()).transition(.opacity)
                 } else {
                     // Begins at its top again when there is news.
                     overview(page).id(news).transition(.opacity)
@@ -119,7 +119,7 @@ private struct StreakNumber: View {
                         // Liquid metal in the dark. On a light ground it would be too pale to read.
                         .foregroundStyle(LinearGradient(colors: scheme == .dark ? [ColorToken.gold.color, ColorToken.effort.color] : [ColorToken.gold.color, ColorToken.gold.color], startPoint: .top, endPoint: .bottom))
                         .dynamicTypeSize(...DynamicTypeSize.large)
-                        .padding(.vertical, -Spacing.large)
+                        .padding(.vertical, -Spacing.medium)
                     Text(streak.unit).role(.statement)
                 }
             } else {

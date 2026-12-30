@@ -6,11 +6,7 @@ import Testing
 /// Today's session follows the kind of day, the hour and the place.
 @Suite struct MomentTests {
     /// A usual week: short on Monday and Thursday, full on Tuesday and Saturday.
-    private static let week = WeekPlan(
-        [
-            .monday: DayPlan(.short), .tuesday: DayPlan(.full, .long), .thursday: DayPlan(.short), .saturday: DayPlan(.full, .long),
-            .sunday: DayPlan(.gentle),
-        ], spare: .friday)
+    private static let week = Fixture.usualWeek
     private static let monday = LocalDay(year: 2027, month: 1, day: 4)!
 
     private static func athlete(_ phase: Phase) -> TrainingRecord {

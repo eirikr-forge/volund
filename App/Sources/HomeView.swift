@@ -16,7 +16,7 @@ struct HomeView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         HeroView(
-                            hero: Hero(home, library: engine.library), moment: TodayPage.moment(now, timeZone: .current), top: space.safeAreaInsets.top,
+                            hero: Hero(home, library: engine.library, day: LocalDay(now, in: .current).serial), moment: TodayPage.moment(now, timeZone: .current), top: space.safeAreaInsets.top,
                             openSetup: { model.show(.setup) }
                         ) { deck(home, state) }
                         // As high as the screen, and the week looks in from below.
@@ -120,7 +120,7 @@ private struct TodayMore: View {
             ScrollView(.horizontal) {
                 HStack(spacing: Spacing.medium) {
                     ForEach(page.shelf) { ready in
-                        PosterTile(title: ready.workout.title, detail: "\(ready.minutes) min", poster: ready.poster, height: 178) { start(ready) }
+                        PosterTile(title: ready.workout.name, detail: "\(ready.workout.title)\n\(ready.minutes) min", poster: ready.poster, height: 178) { start(ready) }
                             .frame(width: typeSize.isAccessibilitySize ? 260 : 146)
                             .accessibilityIdentifier("shelf-\(ready.id)")
                     }
@@ -160,8 +160,8 @@ private struct RestedCard: View {
             action()
         } label: {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text("READY TODAY").role(.label, .actionText)
-                Text(rested.ready.workout.title).role(.tile)
+                Text("\(rested.ready.workout.title) · ready".uppercased()).role(.label, .actionText)
+                Text(rested.ready.workout.name).role(.tile)
                 Text(rested.words).role(.small, .textQuiet).frame(maxWidth: 104, alignment: .leading)
             }
             .multilineTextAlignment(.leading)
@@ -179,7 +179,7 @@ private struct RestedCard: View {
         }
         .buttonStyle(PressedStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rested.ready.workout.title), ready today")
+        .accessibilityLabel("\(rested.ready.workout.name). \(rested.ready.workout.title), ready today")
         .accessibilityValue(rested.words)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("rested")

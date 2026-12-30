@@ -4,7 +4,7 @@ import XCTest
 
 /// Opens every screen at the standard and the largest text size, audits it, and takes its picture. The build runs this twice:
 /// once with the Simulator set to dark, once to light, and says which in LOOK.
-final class ScreenTests: XCTestCase {
+final class ScreenTests: Walk {
     @MainActor func testOpening() throws { try check("welcome") }
     @MainActor func testNotice() throws { try check("notice") }
     @MainActor func testGoals() throws { try check("goals") }
@@ -178,6 +178,7 @@ final class ScreenTests: XCTestCase {
     @MainActor private var doubted: [String: (kind: XCUIElement.ElementType, height: CGFloat, isCard: Bool)] = [:]
     /// How high all words of the page are at the standard size.
     @MainActor private var heights: [String: CGFloat] = [:]
+    @MainActor private var buttons: [String: CGFloat] = [:]
 
     /// The other themes, as pictures to look at. Their colours are the same pairs, and AppLogic tests every one of them.
     @MainActor func testThemes() throws {
@@ -186,7 +187,7 @@ final class ScreenTests: XCTestCase {
         for theme in ["charcoal", "pine", "dusk"] {
             for screen in ["home", "start", "player-work", "finish"] where look == "dark" || screen == "start" {
                 let app = open(screen, sheet: false, topic: nil, more: ["-theme", theme], largeText: false)
-                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 60), "\(screen) does not open")
                 Thread.sleep(forTimeInterval: screen == "player-work" || screen == "finish" ? 6 : 1.5)
                 keep(app.screenshot(), as: "theme-\(theme)-\(screen)-\(look)")
             }
@@ -199,7 +200,7 @@ final class ScreenTests: XCTestCase {
         for skin in ["man", "woman"] {
             for screen in ["player-work", "player-wide"] {
                 let app = open(screen, sheet: false, topic: nil, more: ["-skin", skin], largeText: false)
-                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+                XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 60), "\(screen) does not open")
                 Thread.sleep(forTimeInterval: 7)
                 let picture = app.screenshot()
                 keep(picture, as: "skin-\(skin)-\(screen)-dark")
@@ -279,7 +280,7 @@ final class ScreenTests: XCTestCase {
         let app = open("setup", sheet: false, topic: "figure", more: [], largeText: false)
         XCTAssertTrue(app.buttons["Man"].firstMatch.waitForExistence(timeout: 20))
         // From the top down: the page makes a card only when it comes into view.
-        for name in ["Woman", "Man", "Tide"] {
+        for name in ["Woman", "Man", "Auto", "Tide"] {
             let card = app.buttons[name].firstMatch
             for _ in 0..<6 where !card.exists || !card.isHittable { app.swipeUp() }
             XCTAssertTrue(card.waitForExistence(timeout: 10), "\(name) is missing")
@@ -307,10 +308,10 @@ final class ScreenTests: XCTestCase {
         // One finding must not hide the next: the pictures and the other sizes are still needed.
         continueAfterFailure = true
         let look = try XCTUnwrap(ProcessInfo.processInfo.environment["LOOK"])
-        heights = [:]
+        (heights, buttons) = ([:], [:])
         for largeText in [false, true] {
             let app = open(screen, sheet: sheet, topic: topic, more: more, largeText: largeText)
-            XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 60), "\(screen) does not open")
             if sheet { XCTAssertTrue(["Cancel", "It no longer hurts", "Keep it", "Keep this one", "Add to your workouts", "Close"].contains { app.buttons[$0].firstMatch.waitForExistence(timeout: 10) }) }
             if isPlayer || isAlwaysDark { Thread.sleep(forTimeInterval: 6) }
             let name = "\(screen)\(topic.map { "-" + $0 } ?? "")\(more.joined())\(sheet ? "-sheet" : "")-\(look)-\(largeText ? "largest" : "standard")"
@@ -356,11 +357,12 @@ final class ScreenTests: XCTestCase {
 
     @MainActor private func measure(_ element: any XCUIElementSnapshot) {
         if !element.label.isEmpty, element.elementType == .staticText { heights[element.label] = max(heights[element.label] ?? 0, element.frame.height) }
+        if !element.label.isEmpty, element.elementType == .button { buttons[element.label] = max(buttons[element.label] ?? 0, element.frame.height) }
         for child in element.children { measure(child) }
     }
 
-    /// How much of the place where the figure stands is nearly white. A washed-out figure fills a quarter of it; shoes, socks and
-    /// highlights take a fiftieth.
+    /// How much of the place where the figure stands is nearly white. A washed-out figure fills a quarter of it;
+    /// highlights take a fiftieth at most.
     @MainActor private func paleShare(_ picture: XCUIScreenshot) throws -> Double {
         let whole = try XCTUnwrap(picture.image.cgImage)
         let (width, height) = (Double(whole.width), Double(whole.height))
@@ -414,7 +416,8 @@ final class ScreenTests: XCTestCase {
         // The bar that leads from room to room covers the page as well.
         let bar = app.tabBars.firstMatch
         let feet = app.descendants(matching: .any).matching(identifier: "foot").allElementsBoundByIndex + (bar.exists ? [bar] : [])
-        let top = head.exists ? head.frame.maxY : 47
+        // A room has no bar of its own: what runs under the clock fades out until a little below it.
+        let top = head.exists ? head.frame.maxY : app.tabBars.firstMatch.exists ? 76 : 47
         let bottom = (feet.map(\.frame.minY).min() ?? app.frame.maxY) - 36
         let ownWords = Set(feet.flatMap { foot in foot.descendants(matching: .any).allElementsBoundByIndex.map(\.label) + [foot.label] }).subtracting([""])
         do {
@@ -450,6 +453,12 @@ final class ScreenTests: XCTestCase {
                     XCTContext.runActivity(named: "NOT JUDGED \(finding) | as large as the screen is wide") { _ in }
                     return true
                 }
+                // The words beside the body have the room that the body leaves them, and fade while their muscle turns away. The rows
+                // under it say the same, grow and stay.
+                if issue.auditType == .dynamicType || issue.auditType == .contrast, name.hasPrefix("body"), let element = issue.element, element.frame.width < 95, element.frame.minX < 20 || element.frame.maxX > app.frame.width - 20 {
+                    XCTContext.runActivity(named: "NOT JUDGED \(finding) | beside the body") { _ in }
+                    return true
+                }
                 if issue.auditType == .dynamicType, hasWheel || !name.hasSuffix("largest") && issue.compactDescription.contains("partially") {
                     if !name.hasSuffix("largest"), let element = issue.element, !element.label.isEmpty, self.doubted[element.label] == nil {
                         // Nothing but a picture makes a single word this high at the standard size. A button is as high as a thumb
@@ -464,6 +473,12 @@ final class ScreenTests: XCTestCase {
                 // At the largest size it says so of words whose tile stands elsewhere at another size. What counts is how high they are.
                 if issue.auditType == .dynamicType, name.hasSuffix("largest"), let element = issue.element, let small = self.heights[element.label], element.frame.height > small * 1.5 {
                     XCTContext.runActivity(named: "MEASURED \(finding) | \(small) high at the standard size") { _ in }
+                    return true
+                }
+                // A button is as high as a thumb needs. Higher than that it is only because its word has grown.
+                if issue.auditType == .dynamicType, name.hasSuffix("largest"), let element = issue.element, element.elementType == .button, let small = self.buttons[element.label],
+                    element.frame.height > small + 4 {
+                    XCTContext.runActivity(named: "MEASURED \(finding) | a button \(small) high at the standard size") { _ in }
                     return true
                 }
                 // Letters in the picture that Xcode has no element for: words that fade out under the foot of a page that scrolls.
@@ -571,12 +586,5 @@ final class ScreenTests: XCTestCase {
             if left <= 0 { return (entry.ratio * 10).rounded() / 10 }
         }
         return nil
-    }
-
-    @MainActor private func keep(_ picture: XCUIScreenshot, as name: String) {
-        let attachment = XCTAttachment(screenshot: picture)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

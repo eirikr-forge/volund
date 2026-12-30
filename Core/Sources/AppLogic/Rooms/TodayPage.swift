@@ -5,9 +5,9 @@ import Foundation
 public struct Hero: Hashable, Sendable {
     public enum Mood: Hashable, Sendable { case work, done, rest }
 
-    /// One or two short words, written as large as the screen allows: "Soft landings".
+    /// One or two short words, written as large as the screen allows: "Cat feet".
     public let title: String
-    /// The same in full, for whoever listens: "Soft landings and strong legs".
+    /// The same in full, for whoever listens: "Cat feet. Soft landings and strong legs".
     public let spoken: String
     /// One sentence under the picture.
     public let line: String
@@ -16,17 +16,21 @@ public struct Hero: Hashable, Sendable {
     /// "40 min", "17 exercises", "Two dumbbells". Empty when there is nothing to be done.
     public let chips: [String]
 
-    public init(_ home: HomeToday, library: ExerciseLibrary) {
-        spoken = home.headline
+    /// `day` chooses among the names (`SessionFocus.Part.names`).
+    public init(_ home: HomeToday, library: ExerciseLibrary, day: Int) {
         if home.isOpen, let preview = home.preview {
             let focus = SessionFocus.parts(of: preview.session, library: library)
-            (title, mood) = (focus.first?.poster ?? preview.title, .work)
+            // On the way back after a pause the line speaks of that, so the title says plainly what today is for.
+            let name = home.wayBack == nil ? focus.first?.name(on: day) : focus.first?.poster
+            (title, mood) = (name ?? preview.title, .work)
+            spoken = "\(title). \(home.headline)"
             line = home.wayBack ?? SessionFocus.sentence(focus)
             exerciseID = Poster.lead(of: preview.session, library: library) ?? "squat"
             chips = preview.size.components(separatedBy: " · ") + preview.tools.prefix(2).map(\.title)
             return
         }
         chips = []
+        spoken = home.headline
         if home.isRestDay {
             (title, line, mood) = (home.isGentleDay ? "Gentle day" : "Rest day", home.detail, .rest)
             exerciseID = home.isGentleDay ? "overhead-side-stretch" : "childs-pose"
@@ -55,7 +59,7 @@ public struct TodayPage: Hashable, Sendable {
     public let verse: Verse
 
     public init(home: HomeToday, ways: WaysToTrain, record: TrainingRecord, today: LocalDay, engine: Engine) {
-        hero = Hero(home, library: engine.library)
+        hero = Hero(home, library: engine.library, day: today.serial)
         word = BodyCard.words[today.serial.quotientAndRemainder(dividingBy: BodyCard.words.count).remainder]
         verse = Verse.all[today.serial.quotientAndRemainder(dividingBy: Verse.all.count).remainder]
         rested = home.isOpen ? TodayPage.rested(record, today, ways, engine) : nil

@@ -260,7 +260,7 @@ extension Motions {
                     stance.pressFloor(side, y: lift, z: 0.485 + z)
                     if !isDown { stance.planted.removeLast() }
                 } else {
-                    stance.legs[side] = .onBall(side, Vec(0.09 * side.sign, lift, z - 0.557), out: 0, rise: 66)
+                    stance.legs[side] = .onBall(side, Vec(0.09 * side.sign, lift, z - 0.557), out: 0, rise: 68)
                     stance.legs[side].knee = .towards(Vec(0, -0.8, 0.7))
                     if isDown { stance.planted += Anchor.frontFoot(side) }
                 }
@@ -356,6 +356,7 @@ extension Motions {
         for side in Side.allCases {
             stance.planted += Anchor.frontFoot(side)
             stance.pressFloor(side, half: isBent ? 0.25 : 0.21, z: hands, isBent: isBent)
+            stance.shrug(side)
         }
         return stance
     }
@@ -363,22 +364,22 @@ extension Motions {
     /// Steps one knee in under the body, then the other.
     private static func climber(_ moment: Moment) -> Stance {
         let (side, drive) = (turnOf(moment), moment.travel)
-        // The hips a hand's width over the straight line, so the knees have room.
+        // The hips a hand's width over the straight line: a thigh is as long as the hips of a plank are high.
         let feet = Both(Leg.onBall(.left, Vec(0.09, 0, 0), out: 0, rise: 66), Leg.onBall(.right, Vec(-0.09, 0, 0), out: 0, rise: 66))
         let ankle = Vec(0, feet.left.ankle.y, feet.left.ankle.z)
-        let shoulder = Vec(0, 0.572, 1.413)
+        let shoulder = Vec(0, 0.572, 1.385)
         let hips = apex(ankle, longLeg, shoulder, Stance.shoulderUp)
         var stance = Stance(hips: hips, trunk: Trunk(pitch: atan2(shoulder.z - hips.z, shoulder.y - hips.y).degrees, look: -10))
         stance.legs = feet
         for one in Side.allCases {
-            stance.pressFloor(one, z: 1.41)
+            stance.pressFloor(one, z: 1.383)
             stance.legs[one].knee = .towards(Vec(0.45 * one.sign * sin(drive * .pi), -0.6, 1))
             if one != side || drive <= 0 { stance.planted += Anchor.frontFoot(one) }
         }
         guard drive > 0 else { return stance }
-        // The foot comes in close over the floor, the knee under the chest.
+        // The foot comes in over the floor, the knee under the chest.
         let way = stage(drive, 0.04, 1)
-        stance.legs[side].ankle = mix(feet[side].ankle, Vec(0.09 * side.sign, 0.17, 0.72), way) + Vec(0, 0.05 * sin(drive * .pi), 0)
+        stance.legs[side].ankle = mix(feet[side].ankle, Vec(0.09 * side.sign, 0.17, 0.76), way) + Vec(0, 0.07 * sin(drive * .pi), 0)
         stance.legs[side].foot = Rotation(66.0.mix(126, way), about: .left)
         stance.legs[side].toes = 66 * (1 - stage(drive, 0, 0.5))
         return stance

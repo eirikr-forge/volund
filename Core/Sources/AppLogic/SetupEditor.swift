@@ -18,7 +18,7 @@ public struct SetupEditor: Sendable {
             case .reminder: "Reminder"
             case .rope: "Skipping rope"
             case .look: "Theme"
-            case .figure: "Figure"
+            case .figure: "Trainer"
             }
         }
 
@@ -31,7 +31,7 @@ public struct SetupEditor: Sendable {
             case .reminder: "One quiet reminder on each training day, and nothing else. A day with its own time is reminded then."
             case .rope: "How much you skipped in a normal week before you started with Völund."
             case .look: "Colours change. Their meaning stays: amber is work, red is pain."
-            case .figure: "Who shows you the exercises. Both move the same."
+            case .figure: "Who trains with you. Both move the same, and wear something new every day."
             }
         }
     }
@@ -63,13 +63,13 @@ public struct SetupEditor: Sendable {
         case .reminder: return state.settings.reminder?.text() ?? "None"
         case .rope: return mayChangeRope(state) ? OnboardingDraft.ropeWords(profile.usualRopeWeek?.minutes ?? 0) : "Follows what you do"
         case .look:
-            let theme = (state.settings.theme ?? .midnight).title
+            let theme = state.settings.isThemeAuto == true ? "Auto" : (state.settings.theme ?? .midnight).title
             return switch state.settings.appearance ?? .automatic {
             case .automatic: theme
             case .dark: "\(theme), dark"
             case .light: "\(theme), light"
             }
-        case .figure: return (state.settings.skin ?? .standard).title
+        case .figure: return state.settings.takesTurns ? "Auto" : (state.settings.skin ?? .standard).title
         }
     }
 

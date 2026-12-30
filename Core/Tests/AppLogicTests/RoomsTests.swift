@@ -43,7 +43,7 @@ import Testing
             let record = every(record)
             let (home, page) = (home(record), page(record))
             let session = try #require(home.preview?.session)
-            #expect(home.isOpen && page.hero.mood == .work && page.hero.spoken == home.headline)
+            #expect(home.isOpen && page.hero.mood == .work && page.hero.spoken == "\(page.hero.title). \(home.headline)")
             #expect(session.items.contains { $0.exerciseID == page.hero.exerciseID })
             #expect(page.hero.chips.count >= 2 && page.hero.chips[0].hasSuffix(" min") && page.hero.chips[1].contains("exercise"))
             // Two short words at most, so they can stand very large.
@@ -55,6 +55,9 @@ import Testing
     @Test func everyFocusHasAShortNameAndASentence() {
         let all: [SessionFocus.Part] = [.ropeTest, .rope, .speed, .landings, .jumps, .legs, .upper, .middle, .strength, .stamina]
         for part in all { #expect(part.poster.split(separator: " ").count <= 2 && SessionFocus.sentence([part]).hasSuffix(".")) }
+        for name in all.flatMap(\.names) { #expect(name.split(separator: " ").count <= 2 && name.split(separator: " ").allSatisfy { $0.count <= 8 }, "\(name)") }
+        #expect(Set(all.flatMap(\.names)).count == all.flatMap(\.names).count && Set(ReadyWorkout.all.map(\.name)).count == ReadyWorkout.all.count)
+        #expect(SessionFocus.Part.legs.name(on: 3) != SessionFocus.Part.legs.name(on: 10), "another name a week later")
         #expect(SessionFocus.sentence([.landings, .legs, .stamina]) == "Soft landings first, then strong legs and stamina.")
         #expect(SessionFocus.sentence([.speed, .upper]) == "Quick feet first, then a strong upper body.")
     }
@@ -146,17 +149,17 @@ import Testing
 
     @Test func everyExerciseHasItsPictures() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../../App/Posters").standardized
-        for exercise in engine.library.exercises {
-            for skin in FigureSkin.allCases {
-                let file = folder.appending(path: Poster.file(exercise.id, skin) + ".webp")
+        for name in engine.library.exercises.map(\.id) + [Poster.portrait] {
+            for skin in FigureSkin.allCases { for part in ["", Poster.cloth] {
+                let file = folder.appending(path: Poster.file(name, skin) + part + ".webp")
                 #expect(FileManager.default.fileExists(atPath: file.path), "\(file.lastPathComponent)")
-            }
+            } }
         }
         for kind in ProgramKind.allCases { #expect(engine.library[kind.poster.exerciseID] != nil && kind.poster.light == .gold) }
         #expect(Poster.plain.allSatisfy { engine.library[$0] != nil })
     }
 
-    /// White words, over the brightest that can stand behind them: a white shoe in the light of the poster.
+    /// White words, over the brightest that could ever stand behind them: pure white.
     @Test func theWordsOnAPosterCanBeRead() {
         func over(_ under: RGB, _ strength: Double) -> RGB {
             // As the screen lays one colour over another.

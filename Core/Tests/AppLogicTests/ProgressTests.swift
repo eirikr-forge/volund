@@ -178,13 +178,13 @@ import Testing
 
     @Test func aFormAsksForPainWithEveryResult() throws {
         var form = TestForm(try #require(BaselineTest(.kneeToWall)))
-        #expect(form.isComplete && !form.hasResult)
+        #expect(form.isComplete && form.values.isEmpty)
         form.set(9.7, for: .left)
         #expect(form.values[.left] == 9.5 && !form.isComplete)
         form.setPain(3, for: .left)
         #expect(form.isComplete && form.hurts)
         form.set(-0.5, for: .left)
-        #expect(!form.hasResult && !form.hurts)
+        #expect(form.values.isEmpty && !form.hurts)
         #expect(Set((BaselineTest.all + BaselineTest.gates).map(\.kind)).count == 8)
         for test in BaselineTest.gates { #expect(BaselineTest(test.kind) == test && !test.kind.isMonthly) }
     }

@@ -50,7 +50,7 @@ extension Motions {
             var stance = Stance(hips: Vec(0, Body.standing - 0.012, z), trunk: Trunk(pitch: 0.5, look: -2 * up))
             stance.plantBoth(half: 0.12, out: 6)
             let shoulder = Pose.shoulder(.left, chest: Pose.trunkFrames(stance).chest)
-            let grip = mix(shoulder + Vec(0.085, 0.02, 0.150), shoulder + Vec(-0.02, 0.695, 0.015), up) + Vec(0.03, 0, 0.02) * sin(up * .pi)
+            let grip = mix(shoulder + Vec(0.088, 0.03, 0.165), shoulder + Vec(-0.02, 0.695, 0.015), up) + Vec(0.03, 0, 0.02) * sin(up * .pi)
             holdBoth(&stance, grip, along: Vec(-0.75, 0, -0.65), out: .up, elbow: Vec(0.6, -1, 0.35))
             return stance
         }
@@ -62,7 +62,7 @@ extension Motions {
             let chest = Pose.trunkFrames(stance).chest
             let turn = chest.rotation
             let shoulder = Pose.shoulder(.left, chest: chest)
-            holdBoth(&stance, shoulder + turn(Vec(0.015, 0.035, 0.168)), along: turn(Vec(-0.35, 0.10, -0.93)), out: turn(Vec(0, 1, 0.15)), elbow: turn(Vec(0.25, -0.75, 0.65)))
+            holdBoth(&stance, shoulder + turn(Vec(0.018, 0.062, 0.189)), along: turn(Vec(-0.35, 0.10, -0.93)), out: turn(Vec(0, 1, 0.15)), elbow: turn(Vec(0.25, -0.75, 0.65)))
         }
     }
 
@@ -86,7 +86,7 @@ extension Motions {
             stance.hang(side, raise: lean + 1, out: 11, bend: 5)
             let pose = stance.solved()
             let hand = pose[.hand(side)]
-            let grip = hand(Vec(0, -Body.fist, 0))
+            let grip = hand(Body.grip(side))
             stance.props.append(Prop(side == .left ? "dumbbell" : "dumbbell two", .dumbbell, grip, Rotation(y: hand.rotation.y, z: Vec.ahead.cross(hand.rotation.y))))
         }
         return stance
@@ -114,7 +114,7 @@ extension Motions {
             func turned(_ vec: Vec) -> Vec { Vec(vec.x * side.sign, vec.y, vec.z) }
             stance.hold(side, turned(place), along: turned(way), out: -.up, elbow: turned(elbow))
             stance.shrug(side)
-            stance.planted.append(Anchor(part: .hand(side), point: Vec(0, -Body.fist, 0)))
+            stance.planted.append(Anchor(part: .hand(side), point: Body.grip(side)))
         }
         stance.props.append(Prop("push-up board", .pushUpBoard(half: half, turn: turn), Vec(0, 0, place.z)))
         return stance
@@ -128,8 +128,8 @@ extension Motions {
         "dumbbells-floor-press": Motion(.side, fists: Both(true), free: false) { twoFloorPress($0) },
         "dumbbells-reverse-lunge": Motion(.side, fists: Both(true), free: false) { twoLunge($0) },
         "push-up-board": Motion(.side, fists: Both(true)) { boardPushUp($0, half: 0.215, turn: 15, elbow: Vec(0.55, 0.6, -0.8)) },
-        "push-up-board-wide": Motion(.angled, fists: Both(true)) { boardPushUp($0, half: 0.30, turn: 70, elbow: Vec(0.95, 0.6, -0.45), low: 0.24) },
-        "push-up-board-narrow": Motion(.side, fists: Both(true)) { boardPushUp($0, half: 0.135, turn: 0, elbow: Vec(0.3, 0.5, -1), low: 0.32) },
+        "push-up-board-wide": Motion(.angled, fists: Both(true)) { boardPushUp($0, half: 0.30, turn: 70, elbow: Vec(0.95, 0.6, -0.45), low: 0.273) },
+        "push-up-board-narrow": Motion(.side, fists: Both(true)) { boardPushUp($0, half: 0.135, turn: 0, elbow: Vec(0.3, 0.5, -1), low: 0.346) },
         "push-up-board-slow": Motion(.side, fists: Both(true)) { boardPushUp($0, half: 0.215, turn: 15, elbow: Vec(0.55, 0.6, -0.8)) },
         "push-up-board-feet-raised": Motion(.side, fists: Both(true)) { boardPushUp($0, half: 0.215, turn: 15, elbow: Vec(0.55, 0.6, -0.8), low: 0.365, feet: 0.2) },
     ]

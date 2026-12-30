@@ -84,7 +84,7 @@ struct WorkshopView: View {
             frames.start()
             diary = FigureDiaryFile.read()
         }
-        .task { voice = await Voice.name(model.state?.settings.coach ?? .man, model.engine?.library) }
+        .task { voice = await Voice.name(model.voice, model.engine?.library) }
         .onDisappear { frames.stop() }
         .onChange(of: phase) { if phase != .active { frames.pause() } }
     }

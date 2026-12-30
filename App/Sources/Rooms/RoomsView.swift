@@ -15,6 +15,10 @@ struct RoomsView: View {
             Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen() }
             Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor() }
         }
+        // While a page lies over the rooms, VoiceOver finds only that page.
+        .task(id: model.isRoomCovered) {
+            for _ in 0..<20 where !Self.silence(model.isRoomCovered) { guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return } }
+        }
         // The other rooms are worked out while the user looks at this one, so each of them opens at once.
         .task(id: model.state?.record) { await model.getReady() }
         // The figure is built once everything here has come to rest.
@@ -24,9 +28,19 @@ struct RoomsView: View {
             await FigureStage.buildEarly()
         }
     }
+
+    /// Said to Apple's own controller of the bar: `accessibilityHidden` does not reach through it, and said inside the rooms its "false"
+    /// would name every drawing that is hidden there. False if the bar does not stand yet.
+    private static func silence(_ isCovered: Bool) -> Bool {
+        func bars(in controller: UIViewController) -> [UIViewController] { (controller is UITabBarController ? [controller] : []) + controller.children.flatMap(bars) }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let found = windows.compactMap(\.rootViewController).flatMap(bars)
+        for bar in found { bar.view.accessibilityElementsHidden = isCovered }
+        return !found.isEmpty
+    }
 }
 
-/// The frame of a room: its name, very large, and what is in it.
+/// The frame of a room: its name, and what is in it.
 struct RoomPage<Content: View, Ground: View>: View {
     let title: String
     @ViewBuilder var content: Content
@@ -76,8 +90,7 @@ struct RoomTitle: View {
     let title: String
 
     var body: some View {
-        // Large from the start, so it needs to grow less than what is read.
-        Text(title).role(.room).lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityAddTraits(.isHeader)
+        Text(title).role(.room).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
     }
 }
 

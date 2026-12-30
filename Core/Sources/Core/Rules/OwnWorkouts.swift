@@ -12,8 +12,6 @@ public struct OwnWorkoutCheck: Hashable, Sendable {
     public var seconds: Double
     /// True when the warm-up cannot be removed.
     public var needsWarmUp: Bool
-
-    public var canBeSaved: Bool { problems.isEmpty }
 }
 
 extension OwnWorkout {

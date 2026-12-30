@@ -76,6 +76,9 @@ extension Motions {
             for side in Side.allCases {
                 let shoulder = Pose.shoulder(side, chest: chest)
                 stance.reach(side, shoulder + Vec(0, -0.545, 0.03), elbow: Vec(0.35 * side.sign, 0, -1))
+                // The shoulders hang along with them.
+                stance.shrug(side)
+                stance.arms[side].wrist += chest.rotation(stance.arms[side].girdle)
             }
             return stance
         }
@@ -85,13 +88,18 @@ extension Motions {
         "wall-hip-hinge": Motion(.side) { wallHinge($0) },
         "kickstand-rdl": Motion(.side) { kickstand($0) { stance, _ in armsHang(&stance) } },
         "single-leg-rdl": Motion(.side) { singleLeg($0) },
-        "dumbbell-rdl": Motion(.side, fists: Both(true)) { moment in
+        "dumbbell-rdl": Motion(.side) { moment in
             hinge(moment, lean: 62, drop: 0.09) { stance, down in
                 let chest = Pose.trunkFrames(stance).chest
                 let shoulders = (Pose.shoulder(.left, chest: chest) + Pose.shoulder(.right, chest: chest)) / 2
                 // Straight down from the shoulders, but always just in front of the legs.
-                let grip = Vec(0, shoulders.y - 0.603, max(shoulders.z.mix(shoulders.z - 0.03, down), stance.hips.z.mix(0.0, down) + 0.155))
-                for side in Side.allCases { stance.hold(side, grip + Vec(0.042 * side.sign, 0, 0), along: Vec(-side.sign, 0, 0), out: -.up, elbow: Vec(0.7 * side.sign, 0, -0.7)) }
+                let grip = Vec(0, shoulders.y - 0.622, max(shoulders.z.mix(shoulders.z - 0.03, down), stance.hips.z.mix(0.0, down) + 0.155))
+                // Its handle is too short for two hands, so they hold it by its ends.
+                for side in Side.allCases {
+                    let hand = Rotation.palm(side, towards: Vec(-side.sign, 0, 0), fingers: -.up)
+                    stance.reach(side, grip + Vec((0.136 + 0.029) * side.sign, 0.085, 0), elbow: Vec(0.7 * side.sign, 0, -0.7), hand: hand)
+                    stance.ease[side] = 0.3
+                }
                 stance.props = [Prop("dumbbell", .dumbbell, grip)]
                 stance.load = grip
             }

@@ -23,7 +23,12 @@ let usage = """
       fit-debug posters list folder   The figure alone, cut out, for the pictures of the pages: id@angle@moment,...
       fit-debug light                 How much of each skin the app would find on its own screen.
       fit-debug speed                 How long one picture and one coat of paint take on this machine.
+      fit-debug ways                  Where the upper arms go in all the exercises.
+      fit-debug smooth                How far the joints go in every exercise, and where it is least smooth.
       fit-debug film ids folder       The same as many close pictures of one round, to be put in motion.
+
+    THEME=pine|charcoal|dusk before any of the pictures of the figure shows it in that theme.
+    KIT=0 to KIT=6 dresses it in one of the seven kits of the wardrobe, and DAY=20816 in the one of that day.
 
     Options:
       --minutes 7|15|25|40      --joint leftAnkle|...|none      --phase protect|rebuild|reload|returnToSport
@@ -47,6 +52,8 @@ if CommandLine.arguments.dropFirst().first == "muscles" { Render.muscles(Array(C
 if CommandLine.arguments.dropFirst().first == "portraits" { Render.portraits(Array(CommandLine.arguments.dropFirst(2))) }
 if CommandLine.arguments.dropFirst().first == "posters" { Render.posters(Array(CommandLine.arguments.dropFirst(2))) }
 if CommandLine.arguments.dropFirst().first == "light" { Render.light() }
+if CommandLine.arguments.dropFirst().first == "ways" { Render.ways() }
+if CommandLine.arguments.dropFirst().first == "smooth" { Render.smooth() }
 if CommandLine.arguments.dropFirst().first == "speed" { Render.speed() }
 if CommandLine.arguments.dropFirst().first == "film" { Render.film(Array(CommandLine.arguments.dropFirst(2))) }
 

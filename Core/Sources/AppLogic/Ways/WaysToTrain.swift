@@ -65,21 +65,24 @@ extension WorkoutChoices {
 
 /// A workout that needs no choosing: a name for a few choices that go well together.
 public struct ReadyWorkout: Hashable, Identifiable, Sendable {
+    /// Its name from the forge: an ember glows without a sound, and spring steel is what bounces.
+    public let name: String
+    /// What it is, in plain words. It always stands with the name.
     public let title: String
     public let choices: WorkoutChoices
     public var id: String { title }
 
     public static let all: [ReadyWorkout] = [
-        ReadyWorkout(title: "Legs", choices: WorkoutChoices(area: .lower, style: .strength, length: .standard)),
-        ReadyWorkout(title: "Upper body", choices: WorkoutChoices(area: .upper, style: .strength, length: .standard)),
-        ReadyWorkout(title: "Core", choices: WorkoutChoices(area: .core, style: .strength, length: .short)),
-        ReadyWorkout(title: "Intervals", choices: WorkoutChoices(style: .intervals, length: .short)),
-        ReadyWorkout(title: "Long and strong", choices: WorkoutChoices(style: .strength, length: .long)),
-        ReadyWorkout(title: "Quiet at home", choices: WorkoutChoices(length: .short, isQuiet: true)),
-        ReadyWorkout(title: "Bounce", choices: WorkoutChoices(style: .bounce, length: .standard)),
-        ReadyWorkout(title: "Rope", choices: WorkoutChoices(style: .rope, length: .standard)),
-        ReadyWorkout(title: "Loosen up", choices: WorkoutChoices(style: .mobility, length: .short)),
-        ReadyWorkout(title: "Seven minutes", choices: WorkoutChoices(length: .minimum)),
+        ReadyWorkout(name: "Pillars", title: "Legs", choices: WorkoutChoices(area: .lower, style: .strength, length: .standard)),
+        ReadyWorkout(name: "Wings", title: "Upper body", choices: WorkoutChoices(area: .upper, style: .strength, length: .standard)),
+        ReadyWorkout(name: "The keel", title: "Core", choices: WorkoutChoices(area: .core, style: .strength, length: .short)),
+        ReadyWorkout(name: "Bellows", title: "Intervals", choices: WorkoutChoices(style: .intervals, length: .short)),
+        ReadyWorkout(name: "Full steel", title: "Long and strong", choices: WorkoutChoices(style: .strength, length: .long)),
+        ReadyWorkout(name: "Ember", title: "Quiet at home", choices: WorkoutChoices(length: .short, isQuiet: true)),
+        ReadyWorkout(name: "Spring steel", title: "Bounce", choices: WorkoutChoices(style: .bounce, length: .standard)),
+        ReadyWorkout(name: "Skylark", title: "Rope", choices: WorkoutChoices(style: .rope, length: .standard)),
+        ReadyWorkout(name: "Molten", title: "Loosen up", choices: WorkoutChoices(style: .mobility, length: .short)),
+        ReadyWorkout(name: "Spark", title: "Seven minutes", choices: WorkoutChoices(length: .minimum)),
     ]
 }
 

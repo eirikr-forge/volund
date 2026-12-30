@@ -28,12 +28,12 @@ struct ForgedRow: View {
                             Spacer()
                             stateMark
                         }
-                        words
+                        RowWords(title: title, detail: detail)
                     }
                 } else {
                     HStack(spacing: typeSize.isAccessibilitySize ? Spacing.small : Spacing.medium) {
                         if let symbol { picture(symbol) }
-                        words
+                        RowWords(title: title, detail: detail)
                         stateMark
                     }
                 }
@@ -55,15 +55,6 @@ struct ForgedRow: View {
         .accessibilityAddTraits(isLit ? .isSelected : [])
     }
 
-    private var words: some View {
-        VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text(title).role(.bodyStrong)
-            if let detail { Text(detail).role(.small, .textQuiet) }
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     @ViewBuilder private var stateMark: some View {
         if isOn != nil {
             Image(systemName: isLit ? "checkmark.circle.fill" : "circle")
@@ -80,6 +71,20 @@ struct ForgedRow: View {
         .frame(width: min(mark, 52), height: min(mark, 52))
         .frame(width: min(mark, 52) + Spacing.small)
         .shadow(color: isLit ? ColorToken.action.color.opacity(0.6) : .clear, radius: Spacing.small)
+    }
+}
+
+private struct RowWords: View {
+    let title: String
+    let detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.tight) {
+            Text(title).role(.bodyStrong)
+            if let detail { Text(detail).role(.small, .textQuiet) }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -132,12 +137,7 @@ struct SwitchRow: View {
                     Image(systemName: symbol).resizable().scaledToFit().foregroundStyle((isOn ? ColorToken.actionText : .steel).color)
                         .frame(width: 26, height: 26).frame(width: 26 + Spacing.small)
                 }
-                VStack(alignment: .leading, spacing: Spacing.tight) {
-                    Text(title).role(.bodyStrong)
-                    if let detail { Text(detail).role(.small, .textQuiet) }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                RowWords(title: title, detail: detail)
                 track
             }
             .padding(.horizontal, Spacing.regular)

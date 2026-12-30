@@ -93,6 +93,8 @@ public enum Body {
     public static let heel = -0.06
     public static let ball = 0.13
     public static let toeTip = 0.20
+    /// The joint of the toes, above the sole. The foot rolls over it when the heel rises.
+    static let toeJoint = 0.022
 
     /// Up the trunk, joint to joint.
     static let pelvisUp = 0.11
@@ -108,6 +110,8 @@ public enum Body {
     public static let forearm = 0.26
     /// From the wrist to the middle of a closed fist, and to the fingertips.
     public static let fist = 0.09
+    /// Where a bar lies in a closed hand, seen from the wrist: against the palm, not through the hand. See `GRIP` in `Sculpt/human.py`.
+    static func grip(_ side: Side) -> Vec { Vec(-0.035 * side.sign, -0.087, 0) }
     public static let hand = 0.18
 
     /// Hips above the ground with straight legs and flat feet.
@@ -133,7 +137,7 @@ public enum Body {
         case .thigh: (0.100, Vec(0, -0.186, 0))
         case .shank: (0.0465, Vec(0, -0.182, 0))
         case .foot: (0.0115, Vec(0, -0.04, 0.05))
-        case .toes: (0.003, Vec(0, -0.01, 0.03))
+        case .toes: (0.003, Vec(0, -0.012, 0.03))
         }
     }
 }
@@ -153,7 +157,7 @@ extension Part {
         case .thigh: [Vec(0, -0.2, 0.09), Vec(0, -0.2, -0.08)]
         case .shank: [Vec(0, 0, 0.05), Vec(0, 0, -0.05), Vec(0, -0.12, 0.045), Vec(0, -0.12, -0.066)]
         case .foot: [Vec(0, -Body.ankleHeight, Body.heel), Vec(0, -Body.ankleHeight, Body.ball), Vec(0.04, -Body.ankleHeight, 0.1), Vec(-0.04, -Body.ankleHeight, 0.1), Vec(0, 0, 0.02)]
-        case .toes: [Vec(0, 0, 0.065), Vec(0.04, 0, 0.03), Vec(-0.04, 0, 0.03), Vec(0, 0.028, 0.05)]
+        case .toes: [Vec(0, -Body.toeJoint, 0.065), Vec(0.04, -Body.toeJoint, 0.03), Vec(-0.04, -Body.toeJoint, 0.03), Vec(0, 0.006, 0.05)]
         }
     }
 }

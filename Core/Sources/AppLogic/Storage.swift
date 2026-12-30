@@ -11,7 +11,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var theme: Theme?
     public var appearance: Appearance?
     public var isSoundOff: Bool?
-    /// Who coaches. Nil in data from before there was a choice: the first one.
+    /// Whose voice coaches. Nil: the voice of the trainer.
     public var coach: CoachVoice?
     /// Nil until Calm was opened once.
     public var calm: CalmSettings?
@@ -21,6 +21,10 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var skin: FigureSkin?
     /// The colour of a muscle at work. Nil in the same way.
     public var flush: FigurePaint.Flush?
+    /// True when the trainer, or the theme, takes turns from day to day (`Turn`). Nil for a trainer means yes until one was chosen, and for a
+    /// theme no.
+    public var isTrainerAuto: Bool?
+    public var isThemeAuto: Bool?
 
     public init(reminder: ReminderTime? = nil, noticeReadOn: Date? = nil, isVoiceOff: Bool? = nil) {
         self.reminder = reminder

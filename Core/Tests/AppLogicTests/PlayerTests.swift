@@ -60,7 +60,8 @@ import Testing
     @Test func theLeftSideOfTheUserIsOnTheLeftOfTheScreen() throws {
         let exercise = try #require(engine.library["single-leg-calf-raise"])
         let item = WorkItem.example(exercise.id, engine: engine, dose: Dose(sets: 2, amount: 6, unit: .reps))
-        var run = Runs.run(Session.example([item]))
+        let after = WorkItem.example("goblet-squat", engine: engine, dose: Dose(sets: 1, amount: 6, unit: .reps))
+        var run = Runs.run(Session.example([item, after]))
         var director = FigureDirector(library: engine.library)
         Runs.go(&run) { $0.step.kind.isWork && $0.elapsed > 2 }
         #expect(run.step.side == .left)
@@ -71,9 +72,29 @@ import Testing
         #expect(shot.angle < 0)
         Runs.go(&run) { $0.step.kind.isWork && $0.step.side == .right && $0.elapsed > 2 }
         for _ in 0..<200 { shot = director.shot(of: run, after: 0.05) }
-        #expect(shot.angle > 0 && shot.pose.planted.contains { $0.part == .foot(.left) })
+        #expect(shot.angle > 0 && shot.pose.planted.contains { $0.part == .foot(.left) || $0.part == .toes(.left) })
         let turned = (0..<200).reduce(shot) { _, _ in director.shot(of: run, after: 0.05, isTurned: true) }
         #expect(abs(abs(turned.angle - shot.angle) - 70) < 1)
+
+        // A finger walks round it and the picture stays where it was left, with the whole figure in it.
+        for _ in 0..<50 {
+            director.drag(by: -10)
+            shot = director.shot(of: run, after: 1.0 / 60, isTurned: true)
+        }
+        #expect(abs(shot.angle - turned.angle - 225) < 1)
+        shot = (0..<200).reduce(shot) { _, _ in director.shot(of: run, after: 0.05, isTurned: true) }
+        #expect(abs(shot.angle - turned.angle - 225) < 1 && shot.width > 0.2 && shot.height > 0.2)
+        // A tap brings the best side back by the shorter way, and so does the next exercise.
+        shot = (0..<200).reduce(shot) { _, _ in director.shot(of: run, after: 0.05) }
+        let best = turned.angle.magnitude > 45 ? 8.0 : 78
+        #expect(abs((shot.angle - best).remainder(dividingBy: 360)) < 1)
+        director.drag(by: 200)
+        let id = run.item.exerciseID
+        Runs.go(&run) { $0.item.exerciseID != id && $0.step.kind.isWork }
+        for _ in 0..<200 { shot = director.shot(of: run, after: 0.05) }
+        #expect(!run.isFinished)
+        let view = Motions[run.item.exerciseID]!.view
+        #expect([view.angle, -view.angle].contains { abs((shot.angle - $0).remainder(dividingBy: 360)) < 1 })
     }
 
     /// The figure and the voice follow one clock: when a rep is counted, the figure stands at the end of the effort.

@@ -360,7 +360,7 @@ extension Motions {
     // MARK: The rope
 
     /// Where the hands turn it: elbows close to the ribs, hands ahead of the hips and a little out.
-    private static let ropeHands = Vec(0.355, 0.985, 0.20)
+    private static let ropeHands = Vec(0.346, 0.985, 0.195)
 
     /// Turned from the wrists. `turn` is 0 when the rope is under the feet.
     /// The hands ride up with the jump by `up`, a moment later than the hips; it is `pass` when the rope goes by under the feet.
@@ -368,17 +368,17 @@ extension Motions {
         let angle = (turn * 360).radians
         // The fist draws a small circle and the tip of the handle a wide one. The fist runs ahead of the rope and pulls it round.
         let pull = angle + 0.5
-        let circle = Vec(0, cos(pull), sin(pull)) * -0.024 + Vec(0, max(0, up) * 0.8, 0)
+        let circle = Vec(0, cos(pull), sin(pull)) * -0.024 + Vec(0, max(0, up) * 0.9, 0)
         for side in Side.allCases {
             let s = side.sign
             let grip = Vec(ropeHands.x * s, ropeHands.y, ropeHands.z) + circle + Vec(stance.hips.x, 0, 0)
             let handle = Vec(s, -0.16 * cos(pull), 0.22 - 0.24 * sin(pull)).unit()
-            stance.hold(side, grip, along: handle, out: Vec(0.55 * s, -0.42 - 0.14 * cos(pull), 0.85 - 0.14 * sin(pull)), elbow: Vec(0.35 * s, -0.55, -1))
+            stance.hold(side, grip, along: handle, out: Vec(0.55 * s, -0.42 - 0.14 * cos(pull), 0.85 - 0.14 * sin(pull)).square(to: handle), elbow: Vec(0.35 * s, -0.55, -1))
             stance.arms[side].girdle = Vec(0, 0.35 * up, -0.004)
             stance.props.append(Prop(side == .left ? "handle-left" : "handle-right", .handle, grip + handle * 0.035, Rotation(y: Vec.up.square(to: handle), z: handle)))
         }
         let (wide, y) = (ropeHands.x + 0.105, ropeHands.y)
-        stance.props.append(Prop("rope", .rope(width: wide * 2, depth: y + pass * 0.8 - 0.030 - 0.024 * cos(0.5)), Vec(stance.hips.x, y, ropeHands.z + 0.02) + circle, Rotation(turn * 360, about: .left)))
+        stance.props.append(Prop("rope", .rope(width: wide * 2, depth: y + pass * 0.9 - 0.030 - 0.024 * cos(0.5)), Vec(stance.hips.x, y, ropeHands.z + 0.02) + circle, Rotation(turn * 360, about: .left)))
     }
 
     private static func bounce(_ moment: Moment, period: Double, flight: Double, centre: Double, turns: Double = 1) -> Stance {

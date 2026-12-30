@@ -99,14 +99,7 @@ import Testing
 
     // MARK: Months of training
 
-    struct Life: Sendable, CustomTestStringConvertible {
-        var name: String
-        var regions: [InjuryRegion]
-        var equipment: Set<Equipment>
-        var goals: Set<Track>
-        var level: Int
-        var testDescription: String { name }
-    }
+    typealias Life = LifeTests.Life
 
     static let lives: [Life] = [
         Life(name: "ankle in rebuild", regions: [Fixture.region(.leftAnkle, .rebuild)], equipment: Set(Equipment.allCases), goals: [.bounce, .knees], level: 2),

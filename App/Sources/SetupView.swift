@@ -72,8 +72,9 @@ struct SetupView: View {
             if state.settings.isVoiceOff != true, Recordings.areThere {
                 Text("Coach’s voice").role(.heading).padding(.top, Spacing.small).accessibilityAddTraits(.isHeader)
                 ChoiceList {
+                    ForgedRow(title: "The trainer’s own", isOn: state.settings.coach == nil) { model.setCoach(nil) }
                     ForEach(CoachVoice.allCases, id: \.self) { who in
-                        CoachRow(who: who, isOn: who == state.settings.coach ?? .man) { model.setCoach(who) }
+                        CoachRow(who: who, isOn: who == state.settings.coach) { model.setCoach(who) }
                     }
                 }
             }
@@ -101,14 +102,7 @@ private struct CoachRow: View {
     var body: some View {
         HStack(spacing: Spacing.small) {
             ForgedRow(title: who.title, isOn: isOn, action: choose)
-            Button { Voice.shared.hear(who) } label: {
-                Image(systemName: "play.fill").foregroundStyle(ColorToken.actionText.color)
-                    .frame(width: Spacing.tapTarget + Spacing.small, height: Spacing.tapTarget + Spacing.small)
-                    .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-                    .contentShape(.rect)
-            }
-            .buttonStyle(PressedStyle())
-            .accessibilityLabel("Hear the \(who.title.lowercased())")
+            RowButton(symbol: "play.fill", name: "Hear the \(who.title.lowercased())") { Voice.shared.hear(who) }
         }
     }
 }
@@ -155,7 +149,7 @@ private struct TopicView: View {
         case .rope:
             RopePicker(minutes: profile.usualRopeWeek?.minutes ?? 0) { minutes in model.edit { $0.setRope(minutes: minutes, in: &$1) } }
         case .look: LookPicker(settings: state.settings)
-        case .figure: SkinPicker(chosen: state.settings.skin ?? .standard, flush: state.settings.flush ?? .standard)
+        case .figure: SkinPicker(chosen: state.settings.takesTurns ? nil : state.settings.skin ?? .standard, flush: state.settings.flush ?? .standard)
         }
     }
 }

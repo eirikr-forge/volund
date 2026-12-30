@@ -14,7 +14,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.8"
+    MARKETING_VERSION: "0.8.1"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     # The app is signed when it is installed, not here.
@@ -29,8 +29,6 @@ targets:
       - App/Sources
       - App/Assets.xcassets
       - path: App/Fonts
-        buildPhase: resources
-      - path: App/Skins
         buildPhase: resources
       - path: App/Posters
         buildPhase: resources

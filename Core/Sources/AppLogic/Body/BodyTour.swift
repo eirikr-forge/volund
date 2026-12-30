@@ -15,46 +15,37 @@ public struct BodyTour: Sendable {
 
     private let build: Skin.Build
     private let framing = Framing("", tempo: Tempo(eccentric: 1, pauseBottom: 0, concentric: 1, pauseTop: 0), angle: 0)
-    /// Degrees round the figure. It keeps counting past a full turn, so it never spins back.
-    private var angle = Glide(20)
-    private var goal = 20.0
+    private var turntable = Turntable(20)
     private var breath = 0.0
-
-    /// A finger that crosses the figure's height once, turns it by about half.
-    static let degreesPerPoint = 0.45
 
     public init(_ skin: FigureSkin, showing muscle: Muscle? = nil) {
         build = skin.build
         if let muscle {
             show(muscle)
-            angle = Glide(goal)
+            turntable.go(0, true)
         }
     }
 
     // MARK: Turning
 
-    /// The skin under the finger goes where the finger goes.
-    public mutating func drag(by points: Double) {
-        goal = angle.value - points * BodyTour.degreesPerPoint
-        angle = Glide(goal)
-    }
+    public mutating func drag(by points: Double) { turntable.drag(by: points) }
 
     /// The finger has let go, and the figure turns on a little.
-    public mutating func letGo(_ points: Double) { goal = angle.value - min(200, max(-200, points)) * BodyTour.degreesPerPoint }
+    public mutating func letGo(_ points: Double) { turntable.letGo(points) }
 
     // MARK: Choosing
 
     /// Lights a muscle and turns the figure so it is seen, by the shorter way round.
     public mutating func show(_ muscle: Muscle) {
         self.muscle = muscle
-        let ways = [muscle.bestSide, -muscle.bestSide].map { side in goal + (side - goal).remainder(dividingBy: 360) }
-        goal = ways.min { abs($0 - goal) < abs($1 - goal) } ?? goal
+        func way(_ side: Double) -> Double { abs((side - turntable.goal).remainder(dividingBy: 360)) }
+        turntable.turn(to: way(-muscle.bestSide) < way(muscle.bestSide) ? -muscle.bestSide : muscle.bestSide)
     }
 
     /// Lights what was touched. It is seen already, so the figure stands still.
     public mutating func light(_ muscle: Muscle?) {
         self.muscle = muscle
-        goal = angle.value
+        turntable.stop()
     }
 
     /// The next one from the head down, for whoever does not point: 1 forward, -1 back.
@@ -68,7 +59,7 @@ public struct BodyTour: Sendable {
 
     public mutating func shot(after seconds: Double) -> FigureShot {
         breath += seconds
-        angle.go(to: goal, seconds)
+        turntable.go(seconds)
         return shot
     }
 
@@ -76,7 +67,7 @@ public struct BodyTour: Sendable {
     private var shot: FigureShot {
         FigureShot(
             pose: Stance.standing.breathing(sin(breath * 2 * .pi / 4.2)).solved(), fists: Both(false), props: [], ground: .zero, heat: muscle.map { [$0: 1] } ?? week,
-            angle: angle.value, centre: framing.centre, width: framing.width, height: framing.height)
+            angle: turntable.angle, centre: framing.centre, width: framing.width, height: framing.height)
     }
 
     // MARK: Touching
@@ -186,7 +177,8 @@ public struct BodyTour: Sendable {
             return strength >= Surface.edge ? muscle : nil
         }
 
-        /// Where a line meets a triangle: how far along, and how much of the second and third corner is in that point.
+        /// Where a line meets a triangle: how far along, and how much of the second and third corner is in that point. Each triangle reaches a
+        /// hair beyond its edges, or a line right through a corner slips between them and finds the back of the leg.
         private static func hit(_ from: SIMD3<Float>, _ along: SIMD3<Float>, _ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) -> (far: Float, b: Float, c: Float)? {
             func cross(_ p: SIMD3<Float>, _ q: SIMD3<Float>) -> SIMD3<Float> {
                 let first = SIMD3(p.y, p.z, p.x) * SIMD3(q.z, q.x, q.y)
@@ -199,10 +191,11 @@ public struct BodyTour: Sendable {
             guard abs(flat) > 1e-12 else { return nil }
             let start = from - a
             let shareB = dot(start, square) / flat
-            guard shareB >= 0, shareB <= 1 else { return nil }
+            let hair: Float = 0.001
+            guard shareB >= -hair, shareB <= 1 + hair else { return nil }
             let turned = cross(start, side)
             let shareC = dot(along, turned) / flat
-            guard shareC >= 0, shareB + shareC <= 1 else { return nil }
+            guard shareC >= -hair, shareB + shareC <= 1 + hair else { return nil }
             let far = dot(other, turned) / flat
             return far > 0 ? (far, shareB, shareC) : nil
         }

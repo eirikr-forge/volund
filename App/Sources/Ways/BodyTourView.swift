@@ -16,15 +16,13 @@ struct BodyTourView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Turn it. Touch a muscle.").role(.small, .textQuiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.regular)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .opacity(guide?.muscle == nil ? 1 : 0)
-                .accessibilityHidden(true)
             stage
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 if let muscle = guide?.muscle { words(muscle) } else { rest }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The words take the height they need, and the figure stands in what is left.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(Spacing.regular)
             .background(ColorToken.surface.color.opacity(0.92), in: .rect(cornerRadius: Radius.poster))
             .overlay { RoundedRectangle(cornerRadius: Radius.poster).strokeBorder(ColorToken.line.color, lineWidth: Spacing.hairline) }
@@ -33,7 +31,7 @@ struct BodyTourView: View {
             .animated(.turn, value: guide?.muscle)
         }
         // These words are large from the start. Beyond this size they would take the place of the figure.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sheet(item: $card) { BodyCardSheet(card: $0) }
         .onAppear {
             guard guide == nil, let record = model.state?.record, let engine = model.engine else { return }
@@ -74,7 +72,18 @@ struct BodyTourView: View {
             .accessibilityHint("Goes through the muscles")
             .accessibilityAdjustableAction { way in guide?.step(way == .decrement ? -1 : 1) }
             .accessibilityIdentifier("figure")
-            .overlay { if let guide, guide.muscle == nil { TagLayer(tags: guide.shown).transition(.opacity) } }
+            .overlay(alignment: .topLeading) {
+                if let guide, guide.muscle == nil {
+                    TagLayer(tags: guide.shown).transition(.opacity)
+                    Text("Turn it. Touch a muscle.").role(.small, .textQuiet).padding(.horizontal, Spacing.regular)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        // Above the head, never across the body.
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
             .animated(.turn, value: guide?.muscle == nil)
     }
 
@@ -114,7 +123,7 @@ struct BodyTourView: View {
         let chosen = BodyCard(muscle)
         HStack(alignment: .top, spacing: Spacing.small) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(chosen.title).role(.farTitle).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                Text(chosen.title).role(.tile).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
                 Text(chosen.anatomicalName ?? "").role(.body, .textQuiet)
                 if let training = model.training(of: muscle, now: .now) { Text(training.week).role(.bodyStrong, .actionText) }
             }
@@ -130,17 +139,7 @@ struct BodyTourView: View {
     }
 
     private func arrow(_ symbol: String, _ name: String, _ way: Int) -> some View {
-        Button { guide?.step(way) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(ColorToken.actionText.color)
-                .frame(width: 56, height: 56)
-                .background(ColorToken.raised.color, in: .circle)
-                .overlay { Circle().strokeBorder(ColorToken.edge.color, lineWidth: 1) }
-                .contentShape(.circle)
-        }
-        .buttonStyle(PressedStyle())
-        .accessibilityLabel(name)
+        EdgedButton(symbol: symbol, name: name, size: 56, ground: .raised) { guide?.step(way) }
     }
 }
 
@@ -236,10 +235,7 @@ final class BodyGuide: NSObject {
             }.value
         }
         // It is held by the link for as long as that runs.
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
-        link.add(to: .main, forMode: .common)
-        self.link = link
+        link = .running(self, #selector(tick))
     }
 
     func end() {

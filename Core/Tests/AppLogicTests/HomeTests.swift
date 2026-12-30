@@ -98,6 +98,8 @@ import Testing
                 let made = start.make(for: record, engine: Setup.engine, now: later, timeZone: Setup.utc)
                 #expect(preview.session.blocks == made.session.blocks && preview.day == day && preview.session.hasTheSameWork(as: made.session))
                 #expect(preview.size.hasPrefix("25 min · ") && !preview.main.isEmpty && !preview.toolWords.contains("wall"))
+                let jumps = preview.session.items.contains { Setup.engine.library[$0.exerciseID]!.hasLandings }
+                #expect(preview.toolWords.contains("shoes") == jumps)
                 #expect(start == start.withoutPain && start.words == "25 min · normal energy")
             }
         }

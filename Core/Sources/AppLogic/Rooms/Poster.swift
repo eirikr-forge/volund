@@ -8,8 +8,12 @@ public struct Poster: Hashable, Sendable {
 
     public init(_ exerciseID: String, _ light: PosterLight) { (self.exerciseID, self.light) = (exerciseID, light) }
 
-    /// The name of its picture. There is one of every exercise for the man and one for the woman.
+    /// The name of its picture. There is one of every exercise for the man and one for the woman, and beside each the light on the clothes,
+    /// from which `Dye` makes those of the day.
     public static func file(_ exerciseID: String, _ skin: FigureSkin) -> String { "\(skin.build.rawValue)-\(exerciseID)" }
+    public static let cloth = "-cloth"
+    /// The trainer standing there, for the choice in the setup.
+    public static let portrait = "portrait"
 
     /// Right as exercises, but as a picture they say little: a foot from close by, or a body that only stands there.
     static let plain: Set<String> = [

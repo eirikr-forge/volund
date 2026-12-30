@@ -110,7 +110,7 @@ final class FigureStage {
 
     /// The camera, the lights and the floor are there before any view is, so a view never opens on an empty stage.
     private init() {
-        painter = SkinPainter(skin, in: theme, isPlain: Steel.isPlain)
+        painter = SkinPainter(skin, isPlain: Steel.isPlain)
         root.addChild(rig)
         root.addChild(floor)
         lights()

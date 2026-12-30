@@ -19,6 +19,10 @@ extension Motions {
 /// Quiet breathing, -1 to 1, so a hold never looks frozen.
 func breath(_ moment: Moment, every seconds: Double = 4) -> Double { sin(moment.seconds * 2 * .pi / seconds) }
 
+/// Slowly into a stretch, a long stay there, and a little out again before the next breath goes deeper: 0 to 1, once in each loop.
+/// So a stretch shows which way it goes and how deep, and is still seen held.
+func sinking(_ moment: Moment) -> Double { stage(moment.phase, 0.03, 0.22) * (1 - stage(moment.phase, 0.87, 1)) }
+
 extension Stance {
     /// A foot flat on the ground or on something that high.
     mutating func plant(_ side: Side, x: Double, y: Double = 0, z: Double = 0, out: Double = 8) {
@@ -36,13 +40,16 @@ extension Stance {
         planted += Anchor.frontFoot(side)
     }
 
-    /// Both fists at the chest round one dumbbell held upright.
+    /// One dumbbell upright at the chest, its upper weight between the palms like a cup.
     mutating func holdAtChest() {
         let chest = Pose.trunkFrames(self).chest
-        let middle = chest(Vec(0, 0.17, 0.215))
+        let middle = chest(Vec(0, 0.17, 0.226))
         for side in Side.allCases {
-            let grip = middle + chest.rotation(Vec(0.052 * side.sign, 0.035, 0))
-            hold(side, grip, along: chest.rotation(Vec(-0.25 * side.sign, 0.35, 0.9)), out: chest.rotation(Vec(-0.35 * side.sign, 0.9, 0.25)), elbow: chest.rotation(Vec(0.45 * side.sign, -1, -0.1)))
+            let (out, fingers) = (chest.rotation(Vec(side.sign, -0.30, 0)).unit(), chest.rotation(Vec(0.10 * side.sign, 0.80, 0.60)).unit())
+            let point = middle + chest.rotation(Vec(0.050 * side.sign, 0.088, 0))
+            let hand = Rotation.palm(side, towards: -out, fingers: fingers)
+            reach(side, point + out * 0.030 - fingers * 0.075, elbow: chest.rotation(Vec(0.45 * side.sign, -1, -0.1)), hand: hand)
+            ease[side] = 0.3
         }
         // Upright, so its bar runs along the body.
         props.append(Prop("dumbbell", .dumbbell, middle, chest.rotation * Rotation(90, about: .ahead)))
@@ -53,8 +60,8 @@ extension Stance {
     mutating func carry(_ side: Side, along: Vec = .ahead) {
         let pose = solved()
         let hand = pose[.hand(side)]
-        load = hand(Vec(0, -Body.fist, 0))
-        props.append(Prop("dumbbell", .dumbbell, hand(Vec(0, -Body.fist, 0)), Rotation(y: hand.rotation.y, z: along.cross(hand.rotation.y))))
+        load = hand(Body.grip(side))
+        props.append(Prop("dumbbell", .dumbbell, hand(Body.grip(side)), Rotation(y: hand.rotation.y, z: along.cross(hand.rotation.y))))
     }
 }
 
@@ -139,7 +146,7 @@ extension Motions {
         "squat": Motion(.angled) { squat($0) },
         "box-squat-high": Motion(.angled) { highSeat($0) },
         "slant-board-squat": Motion(.angled) { slantSquat($0) },
-        "goblet-squat": Motion(.angled, fists: Both(true)) { squat($0, depth: 0.45, lean: 31) { stance, _ in stance.holdAtChest() } },
+        "goblet-squat": Motion(.angled) { squat($0, depth: 0.45, lean: 31) { stance, _ in stance.holdAtChest() } },
         "jump-prep-squat": Motion(.angled) { squat($0, depth: 0.76, lean: 28, half: 0.13, out: 8) { armsSwing(&$0, $1, up: 75) } },
         "squat-to-reach": Motion(.angled) {
             squat($0, depth: 0.64, lean: 28) { stance, down in

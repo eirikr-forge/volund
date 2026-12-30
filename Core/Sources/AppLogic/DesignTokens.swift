@@ -296,8 +296,8 @@ public enum RoomLight {
 public enum StageColor: CaseIterable, Sendable {
     /// The tools, and a wall one can see through.
     case wood, iron, rubber, stone, glass
-    /// The person: skin, hair and eyes, and what they train in.
-    case skin, hair, eyeWhite, iris, pupil, lips, shirt, shorts, sock, shoe, sole
+    /// The person: skin, hair and eyes. What they train in is in `Wardrobe`.
+    case skin, fairSkin, hair, eyeWhite, iris, pupil, lips, fairLips
     /// The light from the roof, from the fire behind it, and from the window.
     case roofLight, fireLight, windowLight
     /// What the tools and the eyes mirror, from the floor up to the roof, and the bright places in it.
@@ -311,17 +311,15 @@ public enum StageColor: CaseIterable, Sendable {
         case .iron: of(.steel).mixed(with: of(.line), 0.4)
         case .stone: of(.edge).mixed(with: of(.line), 0.7)
         case .glass: of(.textQuiet)
-        case .skin: RGB(0xBE8863)
+        // His, and hers, which is a little fairer.
+        case .skin: RGB(0xB27A54)
+        case .fairSkin: RGB(0xCC9D83)
         case .hair: RGB(0x2A1F1A)
         case .eyeWhite: RGB(0xE9E6E1)
         case .iris: RGB(0x4A3020)
         case .pupil: RGB(0x0B0A0A)
-        case .lips: RGB(0xA8665A)
-        // Plain and grey: light enough to stand out from the dark room, dark enough for a muscle to shine through.
-        case .shirt: RGB(0x7E8BA0)
-        case .shorts: RGB(0x465672)
-        case .sock, .shoe: RGB(0xE9ECF0)
-        case .sole: of(.action)
+        case .lips: RGB(0x98624C)
+        case .fairLips: RGB(0xB56E64)
         case .roofLight: RGB(0xF2F7FF)
         case .fireLight, .mirrorFire: of(.action).mixed(with: Metal.shine, 0.25)
         case .windowLight, .mirrorWindow: RGB(0xC9DAFF)
@@ -334,20 +332,20 @@ public enum StageColor: CaseIterable, Sendable {
         }
     }
 
-    public static func of(_ zone: Skin.Zone) -> StageColor {
+    /// The colour of a bit of the person. A theme does not change it.
+    public static func color(of zone: Skin.Zone, on figure: FigureSkin, in kit: Kit) -> RGB {
+        let own: StageColor
         switch zone {
-        case .skin: .skin
-        case .hair: .hair
-        case .white: .eyeWhite
-        case .iris: .iris
-        case .pupil: .pupil
-        case .lips: .lips
-        case .shirt: .shirt
-        case .shorts: .shorts
-        case .sock: .sock
-        case .shoe: .shoe
-        case .sole: .sole
+        case .shirt: return kit.shirt
+        case .shorts: return kit.shorts
+        case .skin: own = figure == .woman ? .fairSkin : .skin
+        case .hair: own = .hair
+        case .white: own = .eyeWhite
+        case .iris: own = .iris
+        case .pupil: own = .pupil
+        case .lips: own = figure == .woman ? .fairLips : .lips
         }
+        return own.color(in: .midnight)
     }
 
     public static func of(_ stuff: Stuff) -> StageColor {
@@ -368,7 +366,6 @@ public enum Spacing {
     public static let regular: Double = 16
     public static let large: Double = 24
     public static let huge: Double = 32
-    public static let vast: Double = 48
     /// The smallest side of anything that can be tapped. Apple asks for 44.
     public static let tapTarget: Double = 48
 }
@@ -436,25 +433,26 @@ public enum TypeRole: CaseIterable, Sendable {
         }
     }
 
-    /// In points, at the standard text size.
+    /// In points, at the standard text size. A page has one large thing on it at most, and it does not shout. Only in the player words are
+    /// larger, because they are read from two metres.
     public var size: Double {
         switch self {
         case .wordmark: 58
-        case .title: 36
-        case .heading: 25
+        case .title: 32
+        case .heading: 22
         case .body, .bodyStrong: 17
         case .action: 18
         case .small: 15
         case .label: 12
         case .verse: 23
         case .number: 42
-        case .statement: 24
+        case .statement: 20
         case .farTitle: 50
         case .far: 40
-        case .room: 58
-        case .poster: 92
-        case .tile: 32
-        case .giant: 140
+        case .room: 40
+        case .poster: 56
+        case .tile: 26
+        case .giant: 78
         }
     }
 

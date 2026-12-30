@@ -55,7 +55,7 @@ struct TrainRoom: View {
                         .accessibilityIdentifier("programs")
                 }
                 EvenGrid(items: ways.ready.filter(chosen.fits), columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: Spacing.medium) { ready in
-                    PosterTile(title: ready.workout.title, detail: ready.size, poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
+                    PosterTile(title: ready.workout.name, detail: "\(ready.workout.title) · \(ready.minutes) min", poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
                         .accessibilityIdentifier("ready-\(ready.id)")
                 }
                 .animated(.strike, value: chosen)
@@ -93,17 +93,10 @@ private struct OwnRow: View {
     var body: some View {
         HStack(spacing: Spacing.small) {
             ForgedRow(title: own.workout.name, detail: own.detail) { model.start(.own(id: own.workout.id, name: own.workout.name)) }
-            Button {
+            RowButton(symbol: "pencil", name: "Change \(own.workout.name)") {
                 HapticPlayer.shared.play(.tap)
                 model.waysPage = .build(WorkoutDraft(own.workout))
-            } label: {
-                Image(systemName: "pencil").font(.system(size: 20, weight: .semibold)).foregroundStyle(ColorToken.actionText.color)
-                    .frame(width: Spacing.tapTarget + Spacing.small, height: Spacing.tapTarget + Spacing.small)
-                    .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-                    .contentShape(.rect)
             }
-            .buttonStyle(PressedStyle())
-            .accessibilityLabel("Change \(own.workout.name)")
         }
     }
 }

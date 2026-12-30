@@ -148,7 +148,7 @@ struct StartView: View {
         // The figure gets ready while the user answers, so the session begins at once.
         .task(id: made?.session.id) {
             guard let made, let engine = model.engine else { return }
-            Voice.shared.choose(model.state?.settings.coach ?? .man)
+            Voice.shared.choose(model.voice)
             if model.state?.settings.isVoiceOff != true { SessionPlayer.prepareVoice(for: made.session, engine: engine) }
             await FigureStage.shared.wait(for: made.session, engine: engine)
         }

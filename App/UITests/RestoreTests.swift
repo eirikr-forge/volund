@@ -2,7 +2,7 @@ import XCTest
 
 /// Training outlives the app. The first half trains and lets the app write its copy into a folder. Then app.yml deletes the app, and
 /// the second half installs it anew and brings the copy back. The folder lies outside the app, as one in iCloud Drive would.
-final class RestoreTests: XCTestCase {
+final class RestoreTests: Walk {
     private static let folder = URL(fileURLWithPath: "/tmp/volund-copies", isDirectory: true)
     private static let before = folder.appendingPathComponent("before.txt")
 
@@ -12,16 +12,7 @@ final class RestoreTests: XCTestCase {
         try? FileManager.default.removeItem(at: Self.folder)
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let app = open()
-        for name in ["Begin", "I have read this", "Bounce", "Continue", "Some training", "Continue", "Left ankle", "Rebuild", "Save"] { press(name, in: app) }
-        Thread.sleep(forTimeInterval: 1.5)
-        press("Continue", in: app)
-        // The days, as they are offered.
-        XCTAssertTrue(app.buttons["Monday"].waitForExistence(timeout: 10))
-        press("Continue", in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["Remind me"].firstMatch.waitForExistence(timeout: 10))
-        press("Continue", in: app)
-        allowReminders()
-        for name in ["Two dumbbells", "Continue", "Later", "Begin training"] { press(name, in: app) }
+        answerTheSetup(in: app)
 
         press("train", in: app)
         answerNoPain(in: app)
@@ -116,18 +107,6 @@ final class RestoreTests: XCTestCase {
         return try line(copy)
     }
 
-    @MainActor private func allowReminders() {
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
-    }
-
-    @MainActor private func answerNoPain(in app: XCUIApplication) {
-        let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
-    }
-
     /// Moves the page until the whole element stands above the buttons at its foot.
     @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
         let foot = app.descendants(matching: .any)["foot"].firstMatch
@@ -138,7 +117,7 @@ final class RestoreTests: XCTestCase {
         XCTAssertTrue(element.exists, "\(element) is missing")
     }
 
-    @MainActor private func press(_ name: String, in app: XCUIApplication) {
+    @MainActor override func press(_ name: String, in app: XCUIApplication) {
         let button = app.buttons[name].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "\(name) is missing")
         let foot = app.descendants(matching: .any)["foot"].firstMatch

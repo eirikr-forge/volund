@@ -1,7 +1,7 @@
 import XCTest
 
 /// The promises of Stage 4B, counted and timed on the real screens.
-final class WaysTests: XCTestCase {
+final class WaysTests: Walk {
     private static let folder = URL(fileURLWithPath: "/tmp/volund-export", isDirectory: true)
     private var taps = 0
 
@@ -142,25 +142,20 @@ final class WaysTests: XCTestCase {
         return app
     }
 
-    @MainActor private func answerNoPain(in app: XCUIApplication) {
-        let bar = app.descendants(matching: .any)["Left ankle"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 10), "the pain question is missing")
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+    @MainActor override func answerNoPain(in app: XCUIApplication) {
+        super.answerNoPain(in: app)
         taps += 1
-        XCTAssertEqual(bar.value as? String, "0 of 10, No pain")
     }
 
     /// Answers the iPhone's own question, which lies over the page.
     @MainActor private func confirm(_ name: String, in app: XCUIApplication) {
-        let button = app.buttons[name].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(name) is missing")
-        button.tap()
+        super.press(name, in: app)
         taps += 1
     }
 
     /// Moves the page only when the button is not in sight. The iPhone's own word on that will not do:
     /// iOS 27 also calls a row pressable that lies wholly behind the foot, where the touch lands on the foot.
-    @MainActor private func press(_ name: String, in app: XCUIApplication) {
+    @MainActor override func press(_ name: String, in app: XCUIApplication) {
         let button = app.buttons[name].firstMatch
         let feet = app.descendants(matching: .any).matching(identifier: "foot")
         /// Of the buttons at the foot of a page, or of the bar that leads from room to room.
@@ -181,9 +176,6 @@ final class WaysTests: XCTestCase {
 
     @MainActor private func keep(_ app: XCUIApplication, as name: String) {
         // Of the whole screen: asking the app itself can take a minute while a page of the iPhone lies over it.
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = "\(name)-\(ProcessInfo.processInfo.environment["LOOK"] ?? "light")"
-        picture.lifetime = .keepAlways
-        add(picture)
+        keep(XCUIScreen.main.screenshot(), as: "\(name)-\(ProcessInfo.processInfo.environment["LOOK"] ?? "light")")
     }
 }

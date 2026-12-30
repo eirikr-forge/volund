@@ -1,10 +1,11 @@
 import AppLogic
 import Core
+import Foundation
 
 /// The app's own drawings as SVG, to look at them on a PC without building the app.
 enum Art {
     /// Set once, from the options.
-    nonisolated(unsafe) static var theme = Theme.midnight
+    nonisolated(unsafe) static var theme = ProcessInfo.processInfo.environment["THEME"].flatMap(Theme.init(rawValue:)) ?? .midnight
     nonisolated(unsafe) static var look = Look.dark
 
     static func svg(_ name: String?, days: Set<Weekday>, joints: Set<Joint>) -> String? {

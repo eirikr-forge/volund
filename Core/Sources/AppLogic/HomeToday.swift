@@ -20,6 +20,8 @@ public struct HomeToday: Hashable, Sendable {
         /// The exercises that carry it.
         public let main: [String]
         public let tools: [Equipment]
+        /// It has jumps or the rope in it. The figure is barefoot, and so may the user be, but not for these.
+        public let wantsShoes: Bool
         /// Why it is gentler than usual, after pain or an unpleasant session. Nil when it is not.
         public let gentler: String?
         /// Every exercise, for the page behind the card.
@@ -33,14 +35,15 @@ public struct HomeToday: Hashable, Sendable {
             size = "\(session.length.minutes) min · " + (count == 1 ? "1 exercise" : "\(count) exercises")
             main = SessionStart.highlights(of: session, library: engine.library)
             tools = SessionStart.tools(for: session, library: engine.library)
+            wantsShoes = session.items.contains { engine.library[$0.exerciseID]?.hasLandings == true }
             gentler = made.advice?.text ?? made.notes.first { $0.kind == .adaptation || $0.kind == .feeling }?.text
             outline = SessionOutline(made, engine: engine)
         }
 
-        /// "Have ready: dumbbell and band."
+        /// "Have ready: rope, band and shoes for the jumps."
         public var toolWords: String {
-            guard !tools.isEmpty else { return "No equipment needed." }
-            let names = tools.map { $0.title.lowercased() }
+            let names = tools.map { $0.title.lowercased() } + (wantsShoes ? ["shoes for the jumps"] : [])
+            guard !names.isEmpty else { return "No equipment needed." }
             return "Have ready: " + (names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]) + "."
         }
     }
@@ -190,6 +193,25 @@ public enum SessionFocus {
             default: words
             }
         }
+
+        /// Its names from the forge, which take turns, for the large words of Today. The sentence below them says it plainly. Two words at
+        /// most, and none longer than eight letters.
+        public var names: [String] {
+            switch self {
+            case .ropeTest: ["Race yourself"]
+            case .rope: ["Skylark", "Air light"]
+            case .speed: ["Burst", "Hot coals", "Quick fire"]
+            case .landings: ["Cat feet", "Feather fall", "Soft steel"]
+            case .jumps: ["Take flight", "Spring steel", "Skyward"]
+            case .legs: ["Pillars", "Iron roots", "Bedrock"]
+            case .upper: ["Wings", "Flex", "Hammer arm"]
+            case .middle: ["The keel", "Iron core"]
+            case .strength: ["Forged", "Full steel"]
+            case .stamina: ["Bellows", "Long burn", "Second wind"]
+            }
+        }
+
+        public func name(on day: Int) -> String { names[(day % names.count + names.count) % names.count] }
 
         /// When it is all there is today.
         var alone: String {

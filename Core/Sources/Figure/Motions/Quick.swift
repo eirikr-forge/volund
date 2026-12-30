@@ -104,7 +104,7 @@ extension Motions {
             if lift == 0 { stance.planted += Anchor.frontFoot(foot) }
             stance.hang(foot, raise: 20 + (foot == side ? -9 : 9) * up, out: 12, bend: 82)
         }
-        stance.props = [Prop("seat", .box(Vec(0.46, seat, 0.40)), Vec(0, 0, -0.13))]
+        stance.props = [Prop("seat", .box(Vec(0.46, seat, 0.40)), Vec(0, 0, -0.05))]
         return stance
     }
 
