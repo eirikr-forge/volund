@@ -310,21 +310,25 @@ private struct Moment<Footer: View>: View {
                         Text(summary.title).role(.title).accessibilityAddTraits(.isHeader)
                         Text(summary.detail).role(.body, .textQuiet).fixedSize(horizontal: false, vertical: true)
                     }
-                    if let home = model.home(now: .now) { WeekWingPicture(home: home, cooling: session.day.weekday) }
-                    HStack(alignment: .top, spacing: Spacing.medium) {
-                        VStack(alignment: .leading, spacing: Spacing.medium) {
-                            if let deed = summary.deed { Text(deed.replacing("-", with: "-\u{2060}")).role(.statement, .effort) }
-                            Text(summary.size).role(.bodyStrong, .textQuiet)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        if let deed = summary.deed { Text(deed.replacing("-", with: "-\u{2060}")).role(.statement, .effort) }
+                        Text(summary.size).role(.body, .textQuiet)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    VStack(spacing: Spacing.medium) {
                         if hasRoom {
+                            // The body that has worked stands in the middle, as large as there is room.
                             Color.clear
-                                .frame(minWidth: 128, maxWidth: 128, minHeight: 200, maxHeight: .infinity)
+                                .frame(maxWidth: .infinity, minHeight: 240, maxHeight: .infinity)
                                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.player?.above = $0 }
                                 .accessibilityHidden(true)
                         }
+                        if let home = model.home(now: .now) {
+                            WeekWingPicture(home: home, cooling: session.day.weekday, isSmall: hasRoom).frame(maxWidth: hasRoom ? 190 : .infinity)
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                     .frame(maxHeight: .infinity)
                 }
                 .padding(.horizontal, Spacing.regular)

@@ -51,7 +51,7 @@ struct TrainRoom: View {
                 let chosen = filters.contains(filter) ? filter : .all
                 if filters.count > 1 { FilterLine(all: filters, chosen: chosen, title: \.title) { filter = $0 } }
                 if chosen == .all {
-                    WidePoster(label: ways.program.label, title: ways.program.title, detail: ways.program.line, poster: ways.program.poster) { model.waysPage = .programs }
+                    WidePoster(label: ways.program.label, title: ways.program.title, detail: ways.program.line, poster: ways.program.poster, isLit: true) { model.waysPage = .programs }
                         .accessibilityIdentifier("programs")
                 }
                 EvenGrid(items: ways.ready.filter(chosen.fits), columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: Spacing.medium) { ready in

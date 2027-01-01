@@ -35,7 +35,7 @@ struct BodyRoom: View {
                 FigureView()
                 BodyTourView(start: model.bodyMuscle)
             }
-            if model.bodyPart != .worked { ScrollView { page }.scrollBounceBehavior(.always) }
+            if model.bodyPart != .worked { ScrollView { page.entering().id(model.bodyPart) }.scrollBounceBehavior(.always) }
         }
         .safeAreaInset(edge: .top) { head }
         .environment(\.colorScheme, .dark)
@@ -125,11 +125,13 @@ private struct LearnPart: View {
     @State private var part = Part.muscles
     @State private var open: BodyCard?
 
+    private func picture(_ card: BodyCard) -> RowPicture? { if case .muscle(let muscle) = card.topic { .muscle(muscle) } else { nil } }
+
     var body: some View {
         Text("What works when you train, and what the words mean. A few minutes at a time is enough.").role(.body, .textQuiet)
         Chips(all: Part.allCases, chosen: part, title: \.title) { part = $0 }
         ChoiceList {
-            ForEach(part.cards) { card in ForgedRow(title: card.title, detail: card.anatomicalName) { open = card } }
+            ForEach(part.cards) { card in ForgedRow(picture: picture(card), title: card.title, detail: card.anatomicalName) { open = card } }
         }
         .sheet(item: $open) { BodyCardSheet(card: $0) }
         #if DEBUG
@@ -155,15 +157,21 @@ private struct StretchPart: View {
                 ) { model.stretch(after: nil) }
                 RoomHeading(title: "In them today")
                 Card {
-                    ForEach(names(gentle, engine), id: \.self) { Text($0).role(.body) }
+                    ForEach(names(gentle, engine), id: \.id) { one in
+                        HStack(spacing: Spacing.medium) {
+                            RowPictureView(picture: .exercise(one.id))
+                            Text(one.name).role(.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                 }
             }
         }
     }
 
-    private func names(_ session: Session, _ engine: Engine) -> [String] {
+    private func names(_ session: Session, _ engine: Engine) -> [(id: String, name: String)] {
         var seen: Set<String> = []
-        return session.items.compactMap { seen.insert($0.exerciseID).inserted ? engine.library[$0.exerciseID]?.name : nil }
+        return session.items.compactMap { seen.insert($0.exerciseID).inserted ? engine.library[$0.exerciseID].map { ($0.id, $0.name) } : nil }
     }
 }
 

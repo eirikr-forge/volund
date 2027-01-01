@@ -7,7 +7,7 @@ import Foundation
 /// A muscle at work is a flush in the skin first and a light only in the second place. Its colour goes from cool and dark to warm and
 /// light with the effort, and every step is lighter than the one before, so it reads without telling red from green.
 public struct FigurePaint: Sendable {
-    /// Four bytes for each spot, as a picture has them: the surface, and the light that comes out of it.
+    /// Four bytes for each spot, as a picture has them: the surface (the fourth says how much of it is there), and the light that comes out of it.
     public struct Sheet: Sendable {
         public let size: Int
         public let surface: [UInt8]
@@ -64,7 +64,13 @@ public struct FigurePaint: Sendable {
         return steps[index] + (steps[index + 1] - steps[index]) * (place - Float(index))
     }
 
-    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .standard, in kit: Kit) -> Sheet {
+    /// How much light a shirt that is wet through loses.
+    static let dampens: Float = 0.52
+    /// `SkinMap.Look.spread` in numbers again.
+    static let spreads = SIMD4<Float>(2, 2, 2, 1) / 255
+
+    /// - Parameter sweat: 0 is dry, 1 the end of a hard session. The shirt grows dark where a shirt does first; see `coat` for the skin.
+    public static func sheet(_ skin: FigureSkin, _ effort: MuscleEffort, flush: Flush = .standard, in kit: Kit, sweat: Float = 0) -> Sheet {
         let map = SkinMap.of(skin.build)
         let zones = Skin.Zone.allCases.map { StageColor.color(of: $0, on: skin, in: kit).linear }
         // For each muscle and each strength on the map: how much of the surface is flushed, with what, and the light that comes out.
@@ -90,13 +96,24 @@ public struct FigurePaint: Sendable {
         let count = map.size * map.size
         var surface = Array(repeating: UInt8(255), count: count * 4)
         var light = Array(repeating: UInt8(255), count: count * 4)
-        map.marks.withUnsafeBufferPointer { marks in map.shades.withUnsafeBufferPointer { shades in map.muscles.withUnsafeBufferPointer { muscles in
+        let look = map.look, shirt = Skin.Zone.shirt.rawValue
+        (look?.spread ?? []).withUnsafeBufferPointer { spread in map.marks.withUnsafeBufferPointer { marks in map.shades.withUnsafeBufferPointer { shades in map.muscles.withUnsafeBufferPointer { muscles in
             surface.withUnsafeMutableBufferPointer { surface in light.withUnsafeMutableBufferPointer { light in
                 for spot in 0..<count {
                     let mark = marks[spot]
                     let slot = Int(mark >> 4) * strengths + Int(muscles[spot])
                     let shade = SkinMap.lightness(shades[spot])
                     var color = zones[Int(mark & 15)]
+                    if let look {
+                        let tint = SIMD4<Float>(spread[spot]) * Self.spreads
+                        color *= SIMD3(tint.x, tint.y, tint.z)
+                        if sweat > 0, mark & 15 == shirt {
+                            // Nothing at first, then edges that spread.
+                            let much = min(1, max(0, (tint.w * 1.4 * sweat - 0.22) / 0.63))
+                            color *= 1 - dampens * much * much * (3 - 2 * much)
+                        }
+                        surface[spot * 4 + 3] = look.covers[spot]
+                    }
                     if share[slot] > 0 { color += (tints[slot] - color) * share[slot] }
                     let (outside, inside) = (code.bytes(color * shade), lights[slot])
                     for channel in 0..<3 {
@@ -105,7 +122,7 @@ public struct FigurePaint: Sendable {
                     }
                 }
             } }
-        } } }
+        } } } }
         return Sheet(size: map.size, surface: surface, light: light)
     }
 
@@ -113,6 +130,7 @@ public struct FigurePaint: Sendable {
     /// or between two toes nothing shines: the light of the room does not get there.
     public static func finish(_ skin: FigureSkin) -> [UInt8] {
         let map = SkinMap.of(skin.build)
+        if let look = map.look { return look.rough }
         let shades = 256
         var table: [UInt8] = []
         for zone in Skin.Zone.allCases {
@@ -124,6 +142,9 @@ public struct FigurePaint: Sendable {
         }
         return zip(map.marks, map.shades).map { table[Int($0 & 15) * shades + Int($1)] }
     }
+
+    /// Where water stands on the skin when it sweats, one byte for each spot of the softer sheet. How strong it is comes from the sweat, 0 to 1.
+    public static func coat(_ skin: FigureSkin) -> [UInt8]? { SkinMap.of(skin.build).look?.wet }
 
     /// From light to the numbers of a picture (sRGB), by a table.
     private struct Code: Sendable {

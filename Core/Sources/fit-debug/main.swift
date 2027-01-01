@@ -1,6 +1,7 @@
 import AppLogic
 import ContentPolicy
 import Core
+import Figure
 import Foundation
 
 let usage = """
@@ -54,6 +55,10 @@ if CommandLine.arguments.dropFirst().first == "posters" { Render.posters(Array(C
 if CommandLine.arguments.dropFirst().first == "light" { Render.light() }
 if CommandLine.arguments.dropFirst().first == "ways" { Render.ways() }
 if CommandLine.arguments.dropFirst().first == "smooth" { Render.smooth() }
+if CommandLine.arguments.dropFirst().first == "remarks" {
+    for exercise in try Engine.bundled().library.exercises where ProcessInfo.processInfo.environment["ONLY"]?.split(separator: ",").contains(where: { $0 == exercise.id }) ?? true { for remark in Form.remarks(on: exercise) { print("REMARK \(exercise.id): \(remark)") } }
+    exit(0)
+}
 if CommandLine.arguments.dropFirst().first == "speed" { Render.speed() }
 if CommandLine.arguments.dropFirst().first == "film" { Render.film(Array(CommandLine.arguments.dropFirst(2))) }
 

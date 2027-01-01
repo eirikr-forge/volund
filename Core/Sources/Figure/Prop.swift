@@ -22,11 +22,17 @@ public struct Prop: Hashable, Sendable {
         case band(Double)
         /// A rope turned round a line along x between two hands that far apart. Its lowest point hangs `depth` below that line.
         case rope(width: Double, depth: Double)
+        /// A flat band from its place along +z, that long. Its flat side looks along y.
+        case strap(Double, width: Double)
+        /// A flat band that lies on the skin round one part of the body. Its frame is that part's own.
+        case loop(Girth, arc: ClosedRange<Double>?)
     }
 
     public var name: String
     public var shape: Shape
     public var frame: Frame
+    /// Whose it is, when it is made to measure. Without it both use the same.
+    public var build: Skin.Build?
 
     init(_ name: String, _ shape: Shape, _ place: Vec, _ rotation: Rotation = .none) {
         (self.name, self.shape, frame) = (name, shape, Frame(place, rotation))
@@ -40,9 +46,23 @@ public struct Prop: Hashable, Sendable {
         return Prop(name, .band(way.length), a, Rotation(y: above, z: along))
     }
 
+    /// A band with a handle, as hands hold it: a bar through the fist, a strap from each end of it past the hand, and the band from where they meet.
+    /// So nothing goes through the hand but the bar. `half` is from the middle of the bar to its end, `ahead` leads the straps in front of a
+    /// forearm that lies along them.
+    static func band(_ name: String, heldAt grip: Vec, along: Vec, half: Double, to post: Vec, meet: Double = 0.20, ahead: Double = 0) -> [Prop] {
+        let (across, join) = (along.unit(), grip + (post - grip).unit(or: .ahead) * meet + Vec(0, 0, ahead))
+        let ends = [grip + across * (half - 0.008), grip - across * (half - 0.008)]
+        let above = (abs(across.z) < 0.95 ? Vec.ahead : .up).square(to: across).unit()
+        return [
+            .band(name, from: join, to: post), .band(name + " strap", from: ends[0], to: join), .band(name + " lower strap", from: ends[1], to: join),
+            Prop(name + " handle", .bar(half * 2), grip, Rotation(y: above, z: across.cross(above))),
+        ]
+    }
+
     public var mirrored: Prop {
         var mirrored = self
         mirrored.frame = frame.mirrored
+        if case .loop(let girth, let arc) = shape { mirrored.shape = .loop(girth.mirrored, arc: arc.map { (180 - $0.upperBound)...(180 - $0.lowerBound) }) }
         return mirrored
     }
 }

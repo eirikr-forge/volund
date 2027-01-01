@@ -36,6 +36,16 @@ public struct Poster: Hashable, Sendable {
     }
 }
 
+extension Poster {
+    /// The main exercises of a session in their order, for the trainer to show before it begins. The one on its picture comes first.
+    public static func trailer(of session: Session, library: ExerciseLibrary) -> [String] {
+        guard let lead = lead(of: session, library: library) else { return [] }
+        let main = session.blocks.filter { [.spring, .core, .intervals, .program, .own, .ropeTest].contains($0.kind) }.flatMap(\.items).map(\.exerciseID)
+        var seen: Set<String> = [lead]
+        return [lead] + main.filter { !plain.contains($0) && seen.insert($0).inserted }.prefix(4)
+    }
+}
+
 extension ReadyWorkout {
     /// The light it always has, so a workout is known by its colour. Two that stand side by side never share one.
     public var light: PosterLight {

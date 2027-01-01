@@ -11,7 +11,7 @@ public struct Crossing: Sendable {
     private let turns: [Rotation]
     private let hips: Vec
     private let shoulders: Both<Vec>
-    private let calm: (breath: Double, ease: Both<Double>)
+    private let calm: (breath: Double, ease: Both<Double>, lids: Double, heels: Double)
     /// Where each ankle still has to go, and how each foot still has to turn. Nil on a long way, where the legs just swing along.
     private let feet: Both<(way: Vec, turn: Rotation)>?
 
@@ -23,7 +23,7 @@ public struct Crossing: Sendable {
         hips = pose[.pelvis].place - target[.pelvis].place
         func shoulder(_ side: Side) -> Vec { pose.hang(of: .upperArm(side)) - target.hang(of: .upperArm(side)) }
         shoulders = Both(shoulder(.left), shoulder(.right))
-        calm = (pose.breath, pose.ease)
+        calm = (pose.breath, pose.ease, pose.lids, pose.heels)
         func foot(_ side: Side) -> (way: Vec, turn: Rotation) {
             (pose[.foot(side)].place - target[.foot(side)].place, target[.foot(side)].rotation.inverse * pose[.foot(side)].rotation)
         }
@@ -34,7 +34,7 @@ public struct Crossing: Sendable {
     public func at(_ time: Double, towards target: Pose) -> Pose {
         guard time < seconds else { return target }
         let left = 1 - eased(time / seconds)
-        var next = target.turned(turns.map { Rotation.none.mix($0, left) }, hips: hips * left, shoulders: Both(shoulders.left * left, shoulders.right * left), calm: (calm.breath, calm.ease, left))
+        var next = target.turned(turns.map { Rotation.none.mix($0, left) }, hips: hips * left, shoulders: Both(shoulders.left * left, shoulders.right * left), calm: (calm.breath, calm.ease, calm.lids, calm.heels, left))
         if let feet {
             for side in Side.allCases {
                 let (goal, foot) = (target[.foot(side)], feet[side])

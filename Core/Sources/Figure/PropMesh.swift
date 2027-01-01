@@ -18,7 +18,45 @@ public enum PropMesh {
         case .handle: [(Mesh(tube([Vec(0, 0, -0.07), Vec(0, 0, 0.07)], radius: 0.0125)), .iron)]
         case .band(let length): [(Mesh(tube([.zero, Vec(0, 0, length)], radius: 0.007)), .rubber)]
         case .rope(let width, let depth): [(Mesh(tube(rope(width: width, depth: depth), radius: 0.005)), .rubber)]
+        case .strap(let length, let width): [(Mesh(strap([[Vec(-width / 2, 0, 0), Vec(width / 2, 0, 0)], [Vec(-width / 2, 0, length), Vec(width / 2, 0, length)]]) { _ in .up }), .rubber)]
+        case .loop(let girth, let arc): [(Mesh(ring(girth, arc)), .rubber)]
         }
+    }
+
+    /// A flat band whose rows of points lie one after the other along it. `out` is the way its upper side looks at a row.
+    private static func strap(_ rows: [[Vec]], isClosed: Bool = false, out: (Int) -> Vec) -> Mesh.Draft {
+        var draft = Mesh.Draft()
+        let (wide, thick) = (rows[0].count, 0.003)
+        // Once round the band: over the top and back underneath.
+        let loops = rows.indices.map { row in
+            rows[row].map { draft.add($0 + out(row) * thick) } + rows[row].reversed().map { draft.add($0) }
+        }
+        for row in 0..<(isClosed ? rows.count : rows.count - 1) {
+            let (a, b) = (loops[row], loops[(row + 1) % rows.count])
+            for one in 0..<(wide * 2) {
+                let next = (one + 1) % (wide * 2)
+                draft.quad(a[one], b[one], b[next], a[next], .plate)
+            }
+        }
+        guard !isClosed else { return draft }
+        for (loop, isEnd) in [(loops[0], false), (loops[rows.count - 1], true)] {
+            for one in 0..<(wide - 1) {
+                let four = [loop[one], loop[one + 1], loop[wide * 2 - 2 - one], loop[wide * 2 - 1 - one]]
+                if isEnd { draft.quad(four[3], four[2], four[1], four[0], .plate) } else { draft.quad(four[0], four[1], four[2], four[3], .plate) }
+            }
+        }
+        return draft
+    }
+
+    /// A band pulled tight round a part, or a piece of it.
+    private static func ring(_ girth: Girth, _ arc: ClosedRange<Double>?) -> Mesh.Draft {
+        let (from, to) = arc.map { ($0.lowerBound, $0.upperBound) } ?? (0, 360)
+        let steps = max(8, Int((to - from) / 6))
+        let angles = (0...steps).dropLast(arc == nil ? 1 : 0).map { from + (to - from) * Double($0) / Double(steps) }
+        let rows = angles.map(girth.across)
+        // Whichever way the rows run, the outside looks out.
+        let isTurned = (rows[1][0] - rows[0][0]).cross(rows[0][2] - rows[0][0]).dot(girth.out(angles[0])) > 0
+        return strap(isTurned ? rows : rows.map { $0.reversed() }, isClosed: arc == nil) { girth.out(angles[$0]) }
     }
 
     /// The curve of a turning rope: it hangs from the hands and is widest at the bottom.

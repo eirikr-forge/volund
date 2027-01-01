@@ -1,4 +1,5 @@
 import Core
+import Foundation
 
 /// The bones the skin follows. More than there are pieces: a joint that bends far has a helper that turns half the way, so the skin
 /// goes round a knee instead of through it, and a limb that rolls hands the roll on along its length.
@@ -82,6 +83,14 @@ struct Rig {
             return Vec(way.x * side.sign, way.y, way.z)
         }
         ways = Flesh.Joint.allCases.map { Both(way($0, .left), way($0, .right)) }
+    }
+
+    /// How far a leg is out of the way it stood when the body was made: 0 when it stands, 1 from half a right angle on. The leg that is further counts.
+    var apart: Float {
+        let hips = ways[Flesh.Joint.hip.rawValue], stood = -Rig.rest[Part.thigh(.left).index].rotation.y
+        let far = Side.allCases.map { acos(hips[$0].dot(stood).limited(-1...1)) * 180 / .pi }.max() ?? 0
+        let t = ((far - 18) / 30).limited(0...1)
+        return Float(t * t * (3 - 2 * t))
     }
 
     /// How much of each shape the joints have, by `Flesh.Joint`.

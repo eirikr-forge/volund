@@ -87,22 +87,15 @@ private struct WeekCard: View {
     var body: some View {
         VStack(spacing: Spacing.small) {
             HStack(alignment: .firstTextBaseline) {
-                Text("YOUR WEEK").role(.label, .actionText).accessibilityLabel("Your week")
+                Text("Your week").role(.heading)
                 Spacer(minLength: Spacing.small)
-                Text(home.score).role(.bodyStrong)
+                Text(home.score).role(.body, .textQuiet)
             }
             .accessibilityElement(children: .combine)
             WeekWingPicture(home: home, isOnCard: true)
         }
-        .padding(Spacing.regular)
-        .background {
-            ZStack {
-                ColorToken.surface.color
-                // The warmth of what burns today.
-                RadialGradient(colors: [ColorToken.effort.color.opacity(home.isOpen ? 0.16 : 0.08), .clear], center: UnitPoint(x: 0.3, y: 0.7), startRadius: 0, endRadius: 190)
-            }
-        }
-        .clipShape(.rect(cornerRadius: Radius.poster))
+        .padding(.top, Spacing.small)
+        .padding(.bottom, Spacing.medium)
     }
 }
 
@@ -120,8 +113,8 @@ private struct TodayMore: View {
             ScrollView(.horizontal) {
                 HStack(spacing: Spacing.medium) {
                     ForEach(page.shelf) { ready in
-                        PosterTile(title: ready.workout.name, detail: "\(ready.workout.title)\n\(ready.minutes) min", poster: ready.poster, height: 178) { start(ready) }
-                            .frame(width: typeSize.isAccessibilitySize ? 260 : 146)
+                        PosterTile(title: ready.workout.name, detail: "\(ready.workout.title)\n\(ready.minutes) min", poster: ready.poster, height: 236) { start(ready) }
+                            .frame(width: typeSize.isAccessibilitySize ? 260 : 164)
                             .accessibilityIdentifier("shelf-\(ready.id)")
                     }
                 }
@@ -130,12 +123,11 @@ private struct TodayMore: View {
             .scrollIndicators(.hidden)
             .padding(.horizontal, -Spacing.regular)
         }
-        let layout = typeSize > .large ? AnyLayout(VStackLayout(spacing: Spacing.medium)) : AnyLayout(HStackLayout(spacing: Spacing.medium))
-        layout {
-            if let rested = page.rested { RestedCard(rested: rested) { start(rested.ready) } }
-            WordCard(card: page.word) { card = page.word }
+        if let rested = page.rested {
+            WidePoster(label: "\(rested.ready.workout.title) · ready", title: rested.ready.workout.name, detail: rested.words, poster: rested.ready.poster) { start(rested.ready) }
+                .accessibilityIdentifier("rested")
         }
-        .fixedSize(horizontal: false, vertical: true)
+        WordOfTheDay(card: page.word) { card = page.word }
         .sheet(item: $card) { BodyCardSheet(card: $0) }
         VStack(spacing: Spacing.tight) {
             Text(page.verse.text).role(.verse, .gold).multilineTextAlignment(.center)
@@ -149,44 +141,8 @@ private struct TodayMore: View {
     private func start(_ ready: WaysToTrain.Ready) { model.start(.chosen(choices: ready.workout.choices)) }
 }
 
-/// The part of the body that has waited longest, with the figure at its work.
-private struct RestedCard: View {
-    let rested: TodayPage.Rested
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            HapticPlayer.shared.play(.tap)
-            action()
-        } label: {
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text("\(rested.ready.workout.title) · ready".uppercased()).role(.label, .actionText)
-                Text(rested.ready.workout.name).role(.tile)
-                Text(rested.words).role(.small, .textQuiet).frame(maxWidth: 104, alignment: .leading)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(Spacing.regular)
-            .frame(maxWidth: .infinity, minHeight: 132, maxHeight: .infinity, alignment: .topLeading)
-            .background {
-                GeometryReader { space in
-                    PosterFigure(exerciseID: rested.ready.poster.exerciseID, height: 150, width: 104, alignment: .bottom)
-                        .position(x: space.size.width - 46, y: space.size.height - 64)
-                }
-            }
-            .background(ColorToken.surface.color)
-            .clipShape(.rect(cornerRadius: Radius.poster))
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressedStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rested.ready.workout.name). \(rested.ready.workout.title), ready today")
-        .accessibilityValue(rested.words)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("rested")
-    }
-}
-
-private struct WordCard: View {
+/// Words, and no box round them: a line of gold, as in the margin of a book.
+private struct WordOfTheDay: View {
     let card: BodyCard
     let action: () -> Void
 
@@ -196,18 +152,19 @@ private struct WordCard: View {
             action()
         } label: {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text("WORD OF THE DAY").role(.label, .actionText)
-                Text(card.title).role(.heading)
-                Text(card.brief).role(.small, .textQuiet)
+                Text(card.title).role(.word)
+                Text(card.brief).role(.body, .textQuiet)
             }
             .multilineTextAlignment(.leading)
-            .padding(Spacing.regular)
-            .frame(maxWidth: .infinity, minHeight: 132, maxHeight: .infinity, alignment: .topLeading)
-            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+            .padding(.leading, Spacing.regular)
+            .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget, alignment: .leading)
+            .overlay(alignment: .leading) { Capsule().fill(ColorToken.gold.color).frame(width: 2) }
             .contentShape(.rect)
         }
         .buttonStyle(PressedStyle())
+        .padding(.top, Spacing.medium)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("Word of the day, \(card.title). \(card.brief)")
         .accessibilityHint("Opens its card")
         .accessibilityIdentifier("word")
     }
@@ -249,11 +206,13 @@ struct WeekWingPicture: View {
     var cooling: Weekday?
     /// The card it lies on has its own words.
     var isOnCard = false
+    /// Small, as a mark under something larger: the blades alone.
+    var isSmall = false
     private let wing = WeekWing()
 
     var body: some View {
         // Large names do not fit round the wing, so the week is written out under it.
-        let namesFit = typeSize <= .large
+        let namesFit = typeSize <= .large && !isSmall
         ZStack {
             ForEach(wing.blades, id: \.day) { entry in
                 let state = home.week[entry.day] ?? .rest

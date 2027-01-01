@@ -18,6 +18,9 @@ public struct Moment: Hashable, Sendable {
 
     /// From -1, all out, to 1, all in. One breath goes with each slow rep; what is quick or held is breathed through.
     var breath = 0.0
+    /// What it was made from, to look a little ahead or back.
+    let rhythm: Rhythm
+    let loop: Double
     /// The other way round: 1 at the end of the effort.
     var lifted: Double { 1 - travel }
     /// Goes round once in each rep, or once in each loop of a walk.
@@ -25,7 +28,7 @@ public struct Moment: Hashable, Sendable {
 
     init(seconds: Double, rhythm: Rhythm, loop: Double) {
         let time = max(0, seconds)
-        self.seconds = time
+        (self.seconds, self.rhythm, self.loop) = (time, rhythm, loop)
         let length = rhythm.seconds > 0 ? rhythm.seconds : loop
         rep = Int(time / length)
         let into = time - Double(rep) * length
@@ -77,25 +80,30 @@ public struct Motion: Sendable {
     /// Nothing else holds the body up: no wall, no seat, no speed. Its weight must then stand over what is planted.
     var standsFree: Bool
     private var shape: @Sendable (Moment) -> Stance
+    /// A breath of its own, from -1 to 1. Nil for the usual one of its tempo.
+    private var ownBreath: (@Sendable (Moment) -> Double)?
 
     init(
         _ view: View, loop: Double = 4, fists: Both<Bool> = Both(false), focus: [Part]? = nil, free: Bool = true,
-        stance: @escaping @Sendable (Moment) -> Stance
+        breath: (@Sendable (Moment) -> Double)? = nil, stance: @escaping @Sendable (Moment) -> Stance
     ) {
-        (self.view, self.loop, self.fists, self.focus, standsFree, shape) = (view, loop, fists, focus, free, stance)
+        (self.view, self.loop, self.fists, self.focus, standsFree, ownBreath, shape) = (view, loop, fists, focus, free, breath, stance)
     }
 
     /// The figure at that moment, breathing: in on the way down, out with the effort, and by itself in a hold.
     func stance(_ moment: Moment) -> Stance {
         var stance = shape(moment)
-        stance.breath = moment.breath
+        stance.breath = breath(moment)
+        if hasEyesClosed { stance.lids = 1 }
         return stance
     }
+
+    func breath(_ moment: Moment) -> Double { ownBreath?(moment) ?? moment.breath }
 }
 
 /// Every motion the figure knows.
 public enum Motions {
-    static let all: [String: Motion] = [squats, lunges, hinges, ankles, floor, stretches, held, pulls, tools, quick, jumps].reduce(into: [:]) { $0.merge($1) { first, _ in first } }
+    static let all: [String: Motion] = [squats, lunges, hinges, ankles, floor, braced, stretches, slow, pushes, presses, pulls, tools, quick, jumps].reduce(into: [:]) { $0.merge($1) { first, _ in first } }
 
     public static func knows(_ exerciseID: String) -> Bool { all[exerciseID] != nil }
     public static subscript(exerciseID: String) -> Motion? { all[exerciseID] }
@@ -112,9 +120,9 @@ public enum Motions {
         return track?.pose(at: seconds)
     }
 
-    /// Seconds until the motion repeats itself exactly: one rep, or two when the sides take turns.
+    /// Seconds until the motion repeats itself exactly: two reps, for the sides that take turns, or a row of quick hops.
     public static func loopSeconds(_ exerciseID: String, tempo: Tempo) -> Double {
         let rhythm = Rhythm(id: exerciseID, tempo: tempo)
-        return rhythm.seconds > 0 ? rhythm.seconds * 2 : all[exerciseID]?.loop ?? 1
+        return rhythm.seconds > 0 ? rhythm.seconds * Double((jumps[exerciseID] ?? quick[exerciseID]) != nil && rhythm.seconds < 1 ? Hops.row : 2) : all[exerciseID]?.loop ?? 1
     }
 }

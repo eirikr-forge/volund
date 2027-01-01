@@ -156,6 +156,8 @@ public struct ProgressPage: Hashable, Sendable {
         /// What is not a test: pain that has to settle, or a limit of the user's own.
         public let waits: [String]
         public let exercises: [String]
+        /// The same ones, for their pictures.
+        public let exerciseIDs: [String]
         public var id: String { exercises.first ?? title }
     }
 
@@ -163,6 +165,8 @@ public struct ProgressPage: Hashable, Sendable {
     public struct Climb: Hashable, Sendable {
         /// "Single-leg calf raises, left"
         public let title: String
+        /// What the test is done with, for its picture.
+        public let exerciseID: String?
         public let points: [TestChart.Point]
         /// "6 reps in September"
         public let first: String
@@ -177,7 +181,7 @@ public struct ProgressPage: Hashable, Sendable {
                 guard panel.points.count > 1, let first = panel.points.first, let last = panel.points.last, last.value > first.value else { return nil }
                 let title = one.test.kind.title + (panel.side.map { ", \($0.rawValue)" } ?? "")
                 return ((last.value - first.value) / max(first.value, 1), Climb(
-                    title: title, points: panel.points, first: "\(one.test.words(first.value)) in \(first.day.monthName)", last: "\(one.test.words(last.value)) now"))
+                    title: title, exerciseID: one.test.exerciseID, points: panel.points, first: "\(one.test.words(first.value)) in \(first.day.monthName)", last: "\(one.test.words(last.value)) now"))
             }
         }.max { $0.gain < $1.gain }?.climb
     }
@@ -228,7 +232,7 @@ public struct ProgressPage: Hashable, Sendable {
     private static func locks(_ record: TrainingRecord, _ engine: Engine, _ now: Date) -> [LockGroup] {
         struct Key: Hashable { var toDo: [RequirementStatus], waits: [String] }
         let limits = engine.limits(for: record, now: now)
-        var groups: [Key: [String]] = [:]
+        var groups: [Key: [Exercise]] = [:]
         var order: [Key] = []
         for lock in engine.locks(for: record, now: now) {
             guard let exercise = engine.library[lock.exerciseID] else { continue }
@@ -242,7 +246,7 @@ public struct ProgressPage: Hashable, Sendable {
             }
             let key = Key(toDo: lock.toDo, waits: waits.reduce(into: []) { if !$0.contains($1) { $0.append($1) } })
             if groups[key] == nil { order.append(key) }
-            groups[key, default: []].append(exercise.name)
+            groups[key, default: []].append(exercise)
         }
         // What is nearest comes first.
         return order.enumerated().sorted { ($0.element.toDo.count, $0.offset) < ($1.element.toDo.count, $1.offset) }.map { _, key in
@@ -251,7 +255,8 @@ public struct ProgressPage: Hashable, Sendable {
             case 1: "One step away"
             case let count: "\(count) steps away"
             }
-            return LockGroup(title: title, asks: key.toDo.map { Ask($0) { _ in nil } }, waits: key.waits, exercises: (groups[key] ?? []).sorted())
+            let exercises = (groups[key] ?? []).sorted { $0.name < $1.name }
+            return LockGroup(title: title, asks: key.toDo.map { Ask($0) { _ in nil } }, waits: key.waits, exercises: exercises.map(\.name), exerciseIDs: exercises.map(\.id))
         }
     }
 

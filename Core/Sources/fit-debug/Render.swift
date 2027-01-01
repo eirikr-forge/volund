@@ -137,6 +137,10 @@ enum Render {
                     let z = 1 / (u / p.z + v / q.z + w / r.z)
                     let index = y * side + x
                     guard z < depth[index] else { continue }
+                    if let spots {
+                        let (ku, kv, kw) = (u / p.z, v / q.z, w / r.z)
+                        guard paint.isThere((spots.0 * ku + spots.1 * kv + spots.2 * kw) / (ku + kv + kw)) else { continue }
+                    }
                     depth[index] = z
                     let normal = (na * Double(u) + nb * Double(v) + nc * Double(w)).unit()
                     // Seen from the eye, near corners count for more than their share of the picture.
@@ -182,7 +186,7 @@ enum Render {
                 quad(Vec(a, 0, b), Vec(a, 0, b + 0.25), Vec(a + 0.25, 0, b + 0.25), Vec(a + 0.25, 0, b), base)
             }
         }
-        for prop in pose.props where !(isBare && prop.shape == .wall) {
+        for prop in pose.props where !(isBare && prop.shape == .wall) && (prop.build ?? paint.skin.build) == paint.skin.build {
             for (mesh, stuff) in PropMesh.all(prop) {
                 let base = StageColor.of(stuff).color(in: theme).linear
                 let points = mesh.points.map { prop.frame(Vec($0)) }
@@ -218,11 +222,13 @@ enum Render {
         for id in words[0].split(separator: ",").map(String.init) {
             guard let exercise = library[id], let motion = Motions[id] else { fail("There is no exercise called \(id).") }
             let angles = words.count > 4 ? words[4].split(separator: ",").compactMap { Double($0) } : [motion.view.angle, motion.view.other.angle]
-            let count = max(1, Int((Motions.loopSeconds(id, tempo: exercise.tempo) * rate).rounded()))
+            // TIMES=0.5,1.2: only those seconds of the round.
+            let times = ProcessInfo.processInfo.environment["TIMES"]?.split(separator: ",").compactMap { Double($0) }
+            let count = times?.count ?? max(1, Int((Motions.loopSeconds(id, tempo: exercise.tempo) * rate).rounded()))
             for angle in angles {
                 let framing = Framing(id, tempo: exercise.tempo, angle: angle)
                 let pictures = together(count) { index in
-                    let pose = Motions.pose(id, tempo: exercise.tempo, at: Double(index) / rate)!
+                    let pose = Motions.pose(id, tempo: exercise.tempo, at: times?[index] ?? Double(index) / rate)!
                     return draw(
                         pose, fists: motion.fists, size: size, angle: angle, centre: framing.centre + pose.path, reach: framing.reach, paint: Paint(exercise, done: 1))
                 }
@@ -424,6 +430,7 @@ enum Render {
         let skin: FigureSkin
         private let sheet: FigurePaint.Sheet
         private let finish: [UInt8]
+        private let fine: Int
 
         init(_ exercise: Exercise, done: Double, skin: FigureSkin? = nil, kit: Kit? = nil) {
             let skin = skin ?? FigureSkin(rawValue: Paint.words["SKIN"] ?? "") ?? .standard
@@ -436,7 +443,8 @@ enum Render {
             let own = Paint.words["KIT"].flatMap(Int.init).map { Wardrobe.kits(for: skin)[$0] } ?? Wardrobe.kit(for: skin, in: Render.theme, on: Paint.words["DAY"].flatMap(Int.init) ?? 0)
             self.skin = skin
             finish = FigurePaint.finish(skin)
-            sheet = FigurePaint.sheet(skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: kit ?? own)
+            sheet = FigurePaint.sheet(skin, effort, flush: FigurePaint.Flush(rawValue: Paint.words["FLUSH"] ?? "") ?? .standard, in: kit ?? own, sweat: Paint.words["SWEAT"].flatMap(Float.init) ?? 0)
+            fine = Int(Double(finish.count).squareRoot().rounded())
         }
 
         private static let light = (0...255).map { Float(RGB.decoded(Double($0) / 255)) }
@@ -456,8 +464,13 @@ enum Render {
         func surface(_ spot: SIMD2<Float>) -> SIMD3<Float> { read(sheet.surface, spot) }
         func light(_ spot: SIMD2<Float>) -> SIMD3<Float> { read(sheet.light, spot) }
         func rough(_ spot: SIMD2<Float>) -> Float {
+            let place = spot * Float(fine)
+            return Float(finish[min(fine - 1, max(0, Int(place.y))) * fine + min(fine - 1, max(0, Int(place.x)))]) / 255
+        }
+        /// Hair has gaps.
+        func isThere(_ spot: SIMD2<Float>) -> Bool {
             let place = spot * Float(sheet.size)
-            return Float(finish[min(sheet.size - 1, max(0, Int(place.y))) * sheet.size + min(sheet.size - 1, max(0, Int(place.x)))]) / 255
+            return sheet.surface[(min(sheet.size - 1, max(0, Int(place.y))) * sheet.size + min(sheet.size - 1, max(0, Int(place.x)))) * 4 + 3] > 100
         }
     }
 
@@ -482,7 +495,7 @@ enum Render {
 
     /// smooth: of every exercise how far its joints go, and where a piece changes its speed the most, in metres and radians a second twice.
     static func smooth() -> Never {
-        for exercise in try! Engine.bundled().library.exercises where Motions.knows(exercise.id) {
+        for exercise in try! Engine.bundled().library.exercises where Motions.knows(exercise.id) && (ProcessInfo.processInfo.environment["ONLY"].map { $0.split(separator: ",").contains { $0 == exercise.id } } ?? true) {
             let loop = Motions.loopSeconds(exercise.id, tempo: exercise.tempo), step = 1.0 / 120
             let count = Int(loop / step)
             var track = MotionTrack(exercise.id, tempo: exercise.tempo)!
@@ -502,7 +515,10 @@ enum Render {
             }
             func reach(_ get: (JointAngles) -> Double) -> String {
                 let all = poses.flatMap { pose in Side.allCases.map { get(pose.angles($0)) } }
-                return "\(Int(all.min()!.rounded()))..\(Int(all.max()!.rounded()))"
+                let range = "\(Int(all.min()!.rounded()))..\(Int(all.max()!.rounded()))"
+                guard ProcessInfo.processInfo.environment["WHERE"] != nil else { return range }
+                func at(_ value: Double) -> String { let spot = all.firstIndex(of: value)!; return "\((value * 100).rounded() / 100) \(Side.allCases[spot % 2]) @\((Double(spot / 2) * step * 100).rounded() / 100)" }
+                return range + " (\(at(all.min()!)), \(at(all.max()!)))"
             }
             func say(_ one: (size: Double, part: String, time: Double)) -> String { "\(Int(one.size)) \(one.part) @\((one.time * 100).rounded() / 100)" }
             print([exercise.id, "loop \((loop * 10).rounded() / 10)", say(worst), say(turned), "knee \(reach(\.knee))", "ankle \(reach(\.ankle))", "hip \(reach(\.hipFlexion))", "elbow \(reach(\.elbow))", "shoulder \(reach(\.shoulder))"].joined(separator: " | "))

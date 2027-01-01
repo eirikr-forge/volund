@@ -4,13 +4,15 @@ import SwiftUI
 /// One choice, as a bar of steel. Chosen, it has a check mark and a strong edge: never only another colour.
 struct ForgedRow: View {
     var symbol: String?
+    /// In place of a symbol: what it is about, seen.
+    var picture: RowPicture?
     let title: String
     var detail: String?
     /// Nil for a row that does something at once, instead of being chosen.
     var isOn: Bool?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title2) private var mark = 30.0
+    @ScaledMetric(relativeTo: .title2) private var markSize = 30.0
     @ScaledMetric(relativeTo: .body) private var state = 18.0
     private var isLit: Bool { isOn == true }
 
@@ -20,11 +22,11 @@ struct ForgedRow: View {
             action()
         } label: {
             Group {
-                if let symbol, typeSize.isAccessibilitySize {
+                if symbol != nil || picture != nil, typeSize.isAccessibilitySize {
                     // Large words need the whole width, or they break in the middle.
                     VStack(alignment: .leading, spacing: Spacing.small) {
                         HStack {
-                            picture(symbol)
+                            mark
                             Spacer()
                             stateMark
                         }
@@ -32,19 +34,22 @@ struct ForgedRow: View {
                     }
                 } else {
                     HStack(spacing: typeSize.isAccessibilitySize ? Spacing.small : Spacing.medium) {
-                        if let symbol { picture(symbol) }
+                        mark
                         RowWords(title: title, detail: detail)
                         stateMark
                     }
                 }
             }
-            .padding(.horizontal, Spacing.regular)
-            .padding(.vertical, Spacing.medium)
+            .padding(.horizontal, picture == nil ? Spacing.regular : Spacing.small)
+            .padding(.vertical, picture == nil ? Spacing.medium : Spacing.small)
             .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget + Spacing.small)
-            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
+            .background(ColorToken.surface.color, in: .rect(cornerRadius: picture == nil ? Radius.control : Radius.card))
             .overlay {
-                RoundedRectangle(cornerRadius: Radius.control)
-                    .strokeBorder((isLit ? ColorToken.action : .line).color, lineWidth: isLit ? 2 : Spacing.hairline)
+                // An edge means that there is something to choose here. What only opens has none.
+                if isOn != nil {
+                    RoundedRectangle(cornerRadius: Radius.control)
+                        .strokeBorder((isLit ? ColorToken.action : .line).color, lineWidth: isLit ? 2 : Spacing.hairline)
+                }
             }
             .contentShape(.rect)
         }
@@ -60,16 +65,22 @@ struct ForgedRow: View {
             Image(systemName: isLit ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: min(state, 24)))
                 .foregroundStyle((isLit ? ColorToken.actionText : .edge).color)
+        } else {
+            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(ColorToken.edge.color).accessibilityHidden(true)
         }
     }
 
-    private func picture(_ symbol: String) -> some View {
+    @ViewBuilder private var mark: some View {
+        if let picture { RowPictureView(picture: picture) } else if let symbol { drawn(symbol) }
+    }
+
+    private func drawn(_ symbol: String) -> some View {
         Group {
             if symbol == PullUpMark.name { PullUpMark() } else { Image(systemName: symbol).resizable().scaledToFit() }
         }
         .foregroundStyle((isLit ? ColorToken.actionText : .steel).color)
-        .frame(width: min(mark, 52), height: min(mark, 52))
-        .frame(width: min(mark, 52) + Spacing.small)
+        .frame(width: min(markSize, 52), height: min(markSize, 52))
+        .frame(width: min(markSize, 52) + Spacing.small)
         .shadow(color: isLit ? ColorToken.action.color.opacity(0.6) : .clear, radius: Spacing.small)
     }
 }

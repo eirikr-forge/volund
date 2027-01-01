@@ -12,8 +12,14 @@ struct HeroView<Deck: View>: View {
     let openSetup: () -> Void
     /// What can be done, at the foot.
     @ViewBuilder var deck: Deck
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var isLit = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The trainer, once they move.
+    @State private var trainer: TodayTrainer?
+
+    /// They move only while somebody looks at them, and for whoever wants movement. Arms that are held up stay a picture.
+    private var isWatched: Bool { model.room == .today && !model.isRoomCovered && hero.mood != .done && !reduceMotion && !typeSize.isAccessibilitySize && !Still.isAsked }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
@@ -37,8 +43,37 @@ struct HeroView<Deck: View>: View {
         .padding(.horizontal, Spacing.large)
         .padding(.top, top + Spacing.small)
         .padding(.bottom, Spacing.regular)
-        .background { HeroLight() }
-        .onAppear { isLit = true }
+        .background {
+            ZStack {
+                HeroLight()
+                if let trainer { FigureView().opacity(trainer.isSeen ? 1 : 0.02).allowsHitTesting(false) }
+            }
+            .animated(.settle, value: trainer?.isSeen)
+        }
+        .task(id: Watch(trailer: hero.trailer, isWatched: isWatched)) { await watch() }
+    }
+
+    private struct Watch: Hashable {
+        let trailer: [String]
+        let isWatched: Bool
+    }
+
+    /// The picture is there at once. When the figure stands ready, it takes the place of the picture and begins to move.
+    private func watch() async {
+        trainer?.end()
+        trainer = nil
+        guard isWatched, let library = model.engine?.library else { return }
+        let trailer = hero.trailer
+        while !FigureStage.isStanding { guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return } }
+        let shown = await Task.detached(priority: .utility) { Demonstration(trailer, library: library) }.value
+        guard !Task.isCancelled, let shown else { return }
+        let new = TodayTrainer(shown)
+        new.begin()
+        trainer = new
+        // Ends when the page is left: this waits until it is told to stop.
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3_600)) }
+        new.end()
+        if trainer === new { trainer = nil }
     }
 
     private var title: some View {
@@ -54,15 +89,98 @@ struct HeroView<Deck: View>: View {
         GeometryReader { space in
             let size = space.size
             ZStack(alignment: .bottom) {
-                HeroRings().frame(width: size.width, height: size.height)
-                title.dynamicTypeSize(...DynamicTypeSize.xLarge).frame(maxHeight: .infinity, alignment: .top)
-                HeroFloor(isLit: isLit, isAtWork: hero.mood != .rest)
+                title.dynamicTypeSize(...DynamicTypeSize.xLarge).frame(maxHeight: .infinity, alignment: .top).entering()
                 // The figure stands under the words and hides none of them.
-                PosterFigure(exerciseID: hero.exerciseID, height: max(180, size.height - 92), width: size.width)
-                    .offset(y: isLit ? -Spacing.medium : Spacing.small)
+                let height = max(180, size.height - 96)
+                ZStack(alignment: .bottom) {
+                    Circle()
+                        .fill(RadialGradient(colors: [ThemeInUse.shared.theme.shadow.color.opacity(0.7), .clear], center: .center, startRadius: 0, endRadius: 110))
+                        .frame(width: 220, height: 220).scaleEffect(x: 1, y: 0.1).frame(height: 22)
+                        .accessibilityHidden(true)
+                    PosterFigure(exerciseID: hero.exerciseID, height: height - Spacing.medium, width: size.width).padding(.bottom, Spacing.medium)
+                }
+                .frame(width: size.width, height: height)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trainer?.window = $0 }
+                .onChange(of: trainer == nil, initial: true) { trainer?.window = space.frame(in: .global).divided(atDistance: height, from: .maxYEdge).slice }
+                .opacity(trainer?.isSeen == true ? 0 : 1)
+                .animated(.settle, value: trainer?.isSeen)
+                .entering(1)
+                // What is being shown, as quiet as a caption. The list beside Start says the same to whoever listens.
+                if let trainer, trainer.isSeen, hero.trailer.count > 1 {
+                    Text(trainer.name).role(.body).lineLimit(1).minimumScaleFactor(0.7).id(trainer.name).transition(.opacity)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding(.top, 70)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
-            .animated(.glow, value: isLit)
+            .animated(.settle, value: trainer?.name)
+            .contentShape(.rect)
+            // A finger that goes sideways turns the trainer. Up and down still moves the page.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 14).onChanged { trainer?.drag($0.translation) }
+                    .onEnded { trainer?.letGo($0.predictedEndTranslation.width - $0.translation.width) }
+            )
         }
+    }
+}
+
+/// Moves the trainer on Today. It rests as soon as the page is scrolled away.
+@MainActor @Observable
+final class TodayTrainer: NSObject {
+    /// The first pictures are drawn, so the still one can go.
+    private(set) var isSeen = false
+    /// The exercise that is being shown.
+    private(set) var name: String
+    /// Where the figure stands on the screen.
+    @ObservationIgnored var window = CGRect.zero
+    @ObservationIgnored private var shown: Demonstration
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private var last: Double?
+    /// Where the finger was, once it has gone sideways. Nil while it moves the page.
+    @ObservationIgnored private var finger: CGFloat?
+
+    init(_ shown: Demonstration) {
+        (self.shown, name) = (shown, shown.name)
+        super.init()
+    }
+
+    func begin() {
+        FigureStage.shared.backdrop = .today
+        // It is held by the link for as long as that runs.
+        link = .running(self, #selector(tick))
+    }
+
+    func end() {
+        link?.invalidate()
+        link = nil
+        if FigureStage.shared.backdrop == .today { FigureStage.shared.backdrop = .forge }
+    }
+
+    func drag(_ way: CGSize) {
+        guard isSeen else { return }
+        guard let before = finger else {
+            if abs(way.width) > abs(way.height) * 1.5 { finger = way.width }
+            return
+        }
+        shown.drag(by: Double(way.width - before))
+        finger = way.width
+    }
+
+    func letGo(_ rest: CGFloat) {
+        if finger != nil { shown.letGo(Double(rest)) }
+        finger = nil
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let seconds = min(0.1, link.timestamp - (last ?? link.timestamp))
+        last = link.timestamp
+        guard window.width > 1, window.maxY > 60 else { return }
+        let stage = FigureStage.shared
+        // A figure made anew begins in the forge.
+        if stage.backdrop == .forge { stage.backdrop = .today }
+        stage.show(shown.shot(after: seconds), in: window.offsetBy(dx: -stage.corner.x, dy: -stage.corner.y), after: seconds)
+        if name != shown.name { name = shown.name }
+        if !isSeen, stage.pictures > 8, stage.hasBackdrop { isSeen = true }
     }
 }
 
@@ -78,100 +196,16 @@ private struct HeroLight: View {
     }
 }
 
-/// Rings that spread from the figure, as from a blow on the anvil.
-private struct HeroRings: View {
-    var body: some View {
-        ZStack {
-            ForEach(Array([(200.0, 0.34), (310, 0.22), (430, 0.14), (560, 0.08)].enumerated()), id: \.offset) { ring in
-                Circle().stroke(ColorToken.actionText.color.opacity(ring.element.1), lineWidth: 1.5).frame(width: ring.element.0, height: ring.element.0)
-            }
-        }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
-    }
-}
-
-/// Where the feet meet the floor: the glow of the work, and the sparks that fly once when the page opens.
-private struct HeroFloor: View {
-    let isLit: Bool
-    let isAtWork: Bool
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            Circle()
-                .fill(RadialGradient(
-                    colors: [ColorToken.gold.color, ColorToken.effort.color.opacity(0.6), ColorToken.effort.color.opacity(0)], center: .center, startRadius: 0, endRadius: 130))
-                .frame(width: 260, height: 260)
-                .scaleEffect(x: 1, y: 0.14, anchor: .bottom)
-                .opacity(isAtWork ? 1 : 0.35)
-            if isAtWork {
-                let spread = isLit ? 1.0 : 0
-                Sparks(spread: spread, part: 0).stroke(ColorToken.effort.color.opacity(0.55), style: Sparks.stroke)
-                Sparks(spread: spread, part: 1).stroke(ColorToken.effort.color.opacity(0.95), style: Sparks.stroke)
-                Sparks(spread: spread, part: 2).stroke(ColorToken.gold.color, style: Sparks.stroke)
-            }
-        }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
-    }
-}
-
-/// A third of the sparks: the outermost, those between, and those close to the feet. Always the same ones, so the picture is at rest when it is still.
-private struct Sparks: Shape {
-    static let stroke = StrokeStyle(lineWidth: 2, lineCap: .round)
-    /// 0 when they leave the floor, 1 when they hang in the air.
-    var spread: Double
-    let part: Int
-    var animatableData: Double {
-        get { spread }
-        set { spread = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            for index in 0..<15 {
-                // Numbers that look like chance and are none.
-                func chance(_ salt: Double) -> Double {
-                    let wild = sin(Double(index * 3 + part) * 12.9898 + salt * 78.233) * 43_758.5453
-                    return wild - wild.rounded(.down)
-                }
-                let angle = .pi * (0.04 + 0.92 * chance(1))
-                let far = (118 - Double(part) * 34 + chance(2) * 34) * spread
-                let long = (5 + chance(3) * 10) * (0.4 + 0.6 * spread)
-                let (across, up) = (cos(angle), sin(angle))
-                let start = CGPoint(x: Double(rect.midX) + across * far * 1.25, y: Double(rect.maxY) - 18 - up * far * 0.62)
-                path.move(to: start)
-                path.addLine(to: CGPoint(x: Double(start.x) + across * long, y: Double(start.y) - up * long * 0.7))
-            }
-        }
-    }
-}
-
-/// "40 min", "17 exercises", "Two dumbbells": short facts side by side, in as few lines as they need.
+/// "40 min · 17 exercises · Two dumbbells": short facts, as quiet as they are.
 struct FactLine: View {
     let facts: [String]
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            line(facts)
-            VStack(alignment: .leading, spacing: Spacing.small) {
-                line(Array(facts.prefix(2)))
-                line(Array(facts.dropFirst(2)))
-            }
-            VStack(alignment: .leading, spacing: Spacing.small) { ForEach(facts, id: \.self) { chip($0) } }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(facts.joined(separator: ", "))
-        .accessibilityAddTraits(.isStaticText)
-    }
-
-    private func line(_ facts: [String]) -> some View { HStack(spacing: Spacing.small) { ForEach(facts, id: \.self) { chip($0) } } }
-
-    private func chip(_ fact: String) -> some View {
-        Text(fact).font(TypeRole.small.font).foregroundStyle(ColorToken.text.color)
-            .padding(.horizontal, Spacing.medium)
-            .padding(.vertical, 6)
-            .background(ColorToken.text.color.opacity(0.1), in: .capsule)
+        // A fact is never broken in the middle.
+        Text(facts.map { $0.replacingOccurrences(of: " ", with: "\u{A0}") }.joined(separator: " · ")).role(.body)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(facts.joined(separator: ", "))
+            .accessibilityAddTraits(.isStaticText)
     }
 }
 

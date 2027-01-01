@@ -9,11 +9,11 @@ struct RoomsView: View {
 
     var body: some View {
         TabView(selection: Binding { model.room ?? .today } set: { model.enter($0) }) {
-            Tab(Room.today.title, systemImage: Room.today.symbol, value: Room.today) { HomeView() }
-            Tab(Room.train.title, systemImage: Room.train.symbol, value: Room.train) { TrainRoom() }
-            Tab(Room.body.title, systemImage: Room.body.symbol, value: Room.body) { BodyRoom() }
-            Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen() }
-            Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor() }
+            Tab(Room.today.title, systemImage: Room.today.symbol, value: Room.today) { HomeView().modifier(Covered(isCovered: model.isRoomCovered)) }
+            Tab(Room.train.title, systemImage: Room.train.symbol, value: Room.train) { TrainRoom().modifier(Covered(isCovered: model.isRoomCovered)) }
+            Tab(Room.body.title, systemImage: Room.body.symbol, value: Room.body) { BodyRoom().modifier(Covered(isCovered: model.isRoomCovered)) }
+            Tab(Room.progress.title, systemImage: Room.progress.symbol, value: Room.progress) { ProgressScreen().modifier(Covered(isCovered: model.isRoomCovered)) }
+            Tab(Room.calm.title, systemImage: Room.calm.symbol, value: Room.calm) { CalmDoor().modifier(Covered(isCovered: model.isRoomCovered)) }
         }
         // While a page lies over the rooms, VoiceOver finds only that page.
         .task(id: model.isRoomCovered) {
@@ -40,6 +40,15 @@ struct RoomsView: View {
     }
 }
 
+/// A room under an open page is not drawn: nobody sees it, and it costs the phone its strength. It keeps its place for the way back.
+private struct Covered: ViewModifier {
+    let isCovered: Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(isCovered ? 0 : 1).background { if isCovered { ForgeGround() } }
+    }
+}
+
 /// The frame of a room: its name, and what is in it.
 struct RoomPage<Content: View, Ground: View>: View {
     let title: String
@@ -49,8 +58,8 @@ struct RoomPage<Content: View, Ground: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.regular) {
-                RoomTitle(title: title)
-                content
+                RoomTitle(title: title).entering()
+                VStack(alignment: .leading, spacing: Spacing.regular) { content }.entering(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.regular)

@@ -93,19 +93,27 @@ struct Flesh: Sendable {
         return sum
     }
 
+    /// How much of a point of the shorts goes with the leg of its own side: all of it out there, half of it on the line in the middle. The other
+    /// leg has the rest, so both sides of the seat fold as one and nothing stands up between them. Below the fork each leg has its own cloth.
+    static func share(of place: SIMD3<Float>) -> Float {
+        guard place.y > 0.745 else { return 1 }
+        let far = min(1, abs(place.x) / 0.045)
+        return 0.5 + 0.5 * far * far * (3 - 2 * far)
+    }
+
     /// What is added to these points and normals, for all of them at once. The right side is the mirror of the left one.
-    func settle(_ list: [(point: Int, row: Int)], _ mix: [Float], mirrored: Bool, _ points: inout [SIMD3<Float>], _ turns: inout [SIMD3<Float>]) {
+    func settle(_ list: [(point: Int, row: Int, share: Float)], _ mix: [Float], mirrored: Bool, _ points: inout [SIMD3<Float>], _ turns: inout [SIMD3<Float>]) {
         let side = SIMD3<Float>(mirrored ? -1 : 1, 1, 1)
         places.withUnsafeBufferPointer { places in normals.withUnsafeBufferPointer { normals in mix.withUnsafeBufferPointer { mix in
             points.withUnsafeMutableBufferPointer { points in turns.withUnsafeMutableBufferPointer { turns in
-                for (point, row) in list {
+                for (point, row, share) in list {
                     var (p, n) = (SIMD3<Float>.zero, SIMD3<Float>.zero)
                     for shape in 0..<shapes {
                         p += places[row * shapes + shape] * mix[shape]
                         n += normals[row * shapes + shape] * mix[shape]
                     }
-                    points[point] += p * side
-                    turns[point] += n * side
+                    points[point] += p * side * share
+                    turns[point] += n * side * share
                 }
             } }
         } } }

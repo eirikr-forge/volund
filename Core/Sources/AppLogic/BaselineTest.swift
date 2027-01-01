@@ -9,7 +9,7 @@ public struct BaselineTest: Hashable, Identifiable, Sendable {
     public let range: ClosedRange<Double>
     public let step: Double
     /// Doing the test is doing this exercise, so the same limits decide whether it is safe today. Nil for a walk.
-    let exerciseID: String?
+    public let exerciseID: String?
 
     public var id: TestKind { kind }
     public var sides: [Side?] { kind.isPerSide ? Side.allCases.map(Optional.some) : [nil] }

@@ -13,6 +13,8 @@ public struct Hero: Hashable, Sendable {
     public let line: String
     public let mood: Mood
     public let exerciseID: String
+    /// What the trainer shows, one after the other. It begins with the one on the picture.
+    public let trailer: [String]
     /// "40 min", "17 exercises", "Two dumbbells". Empty when there is nothing to be done.
     public let chips: [String]
 
@@ -26,6 +28,8 @@ public struct Hero: Hashable, Sendable {
             spoken = "\(title). \(home.headline)"
             line = home.wayBack ?? SessionFocus.sentence(focus)
             exerciseID = Poster.lead(of: preview.session, library: library) ?? "squat"
+            let all = Poster.trailer(of: preview.session, library: library)
+            trailer = all.isEmpty ? [exerciseID] : all
             chips = preview.size.components(separatedBy: " · ") + preview.tools.prefix(2).map(\.title)
             return
         }
@@ -38,6 +42,7 @@ public struct Hero: Hashable, Sendable {
             // Arms up: it is done.
             (title, line, mood, exerciseID) = ("Well done", "Today’s work is done. Rest is part of the training.", .done, "jumping-jack")
         }
+        trailer = [exerciseID]
     }
 }
 

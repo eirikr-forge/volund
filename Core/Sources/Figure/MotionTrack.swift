@@ -47,7 +47,7 @@ public struct MotionTrack: Sendable {
         }
         var pose = Pose(near)
         // The breath has its own time, which is not that of the round.
-        pose.breath = Moment(seconds: seconds, rhythm: rhythm, loop: motion.loop).breath
+        pose.breath = motion.breath(Moment(seconds: seconds, rhythm: rhythm, loop: motion.loop))
         return pose
     }
 
@@ -85,6 +85,9 @@ extension Prop {
         case .band:
             let long = all.reduce(0.0) { sum, one in if case .band(let long) = one.prop.shape { sum + long * one.share } else { sum } }
             prop.shape = .band(long)
+        case .strap(_, let width):
+            let long = all.reduce(0.0) { sum, one in if case .strap(let long, _) = one.prop.shape { sum + long * one.share } else { sum } }
+            prop.shape = .strap(long, width: width)
         case .rope:
             var (wide, deep) = (0.0, 0.0)
             for (one, share) in all { if case .rope(let width, let depth) = one.shape { (wide, deep) = (wide + width * share, deep + depth * share) } }

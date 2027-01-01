@@ -44,6 +44,9 @@ public struct Pose: Sendable {
     /// As in the stance: what the surface of the body shows and no joint.
     public internal(set) var breath: Double
     public private(set) var ease: Both<Double>
+    public private(set) var lids: Double
+    public private(set) var heels: Double
+    private var softFeet: Bool
 
     public subscript(part: Part) -> Frame { frames[part.index] }
     public func place(of anchor: Anchor) -> Vec { self[anchor.part](anchor.point) }
@@ -53,7 +56,7 @@ public struct Pose: Sendable {
         props = stance.props
         planted = stance.planted
         (path, load) = (stance.path, stance.load)
-        (breath, ease) = (stance.breath, stance.ease)
+        (breath, ease, lids, heels, softFeet) = (stance.breath, stance.ease, stance.lids, stance.heels, stance.softFeet)
         miss = 0
 
         let trunk = Pose.trunkFrames(stance)
@@ -88,7 +91,7 @@ public struct Pose: Sendable {
     }
 
     /// The same pose with every joint turned further. `shoulders` moves those as well, and `calm` leads the breath and the hands over.
-    func turned(_ turns: [Rotation], hips: Vec, shoulders: Both<Vec> = Both(.zero), calm: (breath: Double, ease: Both<Double>, share: Double)? = nil) -> Pose {
+    func turned(_ turns: [Rotation], hips: Vec, shoulders: Both<Vec> = Both(.zero), calm: (breath: Double, ease: Both<Double>, lids: Double, heels: Double, share: Double)? = nil) -> Pose {
         var next = self
         (next.planted, next.miss) = ([], 0)
         // In this order every piece comes after the one it hangs on.
@@ -104,6 +107,7 @@ public struct Pose: Sendable {
         }
         if let calm {
             next.breath = breath.mix(calm.breath, calm.share)
+            (next.lids, next.heels) = (lids.mix(calm.lids, calm.share), heels.mix(calm.heels, calm.share))
             for side in Side.allCases { next.ease[side] = ease[side].mix(calm.ease[side], calm.share) }
         }
         return next
@@ -134,6 +138,7 @@ public struct Pose: Sendable {
         planted = planted.filter { anchor in all.allSatisfy { $0.pose.planted.contains(anchor) } }
         breath = sum(\.breath)
         ease = Both(sum(\.ease.left), sum(\.ease.right))
+        (lids, heels) = (sum(\.lids), sum(\.heels))
         path = sum(\.path) + way
         if all.allSatisfy({ $0.pose.load != nil }) { load = sum { $0.load ?? .zero } + way }
         for index in props.indices where all.allSatisfy({ $0.pose.props.count == props.count }) {
@@ -151,7 +156,16 @@ public struct Pose: Sendable {
             let toes = turn { $0.turn(of: .toes(side)) }
             // The knee is ahead of the leg and the elbow behind the arm.
             let knee = sum { $0[.thigh(side)].rotation.z + $0[.shank(side)].rotation.z }
-            solveLeg(Leg(ankle: sum { $0[.foot(side)].place } + way, foot: turn { $0[.foot(side)].rotation }, knee: .towards(knee)), side, pelvis: self[.pelvis])
+            let foot = turn { $0[.foot(side)].rotation }
+            var ankle = sum { $0[.foot(side)].place } + way
+            // A foot that rolls over its ball turns round the ball, not round the ankle. It lets go and takes hold as its neighbours do,
+            // never from one picture to the next.
+            let hold = all.reduce(0.0) { $0 + ($1.pose.planted.contains(.ball(side)) ? $1.share : 0) }
+            if planted.contains(.ball(side)) || softFeet && hold > 0 {
+                let rolled = sum { $0[.toes(side)].place } + way - foot(Vec(0, Body.toeJoint - Body.ankleHeight, Body.ball))
+                ankle = planted.contains(.ball(side)) ? rolled : Figure.mix(ankle, rolled, hold)
+            }
+            solveLeg(Leg(ankle: ankle, foot: foot, knee: .towards(knee)), side, pelvis: self[.pelvis])
             frames[Part.toes(side).index].rotation = self[.foot(side)].rotation * toes
             let elbow = sum { $0[.upperArm(side)].rotation.z + $0[.forearm(side)].rotation.z }
             let girdle = sum { $0.hang(of: .upperArm(side)) } - Vec(Body.shoulderHalf * side.sign, Body.shoulderUp, 0)
@@ -200,6 +214,7 @@ public struct Pose: Sendable {
         let pole: Vec = switch leg.knee {
         case .towards(let way): way
         case .overToes: Pose.poleOverToes(hip: hip, ankle: leg.ankle, foot: leg.foot)
+        case .outOfToes(let out): Pose.poleOverToes(hip: hip, ankle: leg.ankle, foot: leg.foot, aside: max(0, out) * side.sign)
         }
         let (knee, ankle, way) = bend(from: hip, to: leg.ankle, Body.thigh, Body.shank, pole: pole)
         // The knee is a hinge, so both bones share its axis.
@@ -213,7 +228,7 @@ public struct Pose: Sendable {
 
     /// The knee can only move on a circle round the line from hip to ankle. This finds the place on it that lies in the upright
     /// plane through the ankle and the second toe, or as near to it as the circle gets.
-    private static func poleOverToes(hip: Vec, ankle: Vec, foot: Rotation) -> Vec {
+    private static func poleOverToes(hip: Vec, ankle: Vec, foot: Rotation, aside push: Double = 0) -> Vec {
         let line = (ankle - hip).unit(or: -.up)
         let distance = min(hip.distance(to: ankle), Body.thigh + Body.shank - 1e-5)
         let along = (Body.thigh * Body.thigh - Body.shank * Body.shank + distance * distance) / (2 * distance)
@@ -225,7 +240,7 @@ public struct Pose: Sendable {
         let aside = line.cross(forward)
         /// Square to the plane the knee should be in.
         let normal = Vec.up.cross(Vec(ahead.x, 0, ahead.z).unit(or: .ahead)).unit(or: .left)
-        let offset = normal.dot(hip + line * along - ankle)
+        let offset = normal.dot(hip + line * along - ankle) - push
         // offset + radius * (cos t * forward + sin t * aside) · normal = 0
         let (a, b) = (radius * forward.dot(normal), radius * aside.dot(normal))
         let size = (a * a + b * b).squareRoot()

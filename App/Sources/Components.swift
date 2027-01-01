@@ -44,7 +44,8 @@ struct StepScreen<Content: View, Footer: View>: View {
                         .offset(x: Spacing.medium, y: -Spacing.medium)
                     }
                 }
-                content
+                .entering()
+                VStack(alignment: .leading, spacing: Spacing.regular) { content }.frame(maxWidth: .infinity, alignment: .leading).entering(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.regular)

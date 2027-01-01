@@ -40,6 +40,8 @@ public struct HistoryPage: Hashable, Sendable {
         public let value: String
         /// "4 Dec", and for a harder exercise what it grew from: "4 Dec · from Wall Push-Up"
         public let day: String
+        /// For its picture.
+        public let exerciseID: String
         /// Today's limits allow it, and nothing speaks against trying.
         public let isOpenToday: Bool
     }
@@ -65,7 +67,7 @@ public struct HistoryPage: Hashable, Sendable {
         bests = engine.personalRecords(for: record, timeZone: timeZone).sorted { $0.day > $1.day }.compactMap { best in
             HistoryPage.words(for: best, engine: engine).map { words in
                 let day = best.day == today ? "Today" : best.day.short(in: locale)
-                let row = Best(id: "\(best.kind)", title: words.title, value: words.value, day: words.from.map { "\(day) · from \($0)" } ?? day, isOpenToday: open.contains(best.kind))
+                let row = Best(id: "\(best.kind)", title: words.title, value: words.value, day: words.from.map { "\(day) · from \($0)" } ?? day, exerciseID: best.exerciseID, isOpenToday: open.contains(best.kind))
                 return (rank: HistoryPage.rank(best, engine: engine) + (row.isOpenToday ? 0 : 1), row: row)
             }
         }.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element.row)

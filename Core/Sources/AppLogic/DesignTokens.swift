@@ -258,9 +258,11 @@ public enum PosterLight: String, CaseIterable, Hashable, Sendable {
     /// The words of a poster stand at its foot, on a dark that grows towards the edge: how dark, from 0 to 1, at a place from its top (0)
     /// to its foot (1).
     public static let veil = RGB(0x040A16)
-    public static let veilStops: [(place: Double, strength: Double)] = [(0.30, 0), (0.56, 0.72), (1, 0.93)]
+    public static let veilStops: [(place: Double, strength: Double)] = [(0.42, 0), (0.62, 0.74), (1, 0.93)]
     /// Where the words begin at the highest.
-    public static let wordsBegin = 0.56
+    public static let wordsBegin = 0.62
+    /// The whole body stands above them, in this share of the height.
+    public static let figureEnds = 0.64
 }
 
 /// The grounds of the rooms that are pictures themselves. Always dark, in both looks.
@@ -276,6 +278,12 @@ public enum RoomLight {
     /// Behind the figure that is turned and touched, from its middle outwards.
     public static func body(in theme: Theme) -> [GradientStop] {
         [(0, RGB(0x17736F)), (0.34, RGB(0x0F4A5C)), (0.68, RGB(0x0A1C33)), (1, ColorToken.ground.color(.dark, in: theme))].map { GradientStop(place: $0.0, color: $0.1) }
+    }
+
+    /// Behind the body that has just worked, from its middle outwards: what is left of the fire.
+    public static func ember(in theme: Theme) -> [GradientStop] {
+        let (ground, fire) = (ColorToken.ground.color(.dark, in: theme), ColorToken.effort.color(.dark, in: theme))
+        return [(0, 0.1), (0.34, 0.045), (0.68, 0.01)].map { GradientStop(place: $0.0, color: ground.mixed(with: fire, $0.1)) } + [GradientStop(place: 1, color: ground)]
     }
     /// The lines from the words to the muscles.
     public static let pointer = RGB(0x9FF0E0)
@@ -392,8 +400,8 @@ public enum TypeRole: CaseIterable, Sendable {
     case small
     /// Tracked capitals above a title.
     case label
-    /// The verse and the notice, in the voice of the book.
-    case verse
+    /// The verse and the notice, in the voice of the book, and the word of the day.
+    case verse, word
     /// Large figures.
     case number
     /// One sentence that stands out, with numbers in it.
@@ -424,12 +432,12 @@ public enum TypeRole: CaseIterable, Sendable {
     public var face: Face {
         switch self {
         case .wordmark: .storyRegular
-        case .title, .heading: .storyStrong
+        case .word: .storyStrong
         case .verse: .storyItalic
         case .body, .small: .plain
         case .bodyStrong, .label: .plainMedium
-        case .action, .statement: .plainStrong
-        case .number, .farTitle, .far, .room, .poster, .tile, .giant: .far
+        case .action, .statement, .heading: .plainStrong
+        case .title, .number, .farTitle, .far, .room, .poster, .tile, .giant: .far
         }
     }
 
@@ -438,8 +446,9 @@ public enum TypeRole: CaseIterable, Sendable {
     public var size: Double {
         switch self {
         case .wordmark: 58
-        case .title: 32
-        case .heading: 22
+        case .title: 38
+        case .heading: 20
+        case .word: 25
         case .body, .bodyStrong: 17
         case .action: 18
         case .small: 15
@@ -468,7 +477,7 @@ public enum TypeRole: CaseIterable, Sendable {
         switch self {
         case .wordmark: .largeTitle
         case .title: .title
-        case .heading: .title2
+        case .heading, .word: .title2
         case .body, .bodyStrong: .body
         case .action: .headline
         case .small: .subheadline

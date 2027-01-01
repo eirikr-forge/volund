@@ -37,7 +37,7 @@ struct BodyTourView: View {
             guard guide == nil, let record = model.state?.record, let engine = model.engine else { return }
             let today = LocalDay(.now, in: .current)
             let new = BodyGuide(
-                showing: start, week: MuscleMap.heat(engine.musclesWorked(for: record, today: today)), tags: BodyTag.three(for: record, today: today, engine: engine))
+                showing: start, week: Warmth.heat(for: record, today: today, engine: engine), tags: BodyTag.three(for: record, today: today, engine: engine))
             guide = new
             new.window = window
             new.begin()
@@ -110,7 +110,7 @@ struct BodyTourView: View {
             } else {
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     Text("Your last seven days").role(.heading)
-                    Text("The brighter a muscle, the more it has worked.").role(.small, .textQuiet)
+                    Text("What glows worked lately. With every day of rest it cools.").role(.small, .textQuiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -211,6 +211,11 @@ final class BodyGuide: NSObject {
         var id: Muscle { tag.muscle }
     }
     private let tags: [BodyTag]
+    /// What the last days have left on the body. It warms up when the page is entered, in a few steps: each new colour costs the phone a moment.
+    private let week: [Muscle: Double]
+    @ObservationIgnored private var warmth = 0.0
+    @ObservationIgnored private var entered = 0.0
+    private static let steps = 8.0
     @ObservationIgnored private var spots: [Muscle: BodyTour.Spot] = [:]
     @ObservationIgnored private var tour: BodyTour
     @ObservationIgnored private var link: CADisplayLink?
@@ -219,14 +224,16 @@ final class BodyGuide: NSObject {
 
     init(showing muscle: Muscle?, week: [Muscle: Double], tags: [BodyTag]) {
         tour = BodyTour(SkinInUse.skin, showing: muscle)
-        tour.week = week
+        self.week = week
+        // At once where nothing may move.
+        if UIAccessibility.isReduceMotionEnabled || Still.isAsked { (tour.week, warmth) = (week, 1) }
         self.tags = tags
         self.muscle = muscle
         super.init()
     }
 
     func begin() {
-        FigureStage.shared.isInHalo = true
+        FigureStage.shared.backdrop = .body
         Task { await FigureStage.shared.prepare() }
         let (tags, skin) = (tags, SkinInUse.skin)
         Task {
@@ -241,7 +248,7 @@ final class BodyGuide: NSObject {
     func end() {
         link?.invalidate()
         link = nil
-        FigureStage.shared.isInHalo = false
+        if FigureStage.shared.backdrop == .body { FigureStage.shared.backdrop = .forge }
     }
 
     var spokenTags: String { tags.map { "\($0.title), \($0.detail)" }.joined(separator: ". ") }
@@ -267,9 +274,20 @@ final class BodyGuide: NSObject {
         muscle = tour.muscle
     }
 
+    private func warm(_ seconds: Double) {
+        guard warmth < 1, FigureStage.shared.hasBody else { return }
+        entered += seconds
+        // A moment cold, so it is seen to come.
+        let now = (min(1, max(0, (entered - 0.3) / 1.1)) * Self.steps).rounded(.down) / Self.steps
+        guard now > warmth else { return }
+        warmth = now
+        tour.week = week.mapValues { $0 * now }
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
         let seconds = min(0.1, link.timestamp - (last ?? link.timestamp))
         last = link.timestamp
+        warm(seconds)
         FigureStage.shared.show(tour.shot(after: seconds), in: window, after: seconds)
         guard muscle == nil, !spots.isEmpty, window.width > 1 else { return }
         let next = tags.compactMap { tag -> Shown? in

@@ -50,6 +50,26 @@ public struct Framing: Hashable, Sendable {
         height = (half * lens.above.y + radius * lens.toEye.y) * near * grow
     }
 
+    /// The same picture, made just large enough for a body that is on its way through it. What it holds or stands on does not count.
+    public func holding(_ pose: Pose, angle: Double) -> Framing {
+        let lens = Lens(angle: angle)
+        var (left, right, low, high) = (-width, width, -height, height)
+        for part in Part.all {
+            let frame = pose[part]
+            for point in Framing.outlines[part.index] {
+                let seen = lens.see(frame(point), centre: centre, reach: reach)
+                let (x, y) = (seen.x * (1 + Framing.margin), seen.y * (1 + Framing.margin))
+                (left, right, low, high) = (min(left, x), max(right, x), min(low, y), max(high, y))
+            }
+        }
+        var room = self
+        let across: Vec = lens.right * ((left + right) / 2)
+        let upward: Vec = lens.above * ((low + high) / 2)
+        room.centre = centre + across + upward
+        (room.width, room.height) = ((right - left) / 2, (high - low) / 2)
+        return room
+    }
+
     private static func least(_ exerciseID: String) -> Double { Motions[exerciseID]?.focus == nil ? 0.5 : 0.3 }
 
     /// Everything the exercise needs room for, from the first rep to the last.

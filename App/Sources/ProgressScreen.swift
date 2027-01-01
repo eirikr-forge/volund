@@ -53,8 +53,9 @@ struct ProgressScreen: View {
             if let open { MainButton(title: "Move up to \(open.next.title)") { moveUp(open) } }
             if page.streak.total > 0 { TwelveWeeks(page: page) }
             if let climb = page.climb { ClimbCard(climb: climb) }
-            if let bests = model.history(now: .now)?.bests.prefix(2), !bests.isEmpty {
-                EvenGrid(items: Array(bests), columns: typeSize > .xLarge ? 1 : 2, spacing: Spacing.medium) { BestCard(best: $0) }
+            if let bests = model.history(now: .now)?.bests.prefix(3), !bests.isEmpty {
+                RoomHeading(title: "Best so far")
+                ChoiceList { ForEach(Array(bests)) { BestRow(best: $0) } }
             }
             ForEach(page.paths) { path in PathCard(path: path, take: { test = $0 }, clear: { clear(path, $0) }) }
             if let readiness = page.readiness {
@@ -72,7 +73,7 @@ struct ProgressScreen: View {
                     if let lock = one.lock, one.chart == nil {
                         LockedTest(title: one.test.kind.title, reason: lock)
                     } else {
-                        ForgedRow(title: one.test.kind.title, detail: one.detail) { test = one.test }
+                        ForgedRow(picture: one.test.exerciseID.map(RowPicture.exercise), title: one.test.kind.title, detail: one.detail) { test = one.test }
                     }
                 }
             }
@@ -120,12 +121,15 @@ private struct StreakNumber: View {
                         .foregroundStyle(LinearGradient(colors: scheme == .dark ? [ColorToken.gold.color, ColorToken.effort.color] : [ColorToken.gold.color, ColorToken.gold.color], startPoint: .top, endPoint: .bottom))
                         .dynamicTypeSize(...DynamicTypeSize.large)
                         .padding(.vertical, -Spacing.medium)
-                    Text(streak.unit).role(.statement)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(streak.unit).role(.statement)
+                        Text(words).role(.small, .textQuiet)
+                    }
                 }
             } else {
                 Text(streak.title).role(.title)
+                Text(words).role(.body, .textQuiet)
             }
-            Text(words).role(.body, .textQuiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -141,39 +145,54 @@ private struct TwelveWeeks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text("TWELVE WEEKS IN THE FORGE").role(.label, .actionText).accessibilityHidden(true)
-            grid
-            Text("\(page.streak.total == 1 ? "1 day" : "\(page.streak.total) days") trained in all, and the longest streak is \(page.streak.longest).").role(.small, .textQuiet)
+            Living(curve: .settle, seconds: 1.3) { Ingots(page: page, share: $0) }
+            Text("Twelve weeks in the forge. \(page.streak.total == 1 ? "1 day" : "\(page.streak.total) days") in all, the longest streak is \(page.streak.longest).").role(.small, .textQuiet)
         }
-        .padding(Spacing.regular)
-        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+        .padding(.bottom, Spacing.small)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your days")
         .accessibilityValue("\(page.daysInWords). \(page.streak.total) in all, and the longest streak is \(page.streak.longest).")
     }
 
-    private var grid: some View {
+}
+
+/// The days themselves. When the page is entered they light up, week after week, and the newest last.
+private struct Ingots: View, Animatable {
+    let page: ProgressPage
+    var share: Double
+    nonisolated var animatableData: Double {
+        get { share }
+        set { share = newValue }
+    }
+
+    var body: some View {
         // Taken before the drawing starts: it may happen on another thread, where the theme cannot be asked.
         let (empty, ahead, today) = (ColorToken.raised.color, ColorToken.line.color, ColorToken.actionText.color)
         let gold = Gradient(colors: [ColorToken.gold.color, ColorToken.effort.color])
         let days = page.days
+        // Before the first day there is nothing to fill, so those weeks step back.
+        let begun = days.firstIndex(where: \.isTrained).map { $0 / 7 } ?? 0
+        let lit = share * Double(days.count / 7 - begun + 1)
         return Canvas { @Sendable context, size in
             let (gap, columns) = (5.0, days.count / 7)
             let (width, height) = ((Double(size.width) - gap * Double(columns - 1)) / Double(columns), (Double(size.height) - gap * 6) / 7)
             for (index, day) in days.enumerated() {
                 let place = CGRect(x: Double(index / 7) * (width + gap), y: Double(index % 7) * (height + gap), width: width, height: height)
                 let shape = RoundedRectangle(cornerRadius: 4).path(in: place)
+                if day.isTrained, lit < Double(index / 7 - begun + 1) { context.fill(shape, with: .color(empty)) }
                 if day.isTrained {
+                    context.opacity = min(1, max(0, lit - Double(index / 7 - begun)))
+                    defer { context.opacity = 1 }
                     context.fill(shape, with: .linearGradient(gold, startPoint: place.origin, endPoint: CGPoint(x: place.maxX, y: place.maxY)))
                 } else if day.isAhead {
                     context.stroke(shape, with: .color(ahead), lineWidth: 1)
                 } else {
-                    context.fill(shape, with: .color(empty))
+                    context.fill(shape, with: .color(index / 7 < begun ? empty.opacity(0.4) : empty))
                 }
                 if day.isToday { context.stroke(shape, with: .color(today), lineWidth: 2) }
             }
         }
-        .frame(height: 122)
+        .frame(height: 128)
     }
 }
 
@@ -183,25 +202,44 @@ private struct ClimbCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text(climb.title.uppercased()).role(.label, .actionText)
-            line.frame(height: 96)
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tight)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-            layout {
+        let hasFigure = climb.exerciseID != nil && !typeSize.isAccessibilitySize
+        HStack(alignment: .bottom, spacing: Spacing.medium) {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                Text(climb.title).role(.bodyStrong)
+                Text(climb.last).role(.number).lineLimit(2).minimumScaleFactor(0.6)
                 Text(climb.first).role(.small, .textQuiet)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.small) }
-                Text(climb.last).role(.bodyStrong)
+                Living(curve: .settle, seconds: 1.1, wait: 0.5) { ClimbLine(climb: climb, share: $0) }.frame(height: 76).padding(.top, Spacing.small)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let id = climb.exerciseID, hasFigure { PosterFigure(exerciseID: id, height: 204, width: 112) }
         }
         .padding(Spacing.regular)
-        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+        .background {
+            ZStack {
+                ColorToken.surface.color
+                RadialGradient(colors: [ColorToken.gold.color.opacity(0.24), .clear], center: UnitPoint(x: 0.84, y: 0.45), startRadius: 0, endRadius: 210)
+            }
+        }
+        .clipShape(.rect(cornerRadius: Radius.poster))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(climb.title)
         .accessibilityValue("\(climb.first), \(climb.last)")
         .accessibilityIdentifier("climb")
     }
 
-    private var line: some View {
+}
+
+/// The line draws itself once, up to where the user stands now.
+private struct ClimbLine: View, Animatable {
+    let climb: ProgressPage.Climb
+    var share: Double
+    nonisolated var animatableData: Double {
+        get { share }
+        set { share = newValue }
+    }
+
+    var body: some View {
+        let share = share
         let (amber, end) = (ColorToken.effort.color, ColorToken.gold.color)
         // From the lowest to the highest, so the way up is seen.
         let heights = climb.points.map(\.y)
@@ -214,6 +252,7 @@ private struct ClimbCard: View {
             var area = Path()
             area.addLines([CGPoint(x: first.x, y: size.height)] + points + [CGPoint(x: last.x, y: size.height)])
             area.closeSubpath()
+            context.clip(to: Path(CGRect(x: 0, y: 0, width: Double(size.width) * share, height: size.height)))
             context.fill(area, with: .linearGradient(Gradient(colors: [amber.opacity(0.45), amber.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             var way = Path()
             way.addLines(points)
@@ -223,18 +262,23 @@ private struct ClimbCard: View {
     }
 }
 
-private struct BestCard: View {
+/// The best there is of one exercise, with whoever did it.
+private struct BestRow: View {
     let best: HistoryPage.Best
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text(best.title.uppercased()).role(.label, .actionText)
-            Text(best.value).role(.tile)
-            Text(best.day).role(.small, .textQuiet)
+        HStack(spacing: Spacing.medium) {
+            if !typeSize.isAccessibilitySize { RowPictureView(picture: .exercise(best.exerciseID)) }
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                Text(best.title).role(.bodyStrong)
+                Text(best.value).role(.body)
+                Text(best.day).role(.small, .textQuiet)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Spacing.regular)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.poster))
+        .padding(Spacing.small)
+        .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(best.title)
         .accessibilityValue("\(best.value), \(best.day)")
@@ -364,7 +408,14 @@ private struct LocksPage: View {
                     }
                     VStack(alignment: .leading, spacing: Spacing.tight) {
                         Text("Then you can do").role(.small, .textQuiet)
-                        ForEach(group.exercises, id: \.self) { Text($0).role(.bodyStrong) }
+                        ForEach(Array(zip(group.exerciseIDs, group.exercises)), id: \.0) { id, name in
+                            HStack(spacing: Spacing.medium) {
+                                RowPictureView(picture: .exercise(id))
+                                Text(name).role(.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.top, Spacing.tight)
+                            .accessibilityElement(children: .combine)
+                        }
                     }
                 }
             }

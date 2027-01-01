@@ -16,7 +16,7 @@ final class SkinPiece {
     private let net: LowLevelMesh?
 
     /// - Parameter isSimple: built as the floor is. That is slower to move, and it is only for a day on which the other way shows nothing.
-    init?(_ part: Part, _ hand: Skin.Hand, of build: Skin.Build, isSimple: Bool, material: any RealityKit.Material) {
+    init?(_ part: Part, _ hand: Skin.Hand, of build: Skin.Build, isSimple: Bool, materials: [any RealityKit.Material]) {
         let piece = Skin.piece(part, hand, of: build)
         let still = Skin.Shape(points: piece.points, normals: piece.normals)
         let resource: MeshResource?
@@ -29,7 +29,7 @@ final class SkinPiece {
         }
         guard let resource else { return nil }
         (self.part, self.piece) = (part, piece)
-        entity = ModelEntity(mesh: resource, materials: [material])
+        entity = ModelEntity(mesh: resource, materials: materials)
     }
 
     /// The skin in a pose, seen from its own frame.
@@ -42,11 +42,28 @@ final class SkinPiece {
         for (index, places) in [shape.points, shape.normals].enumerated() {
             net.replaceUnsafeMutableBytes(bufferIndex: index) { room in places.withUnsafeBytes { room.copyMemory(from: $0) } }
         }
+        guard !shape.along.isEmpty else { return }
+        for (index, ways) in [shape.along, SkinPiece.across(piece, shape)].enumerated() {
+            net.replaceUnsafeMutableBytes(bufferIndex: 3 + index) { room in ways.withUnsafeBytes { room.copyMemory(from: $0) } }
+        }
     }
 
     /// Where each corner lies on the painted sheet. RealityKit counts from the bottom of a picture, and the map from its top.
     private static func spots(_ piece: Skin.Piece) -> [SIMD2<Float>] {
         piece.spots.map { SIMD2($0.x, 1 - $0.y) }
+    }
+
+    /// The second direction of the map on each point, square to the first. The relief is painted along these two.
+    private static func across(_ piece: Skin.Piece, _ shape: Skin.Shape) -> [SIMD3<Float>] {
+        shape.along.indices.map { index in
+            let (n, t) = (shape.normals[index], shape.along[index])
+            return SIMD3(n.y * t.z - n.z * t.y, n.z * t.x - n.x * t.z, n.x * t.y - n.y * t.x) * piece.hands[index]
+        }
+    }
+
+    /// Hair is a part of its own, because one sees through it.
+    private static func parts(_ piece: Skin.Piece) -> [(start: Int, count: Int, material: Int)] {
+        [(0, piece.sheets, 0), (piece.sheets, piece.corners.count - piece.sheets, 1)].filter { $0.1 > 0 }
     }
 
     private static func net(_ piece: Skin.Piece, _ part: Part) throws -> LowLevelMesh {
@@ -60,31 +77,47 @@ final class SkinPiece {
             LowLevelMesh.Attribute(semantic: .normal, format: .float3, layoutIndex: 1, offset: 0),
             LowLevelMesh.Attribute(semantic: .uv0, format: .float2, layoutIndex: 2, offset: 0),
         ]
+        let hasRelief = !piece.along.isEmpty
+        if hasRelief {
+            plan.vertexAttributes += [
+                LowLevelMesh.Attribute(semantic: .tangent, format: .float3, layoutIndex: 3, offset: 0),
+                LowLevelMesh.Attribute(semantic: .bitangent, format: .float3, layoutIndex: 4, offset: 0),
+            ]
+        }
         plan.vertexLayouts = [
             LowLevelMesh.Layout(bufferIndex: 0, bufferOffset: 0, bufferStride: place),
             LowLevelMesh.Layout(bufferIndex: 1, bufferOffset: 0, bufferStride: place),
             LowLevelMesh.Layout(bufferIndex: 2, bufferOffset: 0, bufferStride: spot),
         ]
+        if hasRelief { plan.vertexLayouts += [3, 4].map { LowLevelMesh.Layout(bufferIndex: $0, bufferOffset: 0, bufferStride: place) } }
         let net = try LowLevelMesh(descriptor: plan)
         let spots = spots(piece)
         net.replaceUnsafeMutableBytes(bufferIndex: 0) { room in piece.points.withUnsafeBytes { room.copyMemory(from: $0) } }
         net.replaceUnsafeMutableBytes(bufferIndex: 1) { room in piece.normals.withUnsafeBytes { room.copyMemory(from: $0) } }
         net.replaceUnsafeMutableBytes(bufferIndex: 2) { room in spots.withUnsafeBytes { room.copyMemory(from: $0) } }
+        if hasRelief {
+            for (index, ways) in [piece.along, across(piece, Skin.Shape(points: piece.points, normals: piece.normals, along: piece.along))].enumerated() {
+                net.replaceUnsafeMutableBytes(bufferIndex: 3 + index) { room in ways.withUnsafeBytes { room.copyMemory(from: $0) } }
+            }
+        }
         net.replaceUnsafeMutableIndices { room in piece.corners.withUnsafeBytes { room.copyMemory(from: $0) } }
         // Wide enough for every pose, so the piece is never left out as if it were beside the picture.
         let box = BoundingBox(min: SIMD3(repeating: -0.7), max: SIMD3(repeating: 0.7))
-        net.parts.replaceAll([LowLevelMesh.Part(indexOffset: 0, indexCount: piece.corners.count, topology: .triangle, materialIndex: 0, bounds: box)])
+        // The offset counts bytes.
+        net.parts.replaceAll(parts(piece).map { LowLevelMesh.Part(indexOffset: $0.start * MemoryLayout<UInt32>.stride, indexCount: $0.count, topology: .triangle, materialIndex: $0.material, bounds: box) })
         return net
     }
 
     private static func contents(_ piece: Skin.Piece, _ shape: Skin.Shape) -> MeshResource.Contents {
-        var part = MeshResource.Part(id: "skin", materialIndex: 0)
-        part.positions = MeshBuffers.Positions(shape.points)
-        part.normals = MeshBuffers.Normals(shape.normals)
-        part.textureCoordinates = MeshBuffers.TextureCoordinates(spots(piece))
-        part.triangleIndices = MeshBuffers.TriangleIndices(piece.corners)
         var contents = MeshResource.Contents()
-        contents.models = [MeshResource.Model(id: "piece", parts: [part])]
+        contents.models = [MeshResource.Model(id: "piece", parts: parts(piece).map { own in
+            var part = MeshResource.Part(id: own.material == 0 ? "skin" : "hair", materialIndex: own.material)
+            part.positions = MeshBuffers.Positions(shape.points)
+            part.normals = MeshBuffers.Normals(shape.normals)
+            part.textureCoordinates = MeshBuffers.TextureCoordinates(spots(piece))
+            part.triangleIndices = MeshBuffers.TriangleIndices(Array(piece.corners[own.start..<own.start + own.count]))
+            return part
+        })]
         contents.instances = [MeshResource.Instance(id: "piece", model: "piece")]
         return contents
     }
@@ -93,12 +126,20 @@ final class SkinPiece {
 /// The colours of the skin: one sheet for the whole body, painted away from the screen whenever the work in the muscles has changed.
 @MainActor
 final class SkinPainter {
-    private(set) var material: any RealityKit.Material
+    private(set) var material: any RealityKit.Material { didSet { hair = SkinPainter.cut(material) } }
+    /// The same for hair, with nothing where the map says there is none.
+    private var hair: (any RealityKit.Material)?
+    var materials: [any RealityKit.Material] { [material, hair ?? material] }
     private let skin: FigureSkin
     private let flush = SkinInUse.flush
     private let kit: Kit
     private let isPlain: Bool
     private var finish: TextureResource?
+    private var relief: TextureResource?
+    private var coat: TextureResource?
+    /// 0 is dry, 1 the end of a hard session: the skin gets a wet shine and the shirt dark places.
+    private(set) var sweat: Float = 0
+    private var laidSweat: Float = -1
     /// What is on the skin, and what is wanted on it.
     private var painted: MuscleEffort?
     private var wanted = MuscleEffort(levels: [:])
@@ -126,14 +167,17 @@ final class SkinPainter {
     func forget() { work?.cancel() }
 
     /// - Parameter dress: gives the new material to the body.
-    func paint(_ effort: MuscleEffort, then dress: @escaping @MainActor () -> Void) {
+    func paint(_ effort: MuscleEffort, sweat: Float = 0, then dress: @escaping @MainActor () -> Void) {
         wanted = effort.stepped
-        guard work == nil, painted != wanted, failures < 4 else { return }
+        // Eight steps are finer than anyone sees come.
+        self.sweat = (min(1, max(0, sweat)) * 8).rounded() / 8
+        guard work == nil, painted != wanted || laidSweat != self.sweat, failures < 4 else { return }
         work = Task { [weak self] in
-            while let self, !Task.isCancelled, self.painted != self.wanted, self.failures < 4 {
-                let next = self.wanted
-                if await self.lay(next) {
+            while let self, !Task.isCancelled, self.painted != self.wanted || self.laidSweat != self.sweat, self.failures < 4 {
+                let (next, sweat) = (self.wanted, self.sweat)
+                if await self.lay(next, sweat) {
                     guard !Task.isCancelled else { return }
+                    self.laidSweat = sweat
                     (self.painted, self.failures) = (next, 0)
                     dress()
                 } else {
@@ -146,13 +190,26 @@ final class SkinPainter {
         }
     }
 
-    private func lay(_ effort: MuscleEffort) async -> Bool {
+    /// What hair needs to be cut out: no sorting, a spot is there or it is not.
+    private static func cut(_ material: any RealityKit.Material) -> (any RealityKit.Material)? {
+        guard var hair = material as? PhysicallyBasedMaterial, let sheet = hair.baseColor.texture else { return nil }
+        hair.blending = .transparent(opacity: .init(scale: 1, texture: sheet))
+        hair.opacityThreshold = 0.4
+        hair.clearcoat = 0.0
+        // A sheet mirrors as a hair does not.
+        hair.specular = 0.15
+        return hair
+    }
+
+    private func lay(_ effort: MuscleEffort, _ sweat: Float) async -> Bool {
         let (skin, flush, kit, isPlain, needsFinish) = (skin, flush, kit, isPlain, finish == nil && !self.isPlain)
-        let pictures = await Task.detached(priority: .utility) { () -> (surface: CGImage?, light: CGImage?, finish: CGImage?) in
-            let sheet = FigurePaint.sheet(skin, effort, flush: flush, in: kit)
+        let pictures = await Task.detached(priority: .utility) { () -> (surface: CGImage?, light: CGImage?, finish: CGImage?, coat: CGImage?, relief: CGImage?) in
+            let sheet = FigurePaint.sheet(skin, effort, flush: flush, in: kit, sweat: sweat)
             return (
-                SkinPainter.picture(sheet.surface, sheet.size), isPlain ? nil : SkinPainter.picture(sheet.light, sheet.size),
-                needsFinish ? SkinPainter.grey(FigurePaint.finish(skin), sheet.size) : nil
+                SkinPainter.picture(sheet.surface, sheet.size, isCut: true), isPlain ? nil : SkinPainter.picture(sheet.light, sheet.size),
+                needsFinish ? SkinPainter.grey(FigurePaint.finish(skin)) : nil,
+                needsFinish ? FigurePaint.coat(skin).flatMap(SkinPainter.grey) : nil,
+                needsFinish ? Skin.relief(skin.build).flatMap { CGDataProvider(url: $0 as CFURL) }.flatMap { CGImage(jpegDataProviderSource: $0, decode: nil, shouldInterpolate: false, intent: .defaultIntent) } : nil
             )
         }.value
         guard let picture = pictures.surface, let surface = try? await TextureResource(image: picture, withName: nil, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)) else {
@@ -168,8 +225,17 @@ final class SkinPainter {
             return false
         }
         if let grey = pictures.finish { finish = try? await TextureResource(image: grey, withName: nil, options: .init(semantic: .scalar, mipmapsMode: .allocateAndGenerateAll)) }
+        if let grey = pictures.coat { coat = try? await TextureResource(image: grey, withName: nil, options: .init(semantic: .scalar, mipmapsMode: .allocateAndGenerateAll)) }
+        if let picture = pictures.relief { relief = try? await TextureResource(image: picture, withName: nil, options: .init(semantic: .normal, mipmapsMode: .allocateAndGenerateAll)) }
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: .white, texture: .init(surface))
+        // Skin and cloth throw back a little less than plastic does.
+        if relief != nil { material.specular = 0.38 }
+        if let relief { material.normal = .init(texture: .init(relief)) }
+        if let coat, sweat > 0 {
+            material.clearcoat = .init(scale: 0.7 * sweat, texture: .init(coat))
+            material.clearcoatRoughness = 0.32
+        }
         material.metallic = 0.0
         material.roughness = finish.map { .init(scale: 1, texture: .init($0)) } ?? .init(floatLiteral: Float(FigureSkin.rough(.shirt)))
         // The colour is added to the picture, not multiplied with it. Anything but no light at all would light the whole body.
@@ -179,14 +245,16 @@ final class SkinPainter {
         return true
     }
 
-    private nonisolated static func picture(_ bytes: [UInt8], _ size: Int) -> CGImage? {
+    private nonisolated static func picture(_ bytes: [UInt8], _ size: Int, isCut: Bool = false) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
         return CGImage(
             width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4, space: space,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+            bitmapInfo: CGBitmapInfo(rawValue: (isCut ? CGImageAlphaInfo.last : .noneSkipLast).rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
-    private nonisolated static func grey(_ bytes: [UInt8], _ size: Int) -> CGImage? {
+    /// Every grey sheet is square.
+    private nonisolated static func grey(_ bytes: [UInt8]) -> CGImage? {
+        let size = Int(Double(bytes.count).squareRoot().rounded())
         guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
         return CGImage(
             width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: size, space: CGColorSpaceCreateDeviceGray(),

@@ -23,6 +23,8 @@ public struct FigureShot: Sendable {
     /// Half the width and height of what has to be in the picture, in metres.
     public var width: Double
     public var height: Double
+    /// 0 is dry, 1 the end of a hard session. See `Sweat`.
+    public var sweat = 0.0
 }
 
 /// Shows a session with one figure that never jumps: it works, cools down while it shows what comes next, takes its place before
@@ -63,6 +65,7 @@ public struct FigureDirector: Sendable {
     private var breath = 0.0
     private var heat: [Muscle: Double] = [:]
     private var afterglow: [Muscle: Double]?
+    private var sweat: Sweat?
     private var turntable = Turntable(Motion.View.side.angle)
     /// The user walks round it with a finger. The next exercise begins from its best side again.
     private var isFree = false
@@ -130,10 +133,13 @@ public struct FigureDirector: Sendable {
         size.width.go(to: framing.width, seconds, isFirst)
         size.height.go(to: framing.height, seconds, isFirst)
         warm(run, seconds, isFirst)
+        var sweat = sweat ?? Sweat(after: run.activeSeconds)
+        sweat.go(run.isFinished || run.state != .running ? nil : run.step.kind.isWork ? item.track : nil, seconds)
+        self.sweat = sweat
 
         return FigureShot(
             pose: pose, fists: run.isFinished ? Both(false) : fists(motion, new.isMirrored), props: props, ground: ground, heat: heat, angle: turntable.angle,
-            centre: Vec(centre.x.value, centre.y.value, centre.z.value), width: size.width.value, height: size.height.value)
+            centre: Vec(centre.x.value, centre.y.value, centre.z.value), width: size.width.value, height: size.height.value, sweat: sweat.level)
     }
 
     /// Whether the figure stands beside the number. It depends on the exercise alone, so nothing moves between a set and its rest,

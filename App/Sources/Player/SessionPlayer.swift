@@ -139,6 +139,7 @@ final class SessionPlayer: NSObject {
     func afterglow() {
         guard run.isFinished, !isClosed, link == nil else { return }
         isOver = true
+        stage.backdrop = .ember
         let session = run.session
         Task { await stage.prepare(for: session) }
         startClock()
@@ -151,6 +152,7 @@ final class SessionPlayer: NSObject {
         letGo()
         link?.invalidate()
         link = nil
+        if stage.backdrop == .ember { stage.backdrop = .forge }
     }
 
     /// Lets go of the speaker and of the screen that stays on. The last words are still said.

@@ -80,10 +80,17 @@ final class FigureStage {
     private let floor = Entity()
     private var hasFade: Bool { fade != nil }
     private var fade: ModelEntity?
-    /// On the page about the body it stands in a light of its own, and on no floor.
-    var isInHalo = false { didSet { if isInHalo != oldValue { surround() } } }
+    /// What is behind the figure. Only in the forge does it stand on a floor.
+    enum Backdrop: Hashable { case forge, body, today, ember }
+    var backdrop = Backdrop.forge { didSet { if backdrop != oldValue { surround() } } }
+    /// Its light is there, and not that of the place it comes from.
+    var hasBackdrop: Bool { backdrop == .forge || halos[backdrop] != nil }
     private var plain: UnlitMaterial?
-    private var halo: UnlitMaterial?
+    private var halos: [Backdrop: UnlitMaterial] = [:]
+    /// Where the view begins on the screen. On Today it moves with the page.
+    fileprivate(set) var corner = CGPoint.zero
+    /// Pictures drawn since it came into its view.
+    private(set) var pictures = 0
     /// Turns with the camera, so the figure is lit the same from every side.
     private let rig = Entity()
     /// From no shadow to the darkest one.
@@ -126,6 +133,7 @@ final class FigureStage {
         renewCamera()
         place.addChild(root)
         care.drawn = CACurrentMediaTime()
+        pictures = 0
         root.components.remove(OpacityComponent.self)
         isAstray = false
         return place
@@ -163,6 +171,9 @@ final class FigureStage {
         #endif
     }
 
+    /// Whether the whole figure stands ready, without making one.
+    static var isStanding: Bool { made?.isWhole == true }
+
     /// For the notes about slow moments.
     static var isBuilding: Bool { made?.building != nil }
 
@@ -188,7 +199,7 @@ final class FigureStage {
     private func begin() {
         drop()
         // The colours need no place in the queue of the body. It is seen without them, in one tone.
-        if !painter.isPainted { paint(MuscleEffort(levels: [:])) }
+        if !painter.isPainted { paint(MuscleEffort(levels: [:]), sweat: 0) }
         let this = number
         begun = CACurrentMediaTime()
         building = Task {
@@ -264,7 +275,7 @@ final class FigureStage {
         await Fault.wait("-stuck-part")
         guard this == number, !Fault.losesPart() else { return nil }
         // Each piece takes a moment.
-        let made = SkinPiece(part, hand, of: skin.build, isSimple: Steel.isPlain, material: painter.material)
+        let made = SkinPiece(part, hand, of: skin.build, isSimple: Steel.isPlain, materials: painter.materials)
         await rest()
         guard this == number, let made else { return nil }
         if Fault.isOn("-dull"), !Steel.isPlain { made.entity.components.set(OpacityComponent(opacity: 0)) }
@@ -364,16 +375,17 @@ final class FigureStage {
 
     /// The forge, or the light behind the figure that is turned and touched.
     private func surround() {
-        for entity in [floor, fade] { entity?.isEnabled = !isInHalo }
-        guard isInHalo else {
+        for entity in [floor, fade] { entity?.isEnabled = backdrop == .forge }
+        guard backdrop != .forge else {
             if let plain { curtain?.model?.materials = [plain] }
             return
         }
-        guard let halo else {
+        let wanted = backdrop
+        guard let halo = halos[wanted] else {
             Task {
-                guard halo == nil, let picture = await texture("halo", { Pictures.halo($0) }) else { return }
-                halo = Self.flat(picture)
-                if isInHalo { surround() }
+                guard let picture = await texture("halo \(wanted)", { Pictures.halo($0, wanted) }) else { return }
+                halos[wanted] = Self.flat(picture)
+                if backdrop == wanted { surround() }
             }
             return
         }
@@ -429,7 +441,7 @@ final class FigureStage {
         await prepare()
         for item in session.items {
             guard let stance = Motions.stance(item.exerciseID, tempo: item.tempo, at: 0) else { continue }
-            for prop in stance.props { _ = models(of: prop) }
+            for prop in stance.props where (prop.build ?? skin.build) == skin.build { _ = models(of: prop) }
             await Task.yield()
         }
     }
@@ -459,7 +471,7 @@ final class FigureStage {
             }
             if let palm = pieces[.hand(side)], palm.entity.isEnabled == isFist { palm.entity.isEnabled = !isFist }
         }
-        paint(MuscleEffort(levels: shot.heat))
+        paint(MuscleEffort(levels: shot.heat), sweat: Float(shot.sweat))
         show(shot.props)
         shade(shot)
         let tile = Self.tileSide
@@ -487,10 +499,10 @@ final class FigureStage {
         rests = min(8, Int((CACurrentMediaTime() - begin) / 0.005))
     }
 
-    private func paint(_ effort: MuscleEffort) {
-        painter.paint(effort) { [weak self] in
+    private func paint(_ effort: MuscleEffort, sweat: Float) {
+        painter.paint(effort, sweat: sweat) { [weak self] in
             guard let self else { return }
-            for piece in Array(self.pieces.values) + Array(self.fists.values) { piece.entity.model?.materials = [self.painter.material] }
+            for piece in Array(self.pieces.values) + Array(self.fists.values) { piece.entity.model?.materials = self.painter.materials }
         }
     }
 
@@ -578,7 +590,7 @@ final class FigureStage {
 
     private func show(_ shown: [FigureShot.ShownProp]) {
         var used: Set<String> = []
-        for one in shown where one.opacity > 0.01 {
+        for one in shown where one.opacity > 0.01 && (one.prop.build ?? skin.build) == skin.build {
             let kind = one.prop.kind
             var name = "\(one.prop.name) \(kind)"
             while !used.insert(name).inserted { name += "+" }
@@ -622,6 +634,7 @@ final class FigureStage {
 
     func rendered() {
         care.drawn = CACurrentMediaTime()
+        pictures += 1
         frames.frame(at: care.drawn, interval: screenInterval)
     }
 
@@ -916,6 +929,7 @@ private struct FigurePlace: View {
             fill(&content)
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stage.size = $0 }
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { stage.corner = $0 }
         .onDisappear { if let place = held.place { held.stage?.leave(place) } }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -1021,8 +1035,12 @@ private enum Pictures {
     }
 
     /// The part of the curtain that is seen is its middle third.
-    static func halo(_ theme: Theme) -> CGImage? {
-        let stops = RoomLight.body(in: theme)
+    static func halo(_ theme: Theme, _ backdrop: FigureStage.Backdrop) -> CGImage? {
+        let stops = switch backdrop {
+        case .today: RoomLight.today(in: theme)
+        case .ember: RoomLight.ember(in: theme)
+        case .body, .forge: RoomLight.body(in: theme)
+        }
         return draw(1_024, 1_024) { context in
             let middle = CGPoint(x: 512, y: 530)
             context.drawRadialGradient(
@@ -1094,6 +1112,7 @@ extension Prop {
     fileprivate var kind: String {
         switch shape {
         case .band: "band"
+        case .strap(_, let width): "strap \(width)"
         case .rope: "rope"
         default: "\(shape)"
         }
@@ -1101,7 +1120,7 @@ extension Prop {
 
     fileprivate var stretch: SIMD3<Float> {
         switch shape {
-        case .band(let length): SIMD3(1, 1, Float(max(length, 0.001)))
+        case .band(let length), .strap(let length, _): SIMD3(1, 1, Float(max(length, 0.001)))
         case .rope(let width, let depth): SIMD3(Float(width / 0.7), Float(max(depth, 0.001)), 1)
         default: .one
         }
@@ -1111,6 +1130,7 @@ extension Prop {
         var prop = self
         switch shape {
         case .band: prop.shape = .band(1)
+        case .strap(_, let width): prop.shape = .strap(1, width: width)
         case .rope: prop.shape = .rope(width: 0.7, depth: 1)
         default: break
         }
@@ -1123,7 +1143,7 @@ extension Prop {
         case .wedge(let width, let depth, _): (Vec(0, 0, -depth / 2), width * 0.62, depth * 0.62)
         case .dumbbell: (.zero, 0.17, 0.09)
         case .pushUpBoard: (.zero, 0.46, 0.155)
-        case .wall, .bar, .band, .rope, .handle: nil
+        case .wall, .bar, .band, .rope, .handle, .strap, .loop: nil
         }
     }
 }

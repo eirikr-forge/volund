@@ -86,6 +86,7 @@ private struct EntryCard: View {
     let isOpen: Bool
     let toggle: () -> Void
     let set: ((inout WorkoutDraft) -> Void) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let (id, unit, range) = (entry.exerciseID, entry.dose.unit, OwnWorkout.amounts(entry.dose.unit))
@@ -95,8 +96,8 @@ private struct EntryCard: View {
                 HapticPlayer.shared.play(.tap)
                 toggle()
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-                    Text("\(number)").role(.bodyStrong, .textQuiet).frame(minWidth: 20)
+                HStack(spacing: Spacing.medium) {
+                    if typeSize.isAccessibilitySize { Text("\(number)").role(.bodyStrong, .textQuiet).frame(minWidth: 20) } else { RowPictureView(picture: .exercise(id)) }
                     VStack(alignment: .leading, spacing: Spacing.tight) {
                         Text(exercise?.name ?? id).role(.bodyStrong)
                         Text("\(entry.dose.sets) × \(amount)").role(.small, .textQuiet)
@@ -206,6 +207,7 @@ private struct PickRow: View {
     /// Counted from 1. Nil when it is not chosen.
     let place: Int?
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button {
@@ -213,6 +215,7 @@ private struct PickRow: View {
             action()
         } label: {
             HStack(spacing: Spacing.medium) {
+                if !typeSize.isAccessibilitySize { RowPictureView(picture: .exercise(row.id)) }
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     Text(row.name).role(.bodyStrong)
                     Text(row.detail).role(.small, .textQuiet)
@@ -230,12 +233,12 @@ private struct PickRow: View {
                     }
                 }
                 .frame(width: 30, height: 30)
+                .padding(.trailing, Spacing.small)
             }
-            .padding(.horizontal, Spacing.regular)
-            .padding(.vertical, Spacing.medium)
+            .padding(Spacing.small)
             .frame(maxWidth: .infinity, minHeight: Spacing.tapTarget + Spacing.small)
-            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.control))
-            .overlay { RoundedRectangle(cornerRadius: Radius.control).strokeBorder((place != nil ? ColorToken.action : .line).color, lineWidth: place != nil ? 2 : Spacing.hairline) }
+            .background(ColorToken.surface.color, in: .rect(cornerRadius: Radius.card))
+            .overlay { if place != nil { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorToken.action.color, lineWidth: 2) } }
             .contentShape(.rect)
         }
         .buttonStyle(PressedStyle())

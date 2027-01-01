@@ -39,6 +39,8 @@ public struct Leg: Sendable {
     public enum Knee: Sendable {
         /// In one line with the second toe, as near as the hip lets it.
         case overToes
+        /// The same, pushed outward by that many metres, as a knee that works against falling in. Never inward.
+        case outOfToes(Double)
         /// It points that way.
         case towards(Vec)
     }
@@ -113,6 +115,12 @@ public struct Stance: Sendable {
     public var breath = 0.0
     /// How far an open hand is closed: 0 is flat on a surface, 1 hangs at ease.
     public var ease = Both(1.0)
+    /// How far the eyes are closed, from 0 to 1.
+    public var lids = 0.0
+    /// How far the seat rests back on the heels, from 0 to 1. See `Seat`.
+    public var heels = 0.0
+    /// A foot that lets go of the floor or takes hold of it does so over a few pictures, not between two.
+    var softFeet = false
 
     init(hips: Vec, trunk: Trunk = Trunk()) {
         self.hips = hips
@@ -134,6 +142,15 @@ public struct Stance: Sendable {
         let elbow = shoulder + upper(Vec(0, -Body.upperArm, 0))
         let lower = upper * Rotation(-bend, about: .left)
         arms[side] = Arm(wrist: elbow + lower(Vec(0, -Body.forearm, 0)), hand: hand, elbow: upper(-.ahead), girdle: girdle)
+        ease[side] = Stance.limp(upper(-.up), chest: chest.rotation, bend: bend)
+    }
+
+    /// How limp the fingers of a free arm are. They curl where it hangs or is bent; where it reaches up or ahead, long, the hand goes on in its
+    /// line. It reaches only if it is raised both in the room and from the body: an arm beside someone who lies down rests.
+    static func limp(_ way: Vec, chest: Rotation, bend: Double) -> Double {
+        let down = Vec(0, -1, 0)
+        let raised = min(down.angle(to: way), down.angle(to: chest.inverse(way)))
+        return 1 - 0.62 * eased((raised - 45) / 50) * (1 - eased((bend - 20) / 50))
     }
 
     /// The eyes on a point in the room, by the neck and the head together, as far as a neck turns. A quiet head is what makes a body look
@@ -175,6 +192,17 @@ public struct Stance: Sendable {
     mutating func hold(_ side: Side, _ grip: Vec, along: Vec, out: Vec, elbow: Vec) {
         let hand = Rotation(y: -out, z: along)
         arms[side] = Arm(wrist: grip - hand(Body.grip(side)), hand: hand, elbow: elbow)
+    }
+
+    /// The same with the hand in the line of its forearm, so the wrist is straight: `out` is only where that begins.
+    mutating func holdStraight(_ side: Side, _ grip: Vec, along: Vec, out: Vec, elbow: Vec) {
+        let girdle = arms[side].girdle
+        var way = out
+        for _ in 0..<6 {
+            hold(side, grip, along: along, out: way.square(to: along).unit(or: out), elbow: elbow)
+            arms[side].girdle = girdle
+            way = solved()[.forearm(side)].rotation(-.up)
+        }
     }
 
     /// The flat hand on a surface that faces `normal`, with the fingers pointing that way along it.
@@ -313,6 +341,7 @@ public struct Stance: Sendable {
                 wrist: Figure.mix(aa.wrist, ab.wrist, share), hand: aa.hand.flatMap { from in ab.hand.map { from.mix($0, share) } },
                 elbow: Figure.mix(aa.elbow, ab.elbow, share), girdle: Figure.mix(aa.girdle, ab.girdle, share))
             mixed.ease[side] = a.ease[side].mix(b.ease[side], share)
+            (mixed.lids, mixed.heels) = (a.lids.mix(b.lids, share), a.heels.mix(b.heels, share))
         }
         mixed.breath = a.breath.mix(b.breath, share)
         mixed.planted = []

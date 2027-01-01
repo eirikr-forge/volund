@@ -47,6 +47,35 @@ final class FigureTests: Walk {
         app.terminate()
     }
 
+    /// On Today the trainer takes the place of the picture and moves. The body that remembers stands on Body right after it, and a session
+    /// takes the figure over from there.
+    @MainActor func testTheTrainerMovesOnToday() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "home"]
+        app.launch()
+        XCTAssertTrue(app.buttons["train"].firstMatch.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 14)
+        var seen: Set<Data> = []
+        for number in 1...4 {
+            let picture = app.screenshot()
+            keep(picture, as: "today-moves-\(number)-dark")
+            if let whole = picture.image.cgImage, let part = whole.cropping(to: CGRect(x: 0, y: whole.height / 4, width: whole.width, height: whole.height / 3)), let data = UIImage(cgImage: part).pngData() { seen.insert(data) }
+            Thread.sleep(forTimeInterval: 0.7)
+        }
+        XCTAssertGreaterThan(seen.count, 1, "the trainer on Today stands still")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "today-moves-below-dark")
+        app.tabBars.buttons["Body"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 4)
+        keep(app.screenshot(), as: "today-then-body-dark")
+        app.tabBars.buttons["Today"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 4)
+        keep(app.screenshot(), as: "today-again-dark")
+        app.terminate()
+    }
+
     /// A second session without closing the app, as on a day with two.
     @MainActor func testInOneLaunch() throws {
         continueAfterFailure = true

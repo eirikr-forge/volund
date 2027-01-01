@@ -27,6 +27,7 @@ struct OutlineView: View {
     let showsLoads: Bool
     /// The exercise whose muscles are looked at.
     @State private var cards: ExerciseCards?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Card {
@@ -46,6 +47,7 @@ struct OutlineView: View {
                             cards = found
                         } label: {
                             HStack(spacing: Spacing.medium) {
+                                if !typeSize.isAccessibilitySize { RowPictureView(picture: .exercise(row.exerciseID)) }
                                 SessionRow(row: row, showsLoads: false).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: "chevron.right").font(TypeRole.small.font).foregroundStyle(ColorToken.actionText.color).accessibilityHidden(true)
                             }

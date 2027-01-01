@@ -92,6 +92,49 @@ private struct CurveModifier<Value: Equatable>: ViewModifier {
     func body(content: Content) -> some View { content.animation(reduceMotion ? .linear(duration: MotionCurve.reducedSeconds) : curve.animation, value: value) }
 }
 
+extension View {
+    /// What a page shows rises softly into its place when the page is entered, one part after the other.
+    /// - Parameter order: 0 for what comes first, usually the title.
+    func entering(_ order: Int = 0) -> some View { modifier(Entrance(order: order)) }
+}
+
+private struct Entrance: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let order: Int
+    /// Pictures for the tests are taken when everything is in its place.
+    @State private var isThere = Still.isAsked
+
+    func body(content: Content) -> some View {
+        let curve = MotionCurve.settle
+        content
+            .offset(y: isThere || reduceMotion ? 0 : Spacing.regular)
+            .opacity(isThere ? 1 : 0)
+            .animation(!isThere ? nil : reduceMotion ? .linear(duration: MotionCurve.reducedSeconds) : curve.animation.delay(Double(order) * 0.07), value: isThere)
+            .onAppear { isThere = true }
+            .onDisappear { isThere = Still.isAsked }
+    }
+}
+
+/// The one living thing of a page: once, when the page is entered, its share goes from 0 to 1. Then the page is still. Whoever wants less
+/// motion sees the end at once.
+struct Living<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let curve: MotionCurve
+    var seconds = 1.2
+    var wait = 0.25
+    @ViewBuilder let content: (Double) -> Content
+    @State private var share = Still.isAsked ? 1.0 : 0
+
+    var body: some View {
+        content(share)
+            .onAppear {
+                let p = curve.points
+                if reduceMotion || Still.isAsked { share = 1 } else { withAnimation(.timingCurve(p.x1, p.y1, p.x2, p.y2, duration: seconds).delay(wait)) { share = 1 } }
+            }
+            .onDisappear { share = Still.isAsked ? 1 : 0 }
+    }
+}
+
 /// Screen tests wait until nothing moves, and a fire never stops.
 enum Still {
     #if DEBUG
