@@ -19,6 +19,8 @@ enum BodyPart: Hashable, CaseIterable, Identifiable {
 /// Everything about the user's own body: what has worked, what it is called, and what loosens it.
 struct BodyRoom: View {
     @Environment(AppModel.self) private var model
+    /// Where on the screen the figure stands.
+    @State private var window = CGRect.zero
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -32,8 +34,13 @@ struct BodyRoom: View {
                 }
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+                // Their picture stands behind the living figure, whose view covers it as soon as it is really there. So the page is never empty.
+                GeometryReader { _ in
+                    PosterFigure(exerciseID: Poster.portrait, height: window.height * 0.9, width: window.width, alignment: .center).position(x: window.midX, y: window.midY)
+                }
+                .ignoresSafeArea()
                 FigureView()
-                BodyTourView(start: model.bodyMuscle)
+                BodyTourView(window: $window, start: model.bodyMuscle)
             }
             if model.bodyPart != .worked { ScrollView { page.entering().id(model.bodyPart) }.scrollBounceBehavior(.always) }
         }

@@ -18,6 +18,8 @@ struct HeroView<Deck: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The trainer, once they move.
     @State private var trainer: TodayTrainer?
+    /// Where the figure stands on this page.
+    @State private var place = CGRect.zero
 
     /// They move only while somebody looks at them, and for whoever wants movement. Arms that are held up stay a picture.
     private var isWatched: Bool { model.room == .today && !model.isRoomCovered && hero.mood != .done && !reduceMotion && !typeSize.isAccessibilitySize && !Still.isAsked }
@@ -47,10 +49,13 @@ struct HeroView<Deck: View>: View {
         .background {
             ZStack {
                 HeroLight()
+                // The picture stays behind the living figure, whose view covers it as soon as it is really there. So the page is never empty.
+                if !typeSize.isAccessibilitySize { standing.entering(1) }
                 if let trainer { FigureView().opacity(trainer.isSeen ? 1 : 0.02).allowsHitTesting(false) }
             }
             .animated(.settle, value: trainer?.isSeen)
         }
+        .coordinateSpace(.named("hero"))
         .task(id: Watch(trailer: hero.trailer, isWatched: isWatched)) { await watch() }
     }
 
@@ -86,6 +91,21 @@ struct HeroView<Deck: View>: View {
             .accessibilityIdentifier("today")
     }
 
+    /// The picture of the exercise and the shadow it stands on.
+    private var standing: some View {
+        GeometryReader { _ in
+            ZStack(alignment: .bottom) {
+                Circle()
+                    .fill(RadialGradient(colors: [ThemeInUse.shared.theme.shadow.color.opacity(0.7), .clear], center: .center, startRadius: 0, endRadius: 110))
+                    .frame(width: 220, height: 220).scaleEffect(x: 1, y: 0.1).frame(height: 22)
+                PosterFigure(exerciseID: hero.exerciseID, height: max(0, place.height - Spacing.medium), width: place.width).padding(.bottom, Spacing.medium)
+            }
+            .frame(width: place.width, height: place.height)
+            .offset(x: place.minX, y: place.minY)
+        }
+        .accessibilityHidden(true)
+    }
+
     private var stage: some View {
         GeometryReader { space in
             let size = space.size
@@ -93,19 +113,12 @@ struct HeroView<Deck: View>: View {
                 title.dynamicTypeSize(...DynamicTypeSize.xLarge).frame(maxHeight: .infinity, alignment: .top).entering()
                 // The figure stands under the words and hides none of them.
                 let height = max(180, size.height - 96)
-                ZStack(alignment: .bottom) {
-                    Circle()
-                        .fill(RadialGradient(colors: [ThemeInUse.shared.theme.shadow.color.opacity(0.7), .clear], center: .center, startRadius: 0, endRadius: 110))
-                        .frame(width: 220, height: 220).scaleEffect(x: 1, y: 0.1).frame(height: 22)
-                        .accessibilityHidden(true)
-                    PosterFigure(exerciseID: hero.exerciseID, height: height - Spacing.medium, width: size.width).padding(.bottom, Spacing.medium)
-                }
+                Color.clear
                 .frame(width: size.width, height: height)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("hero")) } action: { place = $0 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trainer?.window = $0 }
                 .onChange(of: trainer == nil, initial: true) { trainer?.window = space.frame(in: .global).divided(atDistance: height, from: .maxYEdge).slice }
-                .opacity(trainer?.isSeen == true ? 0 : 1)
-                .animated(.settle, value: trainer?.isSeen)
-                .entering(1)
+                .accessibilityHidden(true)
                 // What is being shown, as quiet as a caption. The list beside Start says the same to whoever listens.
                 if let trainer, trainer.isSeen, hero.trailer.count > 1 {
                     Text(trainer.name).role(.body).lineLimit(1).minimumScaleFactor(0.7).id(trainer.name).transition(.opacity)
