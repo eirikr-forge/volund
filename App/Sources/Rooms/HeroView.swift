@@ -1,6 +1,7 @@
 import AppLogic
 import Core
 import SwiftUI
+import UIKit
 
 /// The first thing on the screen: today's work as one picture, a few large words, and the button that starts it.
 struct HeroView<Deck: View>: View {
@@ -116,10 +117,45 @@ struct HeroView<Deck: View>: View {
             .animated(.settle, value: trainer?.name)
             .contentShape(.rect)
             // A finger that goes sideways turns the trainer. Up and down still moves the page.
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 14).onChanged { trainer?.drag($0.translation) }
-                    .onEnded { trainer?.letGo($0.predictedEndTranslation.width - $0.translation.width) }
-            )
+            .gesture(SidewaysDrag { trainer?.drag($0) } ended: { trainer?.letGo($0) })
+        }
+    }
+}
+
+/// A finger that goes sideways. One that goes up or down is never taken, so it moves the page as everywhere else.
+struct SidewaysDrag: UIGestureRecognizerRepresentable {
+    /// Told how many points it went since the last time.
+    let moved: (CGFloat) -> Void
+    /// Told how far it would still have gone.
+    let ended: (CGFloat) -> Void
+
+    init(moved: @escaping (CGFloat) -> Void, ended: @escaping (CGFloat) -> Void) { (self.moved, self.ended) = (moved, ended) }
+
+    typealias Coordinator = Judge
+    final class Judge: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            let speed = pan.velocity(in: pan.view)
+            return abs(speed.x) > abs(speed.y) * 1.5
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .changed:
+            moved(recognizer.translation(in: recognizer.view).x)
+            recognizer.setTranslation(.zero, in: recognizer.view)
+        case .ended, .cancelled: ended(recognizer.velocity(in: recognizer.view).x * 0.2)
+        default: break
         }
     }
 }
@@ -136,8 +172,8 @@ final class TodayTrainer: NSObject {
     @ObservationIgnored private var shown: Demonstration
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var last: Double?
-    /// Where the finger was, once it has gone sideways. Nil while it moves the page.
-    @ObservationIgnored private var finger: CGFloat?
+    /// How often the figure had come into a view before this page asked for it.
+    @ObservationIgnored private var entry = 0
 
     init(_ shown: Demonstration) {
         (self.shown, name) = (shown, shown.name)
@@ -146,6 +182,7 @@ final class TodayTrainer: NSObject {
 
     func begin() {
         FigureStage.shared.backdrop = .today
+        entry = FigureStage.shared.entries
         // It is held by the link for as long as that runs.
         link = .running(self, #selector(tick))
     }
@@ -156,20 +193,8 @@ final class TodayTrainer: NSObject {
         if FigureStage.shared.backdrop == .today { FigureStage.shared.backdrop = .forge }
     }
 
-    func drag(_ way: CGSize) {
-        guard isSeen else { return }
-        guard let before = finger else {
-            if abs(way.width) > abs(way.height) * 1.5 { finger = way.width }
-            return
-        }
-        shown.drag(by: Double(way.width - before))
-        finger = way.width
-    }
-
-    func letGo(_ rest: CGFloat) {
-        if finger != nil { shown.letGo(Double(rest)) }
-        finger = nil
-    }
+    func drag(_ points: CGFloat) { if isSeen { shown.drag(by: Double(points)) } }
+    func letGo(_ rest: CGFloat) { if isSeen { shown.letGo(Double(rest)) } }
 
     @objc private func tick(_ link: CADisplayLink) {
         let seconds = min(0.1, link.timestamp - (last ?? link.timestamp))
@@ -180,7 +205,7 @@ final class TodayTrainer: NSObject {
         if stage.backdrop == .forge { stage.backdrop = .today }
         stage.show(shown.shot(after: seconds), in: window.offsetBy(dx: -stage.corner.x, dy: -stage.corner.y), after: seconds)
         if name != shown.name { name = shown.name }
-        if !isSeen, stage.pictures > 8, stage.hasBackdrop { isSeen = true }
+        if !isSeen, stage.isSeen(after: entry) { isSeen = true }
     }
 }
 

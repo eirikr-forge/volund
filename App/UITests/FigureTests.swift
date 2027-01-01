@@ -64,15 +64,26 @@ final class FigureTests: Walk {
             Thread.sleep(forTimeInterval: 0.7)
         }
         XCTAssertGreaterThan(seen.count, 1, "the trainer on Today stands still")
-        app.swipeUp()
+        // A finger that goes sideways turns the trainer, and one that goes up moves the page.
+        let start = app.buttons["train"].firstMatch
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.45)))
+        Thread.sleep(forTimeInterval: 0.6)
+        keep(app.screenshot(), as: "today-turned-dark")
+        let before = start.frame.minY
+        for _ in 0..<2 where start.exists && start.frame.minY > before - 100 { app.swipeUp() }
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "today-moves-below-dark")
+        XCTAssertLessThan(start.frame.minY, before - 100, "the page with the trainer cannot be moved")
         app.tabBars.buttons["Body"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 4)
-        keep(app.screenshot(), as: "today-then-body-dark")
+        for seconds in [1, 4, 10] {
+            Thread.sleep(forTimeInterval: seconds == 1 ? 1 : seconds == 4 ? 3 : 6)
+            keep(app.screenshot(), as: "today-then-body-\(seconds)-dark")
+        }
         app.tabBars.buttons["Today"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 4)
-        keep(app.screenshot(), as: "today-again-dark")
+        for seconds in [1, 4, 10] {
+            Thread.sleep(forTimeInterval: seconds == 1 ? 1 : seconds == 4 ? 3 : 6)
+            keep(app.screenshot(), as: "today-again-\(seconds)-dark")
+        }
         app.terminate()
     }
 

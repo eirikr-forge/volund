@@ -72,8 +72,15 @@ struct BodyTourView: View {
             .accessibilityHint("Goes through the muscles")
             .accessibilityAdjustableAction { way in guide?.step(way == .decrement ? -1 : 1) }
             .accessibilityIdentifier("figure")
+            .overlay {
+                // The page is never empty: their picture stands there until they do.
+                if guide?.isSeen != true {
+                    PosterFigure(exerciseID: Poster.portrait, height: window.height * 0.9, width: window.width, alignment: .center).transition(.opacity).allowsHitTesting(false)
+                }
+            }
+            .animated(.settle, value: guide?.isSeen)
             .overlay(alignment: .topLeading) {
-                if let guide, guide.muscle == nil {
+                if let guide, guide.isSeen, guide.muscle == nil {
                     TagLayer(tags: guide.shown).transition(.opacity)
                     Text("Turn it. Touch a muscle.").role(.small, .textQuiet).padding(.horizontal, Spacing.regular)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -204,6 +211,10 @@ final class BodyGuide: NSObject {
     private(set) var muscle: Muscle?
     /// The words beside the figure, where they stand at the moment.
     private(set) var shown: [Shown] = []
+    /// The living figure stands there, so its picture can go.
+    private(set) var isSeen = false
+    @ObservationIgnored private var entry = 0
+    @ObservationIgnored private var waited = 0.0
     struct Shown: Identifiable, Equatable {
         let tag: BodyTag
         var point: CGPoint
@@ -234,6 +245,7 @@ final class BodyGuide: NSObject {
 
     func begin() {
         FigureStage.shared.backdrop = .body
+        entry = FigureStage.shared.entries
         Task { await FigureStage.shared.prepare() }
         let (tags, skin) = (tags, SkinInUse.skin)
         Task {
@@ -275,7 +287,7 @@ final class BodyGuide: NSObject {
     }
 
     private func warm(_ seconds: Double) {
-        guard warmth < 1, FigureStage.shared.hasBody else { return }
+        guard warmth < 1, isSeen else { return }
         entered += seconds
         // A moment cold, so it is seen to come.
         let now = (min(1, max(0, (entered - 0.3) / 1.1)) * Self.steps).rounded(.down) / Self.steps
@@ -287,6 +299,11 @@ final class BodyGuide: NSObject {
     @objc private func tick(_ link: CADisplayLink) {
         let seconds = min(0.1, link.timestamp - (last ?? link.timestamp))
         last = link.timestamp
+        if !isSeen {
+            waited += seconds
+            // Its view may have opened a moment before this began.
+            isSeen = FigureStage.shared.isSeen(after: waited > 3 ? 0 : entry)
+        }
         warm(seconds)
         FigureStage.shared.show(tour.shot(after: seconds), in: window, after: seconds)
         guard muscle == nil, !spots.isEmpty, window.width > 1 else { return }

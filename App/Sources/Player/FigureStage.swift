@@ -91,6 +91,11 @@ final class FigureStage {
     fileprivate(set) var corner = CGPoint.zero
     /// Pictures drawn since it came into its view.
     private(set) var pictures = 0
+    /// How often it has come into a view.
+    private(set) var entries = 0
+    /// It can be seen where it was sent: in the view that opened after `entry`, in its own light, and drawn a few times. A view takes a moment
+    /// to open, and until then a picture stands in its place.
+    func isSeen(after entry: Int) -> Bool { entries > entry && pictures > 8 && hasBackdrop && hasBody }
     /// Turns with the camera, so the figure is lit the same from every side.
     private let rig = Entity()
     /// From no shadow to the darkest one.
@@ -134,6 +139,7 @@ final class FigureStage {
         place.addChild(root)
         care.drawn = CACurrentMediaTime()
         pictures = 0
+        entries += 1
         root.components.remove(OpacityComponent.self)
         isAstray = false
         return place
@@ -632,9 +638,10 @@ final class FigureStage {
 
     // MARK: How steadily it draws
 
-    func rendered() {
+    /// - Parameter place: what the view holds that was drawn. One that is closing draws on for a moment without the figure.
+    fileprivate func rendered(_ place: Entity) {
         care.drawn = CACurrentMediaTime()
-        pictures += 1
+        if root.parent === place { pictures += 1 }
         frames.frame(at: care.drawn, interval: screenInterval)
     }
 
@@ -942,8 +949,8 @@ private struct FigurePlace: View {
         content.add(place)
         (held.stage, held.number, held.place) = (stage, number, place)
         // RealityKit calls this on the main thread, but does not promise it. Counting pictures is not worth a crash.
-        held.watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage] _ in
-            if Thread.isMainThread { MainActor.assumeIsolated { stage.rendered() } }
+        held.watch = content.subscribe(to: SceneEvents.Update.self) { @Sendable [stage, place] _ in
+            if Thread.isMainThread { MainActor.assumeIsolated { stage.rendered(place) } }
         }
     }
 }

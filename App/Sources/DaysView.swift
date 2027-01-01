@@ -180,6 +180,9 @@ struct WingHub: View {
                     Text("\(count)").font(TypeRole.number.font).foregroundStyle(ColorToken.text.darkColor).contentTransition(.numericText())
                         // It has to stay inside the bearing. The words next to the wing grow instead.
                         .dynamicTypeSize(...DynamicTypeSize.large)
+                        .fixedSize()
+                        // Where the wing is small, so is its number.
+                        .scaleEffect(min(1, scale * 1.05))
                 } else {
                     // Nothing to count yet: the axle of the bearing.
                     Circle().fill(LinearGradient(gradient: Metal.cold.gradient(.dark), startPoint: .bottom, endPoint: .top)).scaleEffect(0.3)
