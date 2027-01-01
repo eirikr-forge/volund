@@ -11,7 +11,7 @@ struct BodyTourView: View {
     /// Where the finger was at the last picture.
     @State private var last: CGFloat?
     /// Where the figure stands. It is known before the guide is there.
-    @State private var window = CGRect.zero
+    @Binding var window: CGRect
     let start: Muscle?
 
     var body: some View {
@@ -72,13 +72,6 @@ struct BodyTourView: View {
             .accessibilityHint("Goes through the muscles")
             .accessibilityAdjustableAction { way in guide?.step(way == .decrement ? -1 : 1) }
             .accessibilityIdentifier("figure")
-            .overlay {
-                // The page is never empty: their picture stands there until they do.
-                if guide?.isSeen != true {
-                    PosterFigure(exerciseID: Poster.portrait, height: window.height * 0.9, width: window.width, alignment: .center).transition(.opacity).allowsHitTesting(false)
-                }
-            }
-            .animated(.settle, value: guide?.isSeen)
             .overlay(alignment: .topLeading) {
                 if let guide, guide.isSeen, guide.muscle == nil {
                     TagLayer(tags: guide.shown).transition(.opacity)
