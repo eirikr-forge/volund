@@ -806,7 +806,7 @@ final class FigureStage {
         let (parts, allParts) = (pieces.count + fists.count, Part.all.count + Side.allCases.count)
         FigureDiaryFile.add(
             FigureNote(
-                date: .now, why: why, parts: parts, allParts: allParts, isRoomReady: hasGround && hasGlow, isInView: root.scene != nil, sinceDrawn: sinceDrawn, inSight: inSight,
+                date: .now, why: SkinPiece.fault.map { "\(why) (\($0.prefix(300)))" } ?? why, parts: parts, allParts: allParts, isRoomReady: hasGround && hasGlow, isInView: root.scene != nil, sinceDrawn: sinceDrawn, inSight: inSight,
                 look: look, width: Int(size.width), height: Int(size.height), buildSeconds: built, wasLeft: wasLeft, waited: waited, hasBroken: hasBroken))
     }
 }

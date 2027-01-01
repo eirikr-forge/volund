@@ -402,6 +402,8 @@ public enum TypeRole: CaseIterable, Sendable {
     case label
     /// The verse and the notice, in the voice of the book, and the word of the day.
     case verse, word
+    /// The same where the verse stands alone on the page.
+    case scripture
     /// Large figures.
     case number
     /// One sentence that stands out, with numbers in it.
@@ -432,7 +434,7 @@ public enum TypeRole: CaseIterable, Sendable {
     public var face: Face {
         switch self {
         case .wordmark: .storyRegular
-        case .word: .storyStrong
+        case .word, .scripture: .storyStrong
         case .verse: .storyItalic
         case .body, .small: .plain
         case .bodyStrong, .label: .plainMedium
@@ -449,6 +451,7 @@ public enum TypeRole: CaseIterable, Sendable {
         case .title: 38
         case .heading: 20
         case .word: 25
+        case .scripture: 32
         case .body, .bodyStrong: 17
         case .action: 18
         case .small: 15
@@ -476,7 +479,7 @@ public enum TypeRole: CaseIterable, Sendable {
     public var style: Style {
         switch self {
         case .wordmark: .largeTitle
-        case .title: .title
+        case .title, .scripture: .title
         case .heading, .word: .title2
         case .body, .bodyStrong: .body
         case .action: .headline

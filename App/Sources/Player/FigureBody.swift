@@ -14,20 +14,27 @@ final class SkinPiece {
     private let piece: Skin.Piece
     /// Nil for the simple body.
     private let net: LowLevelMesh?
+    private let hasRelief: Bool
+    /// Why the iPhone would not take a piece, for the technical details.
+    private(set) static var fault: String?
 
     /// - Parameter isSimple: built as the floor is. That is slower to move, and it is only for a day on which the other way shows nothing.
     init?(_ part: Part, _ hand: Skin.Hand, of build: Skin.Build, isSimple: Bool, materials: [any RealityKit.Material]) {
         let piece = Skin.piece(part, hand, of: build)
         let still = Skin.Shape(points: piece.points, normals: piece.normals)
-        let resource: MeshResource?
-        if isSimple {
-            net = nil
-            resource = try? MeshResource.generate(from: SkinPiece.contents(piece, still))
-        } else {
-            net = try? SkinPiece.net(piece, part)
-            resource = net.flatMap { try? MeshResource(from: $0) }
+        var made: (net: LowLevelMesh?, resource: MeshResource, hasRelief: Bool)?
+        // The fine way first. A body without its relief is better than none, and one that is slower to move is as well.
+        for withRelief in isSimple ? [] : piece.along.isEmpty ? [false] : [true, false] where made == nil {
+            do {
+                let net = try SkinPiece.net(piece, hasRelief: withRelief)
+                made = (net, try MeshResource(from: net), withRelief)
+            } catch { SkinPiece.fault = "\(withRelief ? "relief" : "plain net"): \(error)" }
         }
-        guard let resource else { return nil }
+        if made == nil {
+            do { made = (nil, try MeshResource.generate(from: SkinPiece.contents(piece, still)), false) } catch { SkinPiece.fault = "simple: \(error)" }
+        }
+        guard let (net, resource, hasRelief) = made else { return nil }
+        (self.net, self.hasRelief) = (net, hasRelief)
         (self.part, self.piece) = (part, piece)
         entity = ModelEntity(mesh: resource, materials: materials)
     }
@@ -39,12 +46,26 @@ final class SkinPiece {
             try? entity.model?.mesh.replace(with: SkinPiece.contents(piece, shape))
             return
         }
-        for (index, places) in [shape.points, shape.normals].enumerated() {
-            net.replaceUnsafeMutableBytes(bufferIndex: index) { room in places.withUnsafeBytes { room.copyMemory(from: $0) } }
-        }
-        guard !shape.along.isEmpty else { return }
-        for (index, ways) in [shape.along, SkinPiece.across(piece, shape)].enumerated() {
-            net.replaceUnsafeMutableBytes(bufferIndex: 3 + index) { room in ways.withUnsafeBytes { room.copyMemory(from: $0) } }
+        net.replaceUnsafeMutableBytes(bufferIndex: 0) { room in shape.points.withUnsafeBytes { room.copyMemory(from: $0) } }
+        SkinPiece.lay(shape, piece, hasRelief: hasRelief, in: net)
+    }
+
+    /// Which way the skin faces on each point, and with a relief the two directions of its map beside it: three in a row for every point. So
+    /// the body needs no more than three stores on the graphics chip. With five, RealityKit built no piece at all.
+    private static func lay(_ shape: Skin.Shape, _ piece: Skin.Piece, hasRelief: Bool, in net: LowLevelMesh) {
+        net.replaceUnsafeMutableBytes(bufferIndex: 1) { room in
+            guard hasRelief, shape.along.count == shape.normals.count else {
+                if !hasRelief { shape.normals.withUnsafeBytes { room.copyMemory(from: $0) } }
+                return
+            }
+            let rows = room.bindMemory(to: SIMD3<Float>.self)
+            for index in shape.normals.indices {
+                let (n, t) = (shape.normals[index], shape.along[index])
+                rows[index * 3] = n
+                rows[index * 3 + 1] = t
+                // Square to the first: the relief is painted along these two.
+                rows[index * 3 + 2] = SIMD3(n.y * t.z - n.z * t.y, n.z * t.x - n.x * t.z, n.x * t.y - n.y * t.x) * piece.hands[index]
+            }
         }
     }
 
@@ -53,20 +74,12 @@ final class SkinPiece {
         piece.spots.map { SIMD2($0.x, 1 - $0.y) }
     }
 
-    /// The second direction of the map on each point, square to the first. The relief is painted along these two.
-    private static func across(_ piece: Skin.Piece, _ shape: Skin.Shape) -> [SIMD3<Float>] {
-        shape.along.indices.map { index in
-            let (n, t) = (shape.normals[index], shape.along[index])
-            return SIMD3(n.y * t.z - n.z * t.y, n.z * t.x - n.x * t.z, n.x * t.y - n.y * t.x) * piece.hands[index]
-        }
-    }
-
     /// Hair is a part of its own, because one sees through it.
     private static func parts(_ piece: Skin.Piece) -> [(start: Int, count: Int, material: Int)] {
         [(0, piece.sheets, 0), (piece.sheets, piece.corners.count - piece.sheets, 1)].filter { $0.1 > 0 }
     }
 
-    private static func net(_ piece: Skin.Piece, _ part: Part) throws -> LowLevelMesh {
+    private static func net(_ piece: Skin.Piece, hasRelief: Bool) throws -> LowLevelMesh {
         let place = MemoryLayout<SIMD3<Float>>.stride, spot = MemoryLayout<SIMD2<Float>>.stride
         var plan = LowLevelMesh.Descriptor()
         plan.vertexCapacity = piece.points.count
@@ -77,29 +90,22 @@ final class SkinPiece {
             LowLevelMesh.Attribute(semantic: .normal, format: .float3, layoutIndex: 1, offset: 0),
             LowLevelMesh.Attribute(semantic: .uv0, format: .float2, layoutIndex: 2, offset: 0),
         ]
-        let hasRelief = !piece.along.isEmpty
         if hasRelief {
             plan.vertexAttributes += [
-                LowLevelMesh.Attribute(semantic: .tangent, format: .float3, layoutIndex: 3, offset: 0),
-                LowLevelMesh.Attribute(semantic: .bitangent, format: .float3, layoutIndex: 4, offset: 0),
+                LowLevelMesh.Attribute(semantic: .tangent, format: .float3, layoutIndex: 1, offset: place),
+                LowLevelMesh.Attribute(semantic: .bitangent, format: .float3, layoutIndex: 1, offset: place * 2),
             ]
         }
         plan.vertexLayouts = [
             LowLevelMesh.Layout(bufferIndex: 0, bufferOffset: 0, bufferStride: place),
-            LowLevelMesh.Layout(bufferIndex: 1, bufferOffset: 0, bufferStride: place),
+            LowLevelMesh.Layout(bufferIndex: 1, bufferOffset: 0, bufferStride: hasRelief ? place * 3 : place),
             LowLevelMesh.Layout(bufferIndex: 2, bufferOffset: 0, bufferStride: spot),
         ]
-        if hasRelief { plan.vertexLayouts += [3, 4].map { LowLevelMesh.Layout(bufferIndex: $0, bufferOffset: 0, bufferStride: place) } }
         let net = try LowLevelMesh(descriptor: plan)
         let spots = spots(piece)
         net.replaceUnsafeMutableBytes(bufferIndex: 0) { room in piece.points.withUnsafeBytes { room.copyMemory(from: $0) } }
-        net.replaceUnsafeMutableBytes(bufferIndex: 1) { room in piece.normals.withUnsafeBytes { room.copyMemory(from: $0) } }
+        lay(Skin.Shape(points: piece.points, normals: piece.normals, along: piece.along), piece, hasRelief: hasRelief, in: net)
         net.replaceUnsafeMutableBytes(bufferIndex: 2) { room in spots.withUnsafeBytes { room.copyMemory(from: $0) } }
-        if hasRelief {
-            for (index, ways) in [piece.along, across(piece, Skin.Shape(points: piece.points, normals: piece.normals, along: piece.along))].enumerated() {
-                net.replaceUnsafeMutableBytes(bufferIndex: 3 + index) { room in ways.withUnsafeBytes { room.copyMemory(from: $0) } }
-            }
-        }
         net.replaceUnsafeMutableIndices { room in piece.corners.withUnsafeBytes { room.copyMemory(from: $0) } }
         // Wide enough for every pose, so the piece is never left out as if it were beside the picture.
         let box = BoundingBox(min: SIMD3(repeating: -0.7), max: SIMD3(repeating: 0.7))

@@ -254,7 +254,7 @@ private struct VersePage: View {
 
     private var words: some View {
         VStack(spacing: Spacing.regular) {
-            Text(verse.text).role(.title).multilineTextAlignment(.center)
+            Text(verse.text).role(.scripture).multilineTextAlignment(.center)
             Text(verse.place).role(.verse, .gold)
         }
         .fixedSize(horizontal: false, vertical: true)

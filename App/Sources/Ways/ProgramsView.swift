@@ -126,11 +126,18 @@ private struct OfferCard: View {
     let offer: ProgramsPage.Offer
     let start: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(offer.title).role(.heading).accessibilityAddTraits(.isHeader)
-                Text(offer.promise).role(.body, .textQuiet)
+            // Who has come this far, in the light of the story.
+            HStack(alignment: .center, spacing: Spacing.medium) {
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    Text(offer.title).role(.heading).accessibilityAddTraits(.isHeader)
+                    Text(offer.promise).role(.body, .textQuiet)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !typeSize.isAccessibilitySize { PosterFigure(exerciseID: offer.kind.poster.exerciseID, height: 124, width: 92, alignment: .center) }
             }
             if let blocked = offer.blocked {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {

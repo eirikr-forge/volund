@@ -55,7 +55,7 @@ struct TrainRoom: View {
                         .accessibilityIdentifier("programs")
                 }
                 EvenGrid(items: ways.ready.filter(chosen.fits), columns: typeSize.isAccessibilitySize ? 1 : 2, spacing: Spacing.medium) { ready in
-                    PosterTile(title: ready.workout.name, detail: "\(ready.workout.title) · \(ready.minutes) min", poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
+                    PosterTile(title: ready.workout.name, detail: "\(ready.workout.title)\n\(ready.minutes) min", poster: ready.poster) { model.start(.chosen(choices: ready.workout.choices)) }
                         .accessibilityIdentifier("ready-\(ready.id)")
                 }
                 .animated(.strike, value: chosen)
