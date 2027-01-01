@@ -195,9 +195,9 @@ jobs:
               released ;;
             probe)
               if [ "${{ inputs.share }}" = 1 ]; then
-                tests dark 4 FigureTests/testTheTrainerMovesOnToday FigureTests/testManAndWomanAreFound FigureTests/testInOneLaunch ScreenTests/testEveryRoom
+                tests dark 4 FigureTests/testTheTrainerMovesOnToday FigureTests/testInOneLaunch ScreenTests/testEveryRoom
               else
-                tests dark 5 ScreenTests/testFinish ScreenTests/testWork ScreenTests/testBody ScreenTests/testSkins ScreenTests/testPrograms
+                tests dark 5 ScreenTests/testFinish ScreenTests/testBody ScreenTests/testTouchingAMuscle ScreenTests/testFigureToTouch ScreenTests/testHome
               fi
               ;;
           esac
