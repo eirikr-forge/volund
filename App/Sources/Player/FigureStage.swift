@@ -80,6 +80,8 @@ final class FigureStage {
     private let floor = Entity()
     private var hasFade: Bool { fade != nil }
     private var fade: ModelEntity?
+    /// Where no floor is to be seen, one soft shadow says that the figure stands on something.
+    private var pool: ModelEntity?
     /// What is behind the figure. Only in the forge does it stand on a floor.
     enum Backdrop: Hashable { case forge, body, today, ember }
     var backdrop = Backdrop.forge { didSet { if backdrop != oldValue { surround() } } }
@@ -363,6 +365,15 @@ final class FigureStage {
             root.addChild(entity)
             self.fade = entity
         }
+        // Made as the end of the floor is.
+        if pool == nil, let picture = await texture("pool", { Pictures.pool($0) }) {
+            guard this == number else { return }
+            let entity = ModelEntity(mesh: .generatePlane(width: 2, depth: 2), materials: [Self.flat(picture, opacity: 1)])
+            entity.position.y = -0.005
+            entity.components.set(ModelSortGroupComponent(group: order, order: 0))
+            root.addChild(entity)
+            pool = entity
+        }
         surround()
         guard shadowSteps.isEmpty, let blob = await texture("blob", { Pictures.blob($0) }), this == number else { return }
         shadowSteps = (0...Self.shadowLevels).map { Self.flat(blob, opacity: Float($0) / Float(Self.shadowLevels)) }
@@ -382,6 +393,7 @@ final class FigureStage {
     /// The forge, or the light behind the figure that is turned and touched.
     private func surround() {
         for entity in [floor, fade] { entity?.isEnabled = backdrop == .forge }
+        pool?.isEnabled = backdrop != .forge
         guard backdrop != .forge else {
             if let plain { curtain?.model?.materials = [plain] }
             return
@@ -551,6 +563,7 @@ final class FigureStage {
 
     /// The figure's own soft shadow: dark where a part is close to the floor, gone where it is high above it.
     private func shade(_ shot: FigureShot) {
+        if backdrop != .forge { spread(shot.pose) }
         for (part, shadow) in shadows {
             let frame = shot.pose[part]
             let (middle, width, length): (Vec, Double, Double) = switch part {
@@ -568,9 +581,7 @@ final class FigureStage {
             }
             let height = max(0, middle.y - 0.04)
             let ahead = frame.rotation(.ahead)
-            // Where there is no floor to be seen, the shadow alone says that the figure stands: wider than the foot, and a little of the body.
-            let (room, reach) = backdrop == .forge ? (0, 0.22) : (0.08, 0.4)
-            put(shadow, middle, width + room + height * 0.4, length + room + height * 0.4, turn: atan2(ahead.x, ahead.z), strength: 0.75 * exp(-height / reach))
+            put(shadow, middle, width + height * 0.4, length + height * 0.4, turn: atan2(ahead.x, ahead.z), strength: 0.75 * exp(-height / 0.22))
         }
         let solid = shot.props.filter { $0.prop.shadow != nil }.prefix(propShadows.count)
         for (index, entity) in propShadows.enumerated() {
@@ -584,6 +595,18 @@ final class FigureStage {
             let height = max(0, middle.y - 0.03)
             put(entity, middle, size.width + height * 0.4, size.length + height * 0.4, turn: atan2(ahead.x, ahead.z), strength: 0.8 * shown.opacity * exp(-height / 0.22))
         }
+    }
+
+    /// The one shadow lies under whatever is low, and reaches as far as that does: round under someone who stands, long under someone who lies.
+    private func spread(_ pose: Pose) {
+        guard let pool else { return }
+        let low = Part.all.map { (pose[$0].place, exp(-max(0, pose[$0].place.y) / 0.2)) }.filter { $0.0.x.isFinite && $0.0.z.isFinite && $0.1.isFinite }
+        let all = low.reduce(0) { $0 + $1.1 }
+        guard all > 1e-6 else { return }
+        let (x, z) = (low.reduce(0) { $0 + $1.0.x * $1.1 } / all, low.reduce(0) { $0 + $1.0.z * $1.1 } / all)
+        let wide = (low.reduce(0) { $0 + ($1.0.x - x) * ($1.0.x - x) * $1.1 } / all).squareRoot()
+        let long = (low.reduce(0) { $0 + ($1.0.z - z) * ($1.0.z - z) * $1.1 } / all).squareRoot()
+        pool.transform = Transform(scale: SIMD3(Float(0.26 + 1.7 * wide), 1, Float(0.26 + 1.7 * long)), translation: SIMD3(Float(x), -0.005, Float(z)))
     }
 
     private func put(_ entity: ModelEntity, _ place: Vec, _ width: Double, _ length: Double, turn: Double, strength: Double) {
@@ -1091,6 +1114,17 @@ private enum Pictures {
             context.drawRadialGradient(
                 gradient([(0, color(shadow, 0.95)), (0.35, color(shadow, 0.72)), (0.7, color(shadow, 0.2)), (1, color(shadow, 0))]), startCenter: middle, startRadius: 0,
                 endCenter: middle, endRadius: 64, options: [])
+        }
+    }
+
+    /// The one shadow on the pages without a floor.
+    static func pool(_ theme: Theme) -> CGImage? {
+        let shadow = theme.shadow
+        return draw(256, 256) { context in
+            let middle = CGPoint(x: 128, y: 128)
+            context.drawRadialGradient(
+                gradient([(0, color(shadow, 0.62)), (0.3, color(shadow, 0.5)), (0.65, color(shadow, 0.16)), (1, color(shadow, 0))]), startCenter: middle, startRadius: 0,
+                endCenter: middle, endRadius: 127, options: [])
         }
     }
 
