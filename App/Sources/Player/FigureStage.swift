@@ -67,7 +67,7 @@ final class FigureStage {
     /// Closed hands, shown in place of the open ones.
     private var fists: [Side: SkinPiece] = [:]
     private let painter: SkinPainter
-    /// How many pictures the skin keeps its shape, when bending it takes this iPhone too long. The limbs move with every one.
+    /// How many pictures the whole body waits, when bending its skin takes this iPhone too long. Only the camera moves with every one.
     private var rests = 0
     private var shadows: [Part: ModelEntity] = [:]
     private var propShadows: [ModelEntity] = []
@@ -467,6 +467,12 @@ final class FigureStage {
     ///   - window: where on the screen the figure belongs, in points.
     ///   - seconds: since the last picture. The camera follows a changed window smoothly.
     func show(_ shot: FigureShot, in window: CGRect, after seconds: Double) {
+        // Limbs that went on without their skin would part from each other where they meet: small dark cracks at the shoulders, the waist
+        // and the knees. So they wait together, and with them what the hands hold.
+        if rests > 0, hasBody {
+            rests -= 1
+            return look(at: shot, in: window, after: seconds)
+        }
         for (part, piece) in pieces { place(piece.entity, shot.pose[part]) }
         bend(shot)
         for side in Side.allCases {
@@ -493,7 +499,7 @@ final class FigureStage {
     }
 
     /// The skin follows the joints. Every point is worked out anew, which an iPhone 12 does in a small part of the time between two
-    /// pictures. Where it takes longer, the skin bends less often, and everything else goes on.
+    /// pictures. Where it takes longer, the body moves less often, and the camera goes on.
     private func bend(_ shot: FigureShot) {
         guard rests == 0 else { return rests -= 1 }
         let begin = CACurrentMediaTime()
@@ -562,7 +568,9 @@ final class FigureStage {
             }
             let height = max(0, middle.y - 0.04)
             let ahead = frame.rotation(.ahead)
-            put(shadow, middle, width + height * 0.4, length + height * 0.4, turn: atan2(ahead.x, ahead.z), strength: 0.75 * exp(-height / 0.22))
+            // Where there is no floor to be seen, the shadow alone says that the figure stands: wider than the foot, and a little of the body.
+            let (room, reach) = backdrop == .forge ? (0, 0.22) : (0.08, 0.4)
+            put(shadow, middle, width + room + height * 0.4, length + room + height * 0.4, turn: atan2(ahead.x, ahead.z), strength: 0.75 * exp(-height / reach))
         }
         let solid = shot.props.filter { $0.prop.shadow != nil }.prefix(propShadows.count)
         for (index, entity) in propShadows.enumerated() {
